@@ -52,6 +52,12 @@ pipeline:
       packages: .
 
   - runs: |
+      # Upstream also tags release commits as v2.21.0-<sha>-nightly, which sorts
+      # above the release tag, so Go would stamp the nightly version. Keep only
+      # the release tag for the VCS stamp.
+      for tag in $(git tag -l); do
+        [ "$tag" = 'v${{package.version}}' ] || git tag -d "$tag" >/dev/null
+      done
       build_date=$(date -u -d "@$(git log -1 --format=%ct)" +%Y-%m-%dT%H:%M:%SZ)
       commit=$(git rev-parse HEAD)
       go build -mod=readonly -trimpath -buildvcs=true \
