@@ -47,11 +47,13 @@ pipeline:
       expected-commit: 74e4393595cf2b5857f0da925c4e0dd74ea306e5
 
   # A shallow checkout has no tag history for ffbuild/version.sh, so pin the
-  # reported version to the release instead of a git describe fallback.
+  # reported version to the release instead of a git describe fallback. Since
+  # 9.1 version.sh reads FF_VERSION (VERSION before), so a missing file shows
+  # up as the n-prefixed tag name instead of the release.
   # --disable-autodetect keeps the configuration to the explicit list below,
   # whatever else happens to be installed in the build environment.
   - runs: |
-      printf '%s\n' "${{package.version}}" > VERSION
+      printf '%s\n' "${{package.version}}" > FF_VERSION
       ./configure \
         --prefix=/usr \
         --disable-static \
