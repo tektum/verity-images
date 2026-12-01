@@ -8,7 +8,7 @@ ARG BRACE_EXPANSION_VERSION=5.0.12 # renovate: datasource=npm depName=brace-expa
 ARG POSTCSS_SELECTOR_PARSER_VERSION=7.1.6 # renovate: datasource=npm depName=postcss-selector-parser
 ARG TAR_VERSION=7.5.22 # renovate: datasource=npm depName=tar
 ARG GLOB_VERSION=14.0.6 # renovate: datasource=npm depName=glob
-ARG MINIMATCH_VERSION=11.0.5 # renovate: datasource=npm depName=minimatch
+ARG MINIMATCH_VERSION=11.0.8 # renovate: datasource=npm depName=minimatch
 ARG PATH_SCURRY_VERSION=3.0.0 # renovate: datasource=npm depName=path-scurry
 ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.0 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
