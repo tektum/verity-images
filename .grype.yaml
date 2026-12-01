@@ -131,6 +131,15 @@ ignore:
       images/python/3.12 applies pending upstream 3.12 backport
       b6b7c67e86ec8b24c120413c939581083a861f8a; no merged 3.12 fix exists.
       Scoped to the scan-identity package at 3.12.16.
+  - vulnerability: CVE-2026-107784
+    package:
+      name: python
+      version: 3.12.16
+      type: UnknownPackage
+    reason: >-
+      images/python/3.12 applies pending upstream 3.12 backport
+      72fbc12cd3c8f8b08aec8ccfc5c61f72b820e5bf (python/cpython#161358, gh-161323);
+      no merged 3.12 fix exists. Scoped to the scan-identity package at 3.12.16.
   - vulnerability: CVE-2026-124249
     package:
       name: python
