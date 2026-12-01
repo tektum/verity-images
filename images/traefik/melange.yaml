@@ -1,7 +1,7 @@
 package:
   name: traefik
   # yamllint disable-line rule:line-length
-  version: "3.7.19"  # renovate: datasource=github-releases depName=traefik/traefik versioning=regex:^(?<major>3)\.(?<minor>7)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "3.7.16"  # renovate: datasource=github-releases depName=traefik/traefik versioning=regex:^(?<major>3)\.(?<minor>7)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Cloud native application proxy
   copyright:
@@ -14,7 +14,10 @@ environment:
     keyring:
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
-      - go-1.27
+      # traefik 3.7.17 and later need Go 1.27, but Wolfi's go-1.27 ships no
+      # lib/fips140 modules, so the FIPS flavor (GOFIPS140=v1.0.0) cannot build
+      # with it. Stay on 3.7.16 and go-1.26 until it does.
+      - go-1.26
       - python3
   environment:
     CGO_ENABLED: "0"
@@ -24,13 +27,13 @@ pipeline:
     with:
       repository: https://github.com/traefik/traefik
       tag: v${{package.version}}
-      expected-commit: 7dafd6dba371bd1aee70c443c2975c229c969711
+      expected-commit: af6d927c51191ae1df104aaf907793386b816c28
   - runs: mkdir release
   - uses: fetch
     with:
       uri: >-
         https://github.com/traefik/traefik/releases/download/v${{package.version}}/traefik-v${{package.version}}.src.tar.gz
-      expected-sha256: 94212099d79321aa28b8cf44a69dab0e54b008518d65356dc1db294554edabde
+      expected-sha256: 3143af8f5e5e624477d6a5ea2dbaae656c6bd0ed700af1de671be32dab06c173
       directory: release
   - runs: |
       cp -R release/webui/static/. webui/static/
