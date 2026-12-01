@@ -54,9 +54,9 @@ pipeline:
 
   # Upstream security fixes that no 3.11 release carries. Each patch header
   # names the upstream commit, issue and CVE, and how it was backported.
-  # CVE-2026-115559.patch and CVE-2026-115791.patch are upstream's open
-  # 3.11 backport PRs at the immutable heads recorded in their headers,
-  # pending upstream review; replace them with merged branch commits.
+  # CVE-2026-115559.patch, CVE-2026-115791.patch and CVE-2026-107784.patch are
+  # upstream's open 3.11 backport PRs at the immutable heads recorded in their
+  # headers, pending upstream review; replace them with merged branch commits.
   # CVE-2026-12345.patch is upstream's open 3.11 backport
   # python/cpython#161944 at head e6872ab7fbeb, pending review.
   # CVE-2026-115559-2.patch, CVE-2026-12345-2.patch, CVE-2026-103995-3.patch
@@ -85,6 +85,7 @@ pipeline:
         CVE-2026-16052.patch
         CVE-2026-19552.patch
         CVE-2026-12345-2.patch
+        CVE-2026-107784.patch
 
   - name: Force use of system libraries
     runs: |
