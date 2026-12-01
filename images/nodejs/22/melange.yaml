@@ -29,10 +29,10 @@ vars:
   tar-version: "7.5.22"  # renovate: datasource=npm depName=tar
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
-  glob-version: "14.0.3"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.3"  # renovate: datasource=npm depName=minimatch
+  glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
+  minimatch-version: "11.0.5"  # renovate: datasource=npm depName=minimatch
   path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
-  nonrecursive-glob-match-version: "1.0.3"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
+  nonrecursive-glob-match-version: "1.1.0"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
 environment:
   contents:
@@ -116,13 +116,13 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/glob/-/glob-${{vars.glob-version}}.tgz
-      expected-sha256: f936d47081e316874bcd0ad9ed38a4275c7a16f5dd3300917231e0030a0acd91
+      expected-sha256: 25783530017d408140b709492053f419379b272ecd6ec36b09e23b65bc2e7467
       extract: false
 
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 175b2fd9c9d3611e06980341c1be226c7af72b1f414eefb424dca1be9cd9e8ae
+      expected-sha256: 13395bc4de3506f27bd162bf37213bb4b44b5c8dd0bd5d360652a8fb0a82febf
       extract: false
 
   - uses: fetch
@@ -135,7 +135,7 @@ pipeline:
     with:
       # yamllint disable-line rule:line-length
       uri: https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-${{vars.nonrecursive-glob-match-version}}.tgz
-      expected-sha256: 9c67e29b5fea7f3736c427cf061c81fa0546f3587f397fa303e46c8dbf8e9998
+      expected-sha256: d8eab172188bcaa83b950160fcd7c0b9dc68f44f7c470660e5d7f4c8a437d658
       extract: false
 
   - name: Configure and build
