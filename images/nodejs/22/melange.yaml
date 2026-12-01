@@ -26,11 +26,13 @@ vars:
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
   postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
-  tar-version: "7.5.22"  # renovate: datasource=npm depName=tar
+  # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
+  # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
+  tar-version: "7.5.21"  # renovate: datasource=npm depName=tar
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
   glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.5"  # renovate: datasource=npm depName=minimatch
+  minimatch-version: "11.0.8"  # renovate: datasource=npm depName=minimatch
   path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
   nonrecursive-glob-match-version: "1.1.0"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
@@ -110,7 +112,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/tar/-/tar-${{vars.tar-version}}.tgz
-      expected-sha256: b792c2d1c7fc770910522ca1ffc29eee02ee38de4fa3a01e7832eb705879c6c6
+      expected-sha256: bcedf25a21daecd1a18fb5e19ab855b7d79ec8ef1da175e8ba85cfc0ed0069d1
       extract: false
 
   - uses: fetch
@@ -122,7 +124,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 13395bc4de3506f27bd162bf37213bb4b44b5c8dd0bd5d360652a8fb0a82febf
+      expected-sha256: 1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a
       extract: false
 
   - uses: fetch
