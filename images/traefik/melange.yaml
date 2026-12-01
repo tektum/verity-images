@@ -1,7 +1,8 @@
 package:
   name: traefik
-  version: "3.7.13"
-  epoch: 1
+  # yamllint disable-line rule:line-length
+  version: "3.7.19"  # renovate: datasource=github-releases depName=traefik/traefik versioning=regex:^(?<major>3)\.(?<minor>7)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  epoch: 0
   description: Cloud native application proxy
   copyright:
     - license: MIT
@@ -13,7 +14,7 @@ environment:
     keyring:
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
-      - go-1.26
+      - go-1.27
       - python3
   environment:
     CGO_ENABLED: "0"
@@ -23,16 +24,13 @@ pipeline:
     with:
       repository: https://github.com/traefik/traefik
       tag: v${{package.version}}
-      expected-commit: fc92cc118a0557a029c7019d5ee06665127b0f13
-  - uses: patch
-    with:
-      patches: otel-log-api.patch
+      expected-commit: 7dafd6dba371bd1aee70c443c2975c229c969711
   - runs: mkdir release
   - uses: fetch
     with:
       uri: >-
         https://github.com/traefik/traefik/releases/download/v${{package.version}}/traefik-v${{package.version}}.src.tar.gz
-      expected-sha256: a4c57bb9b68514075dd849f79354cf9c4b860be9330ece85ac8dad5372b82444
+      expected-sha256: 94212099d79321aa28b8cf44a69dab0e54b008518d65356dc1db294554edabde
       directory: release
   - runs: |
       cp -R release/webui/static/. webui/static/
