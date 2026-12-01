@@ -7,10 +7,10 @@ ARG UNDICI_VERSION=6.29.1 # renovate: datasource=npm depName=undici
 ARG BRACE_EXPANSION_VERSION=5.0.12 # renovate: datasource=npm depName=brace-expansion
 ARG POSTCSS_SELECTOR_PARSER_VERSION=7.1.6 # renovate: datasource=npm depName=postcss-selector-parser
 ARG TAR_VERSION=7.5.22 # renovate: datasource=npm depName=tar
-ARG GLOB_VERSION=14.0.3 # renovate: datasource=npm depName=glob
-ARG MINIMATCH_VERSION=11.0.3 # renovate: datasource=npm depName=minimatch
+ARG GLOB_VERSION=14.0.6 # renovate: datasource=npm depName=glob
+ARG MINIMATCH_VERSION=11.0.5 # renovate: datasource=npm depName=minimatch
 ARG PATH_SCURRY_VERSION=3.0.0 # renovate: datasource=npm depName=path-scurry
-ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.0.3 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
+ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.0 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
 # glob 14 and minimatch 11 are outside the ranges npm and its bundled
 # dependents declare, so `npm ls -g --all` would report them invalid. After the
