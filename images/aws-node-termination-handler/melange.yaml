@@ -1,6 +1,6 @@
 package:
   name: verity-aws-node-termination-handler
-  version: "1.25.6"  # renovate: datasource=github-releases depName=aws/aws-node-termination-handler versioning=semver
+  version: "1.25.7"  # renovate: datasource=github-releases depName=aws/aws-node-termination-handler versioning=semver
   epoch: 1
   description: Gracefully handles EC2 instance shutdown within Kubernetes
   copyright:
@@ -30,7 +30,7 @@ pipeline:
     with:
       repository: https://github.com/aws/aws-node-termination-handler
       tag: v${{package.version}}
-      expected-commit: 77ca841d1329504e981542775f78403feb114048
+      expected-commit: 1b0b5ffe815afa6a1c1f37b513f0d7a93d77266c
   - uses: go/remediate
     with:
       modroot: .
