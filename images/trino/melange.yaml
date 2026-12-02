@@ -45,6 +45,10 @@ vars:
   # SHA-256 of the pinned upstream LICENSE and health-check at the 484 tag.
   license-sha256: cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30
   health-check-sha256: 537918f6a5e7cee2d37feb707d67bde83a8467b5058a13e16de4de65d27b9e1e
+  # The keystore secrets plugin bundles guava 33.7.1 (GHSA-xxph-c9ww-hj94) while lib
+  # and the shipped plugins carry 33.7.2; the plugin's jar is replaced with this release.
+  # yamllint disable-line rule:line-length
+  guava: 33.7.2-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=regex:^(?<major>33)\.(?<minor>\d+)\.(?<patch>\d+)-jre$
 
 environment:
   contents:
@@ -70,6 +74,11 @@ pipeline:
     with:
       uri: https://github.com/trinodb/trino/releases/download/${{package.version}}/trino-cli-${{package.version}}
       expected-sha256: ${{vars.cli-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      uri: https://repo1.maven.org/maven2/com/google/guava/guava/${{vars.guava}}/guava-${{vars.guava}}.jar
+      expected-sha256: b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
       extract: false
   - uses: fetch
     with:
@@ -122,9 +131,19 @@ pipeline:
       done
       install -m755 launcher.bin "bin/linux-$goarch/launcher"
 
+      keystore=secrets-plugin/keystore-secrets-plugin
+      set -- "$keystore"/com.google.guava_guava-*.jar
+      [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one guava jar in $keystore" >&2; exit 1; }
+      rm "$1"
+      mv "guava-${{vars.guava}}.jar" "$keystore/com.google.guava_guava-${{vars.guava}}.jar"
+
       dest="${{targets.destdir}}/usr/lib/trino"
       mkdir -p "$dest"
       cp -a NOTICE README.txt bin lib plugin secrets-plugin "$dest/"
+      stale=$(find "$dest/secrets-plugin" -name 'com.google.guava_guava-*.jar' \
+        ! -name 'com.google.guava_guava-${{vars.guava}}.jar')
+      [ -z "$stale" ] || { echo "stale guava jar shipped: $stale" >&2; exit 1; }
+      test -f "$dest/$keystore/com.google.guava_guava-${{vars.guava}}.jar"
       install -Dm755 "trino-cli-${{package.version}}" "${{targets.destdir}}/usr/bin/trino"
       install -Dm755 health-check "$dest/bin/health-check"
       install -Dm644 LICENSE "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
