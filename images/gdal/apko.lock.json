@@ -2,7 +2,7 @@
   "version": "v1",
   "config": {
     "name": "images/gdal/apko.yaml",
-    "checksum": "sha256-zC1Ye2dVhmQDz8cQAjt5GOpJ+YXKyBEdwgpM3EjHo9c="
+    "checksum": "sha256-NqLYpiNSm6hqrSRkUWMlnPSXT0zXrzvBqHHHb5A0yKo="
   },
   "contents": {
     "keyring": [
@@ -199,23 +199,23 @@
         "checksum": "Q1W/4yU2vm18aL0UpYE20rzBsqSPA="
       },
       {
-        "name": "openjpeg",
-        "url": "https://packages.wolfi.dev/os/x86_64/openjpeg-2.5.4-r4.apk",
-        "version": "2.5.4-r4",
+        "name": "icu79-data-full",
+        "url": "https://packages.wolfi.dev/os/x86_64/icu79-data-full-79.1-r2.apk",
+        "version": "79.1-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-13925",
-          "checksum": "sha1-tcu0NkUG972QXqVAWzGacHpC/r4="
+          "range": "bytes=0-24440",
+          "checksum": "sha1-+eppVg4k8eqeQMCEF1kz+BYPb+E="
         },
         "data": {
-          "range": "bytes=13926-251411",
-          "checksum": "sha256-LLdErE+sab+XNPK7zyyBXWCtm0KP8/0EdR7v/8Igqr8="
+          "range": "bytes=24441-14005110",
+          "checksum": "sha256-u00b6lbprneVgCYneiXyLaTKgXMkv+EGrnrmTqiyWAc="
         },
-        "checksum": "Q1tcu0NkUG972QXqVAWzGacHpC/r4="
+        "checksum": "Q1+eppVg4k8eqeQMCEF1kz+BYPb+E="
       },
       {
         "name": "libstdc++",
@@ -237,61 +237,23 @@
         "checksum": "Q1wNvmDlIci7wQC7IqQABk22WJfmQ="
       },
       {
-        "name": "lerc",
-        "url": "https://packages.wolfi.dev/os/x86_64/lerc-4.0.0-r8.apk",
-        "version": "4.0.0-r8",
+        "name": "libicu79",
+        "url": "https://packages.wolfi.dev/os/x86_64/libicu79-79.1-r2.apk",
+        "version": "79.1-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-13598",
-          "checksum": "sha1-kA5PEN75nXTjBTz7COyKuHpOYlA="
+          "range": "bytes=0-24544",
+          "checksum": "sha1-O/RbRibJa3fV//6UGPrbxMFZKc0="
         },
         "data": {
-          "range": "bytes=13599-299138",
-          "checksum": "sha256-fM3kCJJODylYCtEBDnrsbheB0pmYY+dviT/P4xwZfOU="
+          "range": "bytes=24545-3219999",
+          "checksum": "sha256-FzNtWaROLRck0/tYSyTA7wltzJZxsM0db9nnq7YzYUY="
         },
-        "checksum": "Q1kA5PEN75nXTjBTz7COyKuHpOYlA="
-      },
-      {
-        "name": "qhull",
-        "url": "https://packages.wolfi.dev/os/x86_64/qhull-2020.2-r9.apk",
-        "version": "2020.2-r9",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15680",
-          "checksum": "sha1-buCJrX5sbfl8Kkl+dNZfCUmEcRo="
-        },
-        "data": {
-          "range": "bytes=15681-2189423",
-          "checksum": "sha256-BBgBcFprSKu+Y/yKYhjl2lqPU4P6lCD+6elGqQOhEWs="
-        },
-        "checksum": "Q1buCJrX5sbfl8Kkl+dNZfCUmEcRo="
-      },
-      {
-        "name": "imath",
-        "url": "https://packages.wolfi.dev/os/x86_64/imath-3.2.3-r4.apk",
-        "version": "3.2.3-r4",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-17472",
-          "checksum": "sha1-AaOz3fxGgMyIqM6f01/qt6Wvgkg="
-        },
-        "data": {
-          "range": "bytes=17473-298915",
-          "checksum": "sha256-gFF/jTTdDIk/8o+AQMWw9uQ2T9QS1Np4zkGXD7GQwoY="
-        },
-        "checksum": "Q1AaOz3fxGgMyIqM6f01/qt6Wvgkg="
+        "checksum": "Q1O/RbRibJa3fV//6UGPrbxMFZKc0="
       },
       {
         "name": "libabsl2608.0.0",
@@ -368,6 +330,44 @@
           "checksum": "sha256-tgmN4y+B+kVQjFaN5g2n3XGDocMZb/TmobME/QkLJLE="
         },
         "checksum": "Q1NO0D76eD8LAwtyXqmM9/BLwYDVI="
+      },
+      {
+        "name": "libre2-11",
+        "url": "https://packages.wolfi.dev/os/x86_64/libre2-11-2025.11.05-r12.apk",
+        "version": "2025.11.05-r12",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15843",
+          "checksum": "sha1-zLHxHLC3q2d8QmKsEgSndu4zTtY="
+        },
+        "data": {
+          "range": "bytes=15844-330771",
+          "checksum": "sha256-jJHeYgY2KF/GSQ13WbcSGZkxf2tCQoCBrYcHAXoNPFI="
+        },
+        "checksum": "Q1zLHxHLC3q2d8QmKsEgSndu4zTtY="
+      },
+      {
+        "name": "c-ares",
+        "url": "https://packages.wolfi.dev/os/x86_64/c-ares-1.34.9-r1.apk",
+        "version": "1.34.9-r1",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15102",
+          "checksum": "sha1-JA8EwXvUvFlQvKtv15GQRf3Q6g4="
+        },
+        "data": {
+          "range": "bytes=15103-169111",
+          "checksum": "sha256-ke+aL+fQ4dZfFr37vYSMogmj+UOIqfLKxQ5IL3B1znE="
+        },
+        "checksum": "Q1JA8EwXvUvFlQvKtv15GQRf3Q6g4="
       },
       {
         "name": "openssl-provider-legacy-allowed",
@@ -484,120 +484,6 @@
         "checksum": "Q1VSzyp6rtsXvK7leYY6TH1jLu9js="
       },
       {
-        "name": "libthrift",
-        "url": "https://packages.wolfi.dev/os/x86_64/libthrift-0.25.0-r2.apk",
-        "version": "0.25.0-r2",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-18011",
-          "checksum": "sha1-TjXrlH8YTdKnuKvnL/+kShimQHo="
-        },
-        "data": {
-          "range": "bytes=18012-402056",
-          "checksum": "sha256-WMCzSxROOBAirRkLrhSz30s1RoX4FCkiqL+wb/HQc84="
-        },
-        "checksum": "Q1TjXrlH8YTdKnuKvnL/+kShimQHo="
-      },
-      {
-        "name": "utf8proc",
-        "url": "https://packages.wolfi.dev/os/x86_64/utf8proc-2.12.0-r1.apk",
-        "version": "2.12.0-r1",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-13503",
-          "checksum": "sha1-rzKDHm0Frb3E9HXxHm27iYWZH38="
-        },
-        "data": {
-          "range": "bytes=13504-112169",
-          "checksum": "sha256-0nf2Fjz5Zn7QOQSB4CSCtTbq5UrXBGYYtD5qmFsd5kk="
-        },
-        "checksum": "Q1rzKDHm0Frb3E9HXxHm27iYWZH38="
-      },
-      {
-        "name": "icu79-data-full",
-        "url": "https://packages.wolfi.dev/os/x86_64/icu79-data-full-79.1-r2.apk",
-        "version": "79.1-r2",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-24440",
-          "checksum": "sha1-+eppVg4k8eqeQMCEF1kz+BYPb+E="
-        },
-        "data": {
-          "range": "bytes=24441-14005110",
-          "checksum": "sha256-u00b6lbprneVgCYneiXyLaTKgXMkv+EGrnrmTqiyWAc="
-        },
-        "checksum": "Q1+eppVg4k8eqeQMCEF1kz+BYPb+E="
-      },
-      {
-        "name": "libicu79",
-        "url": "https://packages.wolfi.dev/os/x86_64/libicu79-79.1-r2.apk",
-        "version": "79.1-r2",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-24544",
-          "checksum": "sha1-O/RbRibJa3fV//6UGPrbxMFZKc0="
-        },
-        "data": {
-          "range": "bytes=24545-3219999",
-          "checksum": "sha256-FzNtWaROLRck0/tYSyTA7wltzJZxsM0db9nnq7YzYUY="
-        },
-        "checksum": "Q1O/RbRibJa3fV//6UGPrbxMFZKc0="
-      },
-      {
-        "name": "libre2-11",
-        "url": "https://packages.wolfi.dev/os/x86_64/libre2-11-2025.11.05-r12.apk",
-        "version": "2025.11.05-r12",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15843",
-          "checksum": "sha1-zLHxHLC3q2d8QmKsEgSndu4zTtY="
-        },
-        "data": {
-          "range": "bytes=15844-330771",
-          "checksum": "sha256-jJHeYgY2KF/GSQ13WbcSGZkxf2tCQoCBrYcHAXoNPFI="
-        },
-        "checksum": "Q1zLHxHLC3q2d8QmKsEgSndu4zTtY="
-      },
-      {
-        "name": "c-ares",
-        "url": "https://packages.wolfi.dev/os/x86_64/c-ares-1.34.9-r1.apk",
-        "version": "1.34.9-r1",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15102",
-          "checksum": "sha1-JA8EwXvUvFlQvKtv15GQRf3Q6g4="
-        },
-        "data": {
-          "range": "bytes=15103-169111",
-          "checksum": "sha256-ke+aL+fQ4dZfFr37vYSMogmj+UOIqfLKxQ5IL3B1znE="
-        },
-        "checksum": "Q1JA8EwXvUvFlQvKtv15GQRf3Q6g4="
-      },
-      {
         "name": "lz4",
         "url": "https://packages.wolfi.dev/os/x86_64/lz4-1.11.1-r0.apk",
         "version": "1.11.1-r0",
@@ -693,23 +579,99 @@
         "checksum": "Q1YyqmhFFFRdVtI/3tYPysmi5Ui7U="
       },
       {
-        "name": "grpc-1.85",
-        "url": "https://packages.wolfi.dev/os/x86_64/grpc-1.85-1.85.4-r0.apk",
-        "version": "1.85.4-r0",
+        "name": "grpc-1.86",
+        "url": "https://packages.wolfi.dev/os/x86_64/grpc-1.86-1.86.0-r0.apk",
+        "version": "1.86.0-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-21178",
-          "checksum": "sha1-1McwyLU/XeYNVNU2JRLoum6catQ="
+          "range": "bytes=0-24244",
+          "checksum": "sha1-MeRJiZlTsi0tbNb1NurC+NwXNeU="
         },
         "data": {
-          "range": "bytes=21179-49785376",
-          "checksum": "sha256-2NNUdcz4jGNRk9con+JtbK/+Cw1/bkuttyW2Hembd9A="
+          "range": "bytes=24245-49722870",
+          "checksum": "sha256-7Oz92l+iQmwYcJtN1zyoJ6gXvuffS+GQ0LJrO3PZPk8="
         },
-        "checksum": "Q11McwyLU/XeYNVNU2JRLoum6catQ="
+        "checksum": "Q1MeRJiZlTsi0tbNb1NurC+NwXNeU="
+      },
+      {
+        "name": "simdjson-libs",
+        "url": "https://packages.wolfi.dev/os/x86_64/simdjson-libs-5.3.0-r0.apk",
+        "version": "5.3.0-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-14141",
+          "checksum": "sha1-ZRWv9x70bMXOX0hqWqhinTSREMI="
+        },
+        "data": {
+          "range": "bytes=14142-171935",
+          "checksum": "sha256-njOH0w42MXbD5hBX+5El3gZLR9MW32VWXqWS7GP8bzY="
+        },
+        "checksum": "Q1ZRWv9x70bMXOX0hqWqhinTSREMI="
+      },
+      {
+        "name": "uriparser-libs",
+        "url": "https://packages.wolfi.dev/os/x86_64/uriparser-libs-1.0.3-r0.apk",
+        "version": "1.0.3-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-17595",
+          "checksum": "sha1-7iPseuedwpQZTpCoHtO8XO76vG8="
+        },
+        "data": {
+          "range": "bytes=17596-62566",
+          "checksum": "sha256-yFdgHGTTOH38WF2JtTEw1xQ5gyYH+hj2+ANOj6WbV4Y="
+        },
+        "checksum": "Q17iPseuedwpQZTpCoHtO8XO76vG8="
+      },
+      {
+        "name": "libthrift",
+        "url": "https://packages.wolfi.dev/os/x86_64/libthrift-0.25.0-r2.apk",
+        "version": "0.25.0-r2",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-18011",
+          "checksum": "sha1-TjXrlH8YTdKnuKvnL/+kShimQHo="
+        },
+        "data": {
+          "range": "bytes=18012-402056",
+          "checksum": "sha256-WMCzSxROOBAirRkLrhSz30s1RoX4FCkiqL+wb/HQc84="
+        },
+        "checksum": "Q1TjXrlH8YTdKnuKvnL/+kShimQHo="
+      },
+      {
+        "name": "utf8proc",
+        "url": "https://packages.wolfi.dev/os/x86_64/utf8proc-2.12.0-r1.apk",
+        "version": "2.12.0-r1",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13503",
+          "checksum": "sha1-rzKDHm0Frb3E9HXxHm27iYWZH38="
+        },
+        "data": {
+          "range": "bytes=13504-112169",
+          "checksum": "sha256-0nf2Fjz5Zn7QOQSB4CSCtTbq5UrXBGYYtD5qmFsd5kk="
+        },
+        "checksum": "Q1rzKDHm0Frb3E9HXxHm27iYWZH38="
       },
       {
         "name": "snappy",
@@ -827,22 +789,98 @@
       },
       {
         "name": "apache-arrow",
-        "url": "https://packages.wolfi.dev/os/x86_64/apache-arrow-25.0.1-r2.apk",
-        "version": "25.0.1-r2",
+        "url": "https://packages.wolfi.dev/os/x86_64/apache-arrow-26.0.1-r0.apk",
+        "version": "26.0.1-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-19127",
-          "checksum": "sha1-EBLWBJdRdH0fh95UjNXLlVTcWJc="
+          "range": "bytes=0-22044",
+          "checksum": "sha1-TEqlcRH89oHmhJ3ojRJw1cu+lVg="
         },
         "data": {
-          "range": "bytes=19128-11207049",
-          "checksum": "sha256-ul9nRw/tFBa9CaC9yQX7pvxBgwkKnfNqR2qHNBpuRO8="
+          "range": "bytes=22045-11602306",
+          "checksum": "sha256-YeoQnRKiyL3KjYO1t8BVORSWF+eBVZyD7xh559ccQW8="
         },
-        "checksum": "Q1EBLWBJdRdH0fh95UjNXLlVTcWJc="
+        "checksum": "Q1TEqlcRH89oHmhJ3ojRJw1cu+lVg="
+      },
+      {
+        "name": "openjpeg",
+        "url": "https://packages.wolfi.dev/os/x86_64/openjpeg-2.5.4-r4.apk",
+        "version": "2.5.4-r4",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13925",
+          "checksum": "sha1-tcu0NkUG972QXqVAWzGacHpC/r4="
+        },
+        "data": {
+          "range": "bytes=13926-251411",
+          "checksum": "sha256-LLdErE+sab+XNPK7zyyBXWCtm0KP8/0EdR7v/8Igqr8="
+        },
+        "checksum": "Q1tcu0NkUG972QXqVAWzGacHpC/r4="
+      },
+      {
+        "name": "lerc",
+        "url": "https://packages.wolfi.dev/os/x86_64/lerc-4.0.0-r8.apk",
+        "version": "4.0.0-r8",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13598",
+          "checksum": "sha1-kA5PEN75nXTjBTz7COyKuHpOYlA="
+        },
+        "data": {
+          "range": "bytes=13599-299138",
+          "checksum": "sha256-fM3kCJJODylYCtEBDnrsbheB0pmYY+dviT/P4xwZfOU="
+        },
+        "checksum": "Q1kA5PEN75nXTjBTz7COyKuHpOYlA="
+      },
+      {
+        "name": "qhull",
+        "url": "https://packages.wolfi.dev/os/x86_64/qhull-2020.2-r9.apk",
+        "version": "2020.2-r9",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15680",
+          "checksum": "sha1-buCJrX5sbfl8Kkl+dNZfCUmEcRo="
+        },
+        "data": {
+          "range": "bytes=15681-2189423",
+          "checksum": "sha256-BBgBcFprSKu+Y/yKYhjl2lqPU4P6lCD+6elGqQOhEWs="
+        },
+        "checksum": "Q1buCJrX5sbfl8Kkl+dNZfCUmEcRo="
+      },
+      {
+        "name": "imath",
+        "url": "https://packages.wolfi.dev/os/x86_64/imath-3.2.3-r4.apk",
+        "version": "3.2.3-r4",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-17472",
+          "checksum": "sha1-AaOz3fxGgMyIqM6f01/qt6Wvgkg="
+        },
+        "data": {
+          "range": "bytes=17473-298915",
+          "checksum": "sha256-gFF/jTTdDIk/8o+AQMWw9uQ2T9QS1Np4zkGXD7GQwoY="
+        },
+        "checksum": "Q1AaOz3fxGgMyIqM6f01/qt6Wvgkg="
       },
       {
         "name": "openexr-libiex",
@@ -1796,41 +1834,41 @@
       },
       {
         "name": "gdal",
-        "url": "https://packages.wolfi.dev/os/x86_64/gdal-3.13.3-r7.apk",
-        "version": "3.13.3-r7",
+        "url": "https://packages.wolfi.dev/os/x86_64/gdal-3.13.3-r8.apk",
+        "version": "3.13.3-r8",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-22086",
-          "checksum": "sha1-4Ccyq1CnJQjtsL/fej7+b5F6ss8="
+          "range": "bytes=0-25490",
+          "checksum": "sha1-5OD8JqE5OeRBmDOPeY4Fj28TNsM="
         },
         "data": {
-          "range": "bytes=22087-20413121",
-          "checksum": "sha256-SdqTSAlLYvq8IhsoP6tiLi+0qovj5uELXOXfj1RyXo8="
+          "range": "bytes=25491-20404212",
+          "checksum": "sha256-FmK0Mn4Ol6z1aXhZxND4rokE1N1/tpZnqsCr78MfZo0="
         },
-        "checksum": "Q14Ccyq1CnJQjtsL/fej7+b5F6ss8="
+        "checksum": "Q15OD8JqE5OeRBmDOPeY4Fj28TNsM="
       },
       {
         "name": "gdal-tools",
-        "url": "https://packages.wolfi.dev/os/x86_64/gdal-tools-3.13.3-r7.apk",
-        "version": "3.13.3-r7",
+        "url": "https://packages.wolfi.dev/os/x86_64/gdal-tools-3.13.3-r8.apk",
+        "version": "3.13.3-r8",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-22311",
-          "checksum": "sha1-A4RqaSuWppV3Zzjdq27Y/1GasjA="
+          "range": "bytes=0-25748",
+          "checksum": "sha1-dnKRW+RP5TfSig0VORcPDKNWtHM="
         },
         "data": {
-          "range": "bytes=22312-2627346",
-          "checksum": "sha256-0zAxirBcKYLQ1cuOVmPI5maXACVJ1Vfz37jnHEzJvaA="
+          "range": "bytes=25749-2630569",
+          "checksum": "sha256-aOEo5uGhYFNnEjVOhxgQxyx6aCTO8KzWFpB1C2VydGo="
         },
-        "checksum": "Q1A4RqaSuWppV3Zzjdq27Y/1GasjA="
+        "checksum": "Q1dnKRW+RP5TfSig0VORcPDKNWtHM="
       },
       {
         "name": "wolfi-baselayout",
@@ -2004,23 +2042,23 @@
         "checksum": "Q16KcEp+6I1AVGvZYbm0uThplLu78="
       },
       {
-        "name": "openjpeg",
-        "url": "https://packages.wolfi.dev/os/aarch64/openjpeg-2.5.4-r4.apk",
-        "version": "2.5.4-r4",
+        "name": "icu79-data-full",
+        "url": "https://packages.wolfi.dev/os/aarch64/icu79-data-full-79.1-r2.apk",
+        "version": "79.1-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-13971",
-          "checksum": "sha1-tD8L3eLX9tCURkpaVWc1H9cmj5c="
+          "range": "bytes=0-24479",
+          "checksum": "sha1-hEbRvon0wG2uq16ARZIom1NbJwU="
         },
         "data": {
-          "range": "bytes=13972-248731",
-          "checksum": "sha256-UP8yL0/ktSKwAYFfq/MSAlVTF4SZEheNDDj7lF3QcmM="
+          "range": "bytes=24480-14005143",
+          "checksum": "sha256-6+QZkKh9IbcqQr//Vgcq0HWzH56Sw7bL3JU3rD5qfL0="
         },
-        "checksum": "Q1tD8L3eLX9tCURkpaVWc1H9cmj5c="
+        "checksum": "Q1hEbRvon0wG2uq16ARZIom1NbJwU="
       },
       {
         "name": "libstdc++",
@@ -2042,61 +2080,23 @@
         "checksum": "Q1z3gqGofF9ceQR4n9JoOVdpfI2Oc="
       },
       {
-        "name": "lerc",
-        "url": "https://packages.wolfi.dev/os/aarch64/lerc-4.0.0-r8.apk",
-        "version": "4.0.0-r8",
+        "name": "libicu79",
+        "url": "https://packages.wolfi.dev/os/aarch64/libicu79-79.1-r2.apk",
+        "version": "79.1-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-13651",
-          "checksum": "sha1-ZFElM4Xh3543Jpmo3EaXZRxhhO4="
+          "range": "bytes=0-24578",
+          "checksum": "sha1-vZOVNEPAIYMZKIPdwZyPS/iCnVQ="
         },
         "data": {
-          "range": "bytes=13652-265486",
-          "checksum": "sha256-OsYMXWeHlfc1yDZz17teFZ8yCImoucyRzgM38k/dRN4="
+          "range": "bytes=24579-3009076",
+          "checksum": "sha256-UctHKQXsU1FJJ7aclLs1MeBZK8jsj2fHjm8U8Bc4JH8="
         },
-        "checksum": "Q1ZFElM4Xh3543Jpmo3EaXZRxhhO4="
-      },
-      {
-        "name": "qhull",
-        "url": "https://packages.wolfi.dev/os/aarch64/qhull-2020.2-r9.apk",
-        "version": "2020.2-r9",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15711",
-          "checksum": "sha1-mFY5SbvaVuSizum5GnhzZ1gD9ro="
-        },
-        "data": {
-          "range": "bytes=15712-2096343",
-          "checksum": "sha256-RU7Q54cvko5Ehv4KL7v1v8DuXn/dSztuU6EN/izgdU8="
-        },
-        "checksum": "Q1mFY5SbvaVuSizum5GnhzZ1gD9ro="
-      },
-      {
-        "name": "imath",
-        "url": "https://packages.wolfi.dev/os/aarch64/imath-3.2.3-r4.apk",
-        "version": "3.2.3-r4",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-17512",
-          "checksum": "sha1-cYijXAdezUBvTT96T6eY5NULymE="
-        },
-        "data": {
-          "range": "bytes=17513-289734",
-          "checksum": "sha256-s/idgOtHp2xP7WHhbOIya61eB8XayZDYZY9tx675D5A="
-        },
-        "checksum": "Q1cYijXAdezUBvTT96T6eY5NULymE="
+        "checksum": "Q1vZOVNEPAIYMZKIPdwZyPS/iCnVQ="
       },
       {
         "name": "libabsl2608.0.0",
@@ -2173,6 +2173,44 @@
           "checksum": "sha256-JMmsqm4ltF28970VDBpB6XBLnTMBOj/H++/i4OHTAwM="
         },
         "checksum": "Q1qmJynrkouvtqDNc4bThl5eyILhU="
+      },
+      {
+        "name": "libre2-11",
+        "url": "https://packages.wolfi.dev/os/aarch64/libre2-11-2025.11.05-r12.apk",
+        "version": "2025.11.05-r12",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15869",
+          "checksum": "sha1-8h/IOZjoDpi345u356w9dHsQCzI="
+        },
+        "data": {
+          "range": "bytes=15870-299692",
+          "checksum": "sha256-xPiuxVKWttk2AEvd6W/AtcxrqFWMZscpIVn94FiDdtI="
+        },
+        "checksum": "Q18h/IOZjoDpi345u356w9dHsQCzI="
+      },
+      {
+        "name": "c-ares",
+        "url": "https://packages.wolfi.dev/os/aarch64/c-ares-1.34.9-r1.apk",
+        "version": "1.34.9-r1",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15157",
+          "checksum": "sha1-wlegovzrCwKayi/LjEeCO+UmLqc="
+        },
+        "data": {
+          "range": "bytes=15158-159485",
+          "checksum": "sha256-GJMK92C5a+x5GGVy30Z5O6XDiQpMrhBiJRb99UNqV88="
+        },
+        "checksum": "Q1wlegovzrCwKayi/LjEeCO+UmLqc="
       },
       {
         "name": "openssl-provider-legacy-allowed",
@@ -2289,120 +2327,6 @@
         "checksum": "Q1QImuH1Dsf+DtuKCEDvEXmfQDROQ="
       },
       {
-        "name": "libthrift",
-        "url": "https://packages.wolfi.dev/os/aarch64/libthrift-0.25.0-r2.apk",
-        "version": "0.25.0-r2",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-18053",
-          "checksum": "sha1-7pokgtFYtq89LUsLnsh7aBqKWZA="
-        },
-        "data": {
-          "range": "bytes=18054-373593",
-          "checksum": "sha256-Q8SClgfdwWT82jjxSpuvINVYo5fkb7LGLZCD7IV2FNg="
-        },
-        "checksum": "Q17pokgtFYtq89LUsLnsh7aBqKWZA="
-      },
-      {
-        "name": "utf8proc",
-        "url": "https://packages.wolfi.dev/os/aarch64/utf8proc-2.12.0-r1.apk",
-        "version": "2.12.0-r1",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-13541",
-          "checksum": "sha1-1zQNhKM4IqvfVZHyj706VvYPh0c="
-        },
-        "data": {
-          "range": "bytes=13542-111892",
-          "checksum": "sha256-fN/rSEUkQBRl86FxD3WYP42sVaIOz1I6NV4ZOM00fM8="
-        },
-        "checksum": "Q11zQNhKM4IqvfVZHyj706VvYPh0c="
-      },
-      {
-        "name": "icu79-data-full",
-        "url": "https://packages.wolfi.dev/os/aarch64/icu79-data-full-79.1-r2.apk",
-        "version": "79.1-r2",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-24479",
-          "checksum": "sha1-hEbRvon0wG2uq16ARZIom1NbJwU="
-        },
-        "data": {
-          "range": "bytes=24480-14005143",
-          "checksum": "sha256-6+QZkKh9IbcqQr//Vgcq0HWzH56Sw7bL3JU3rD5qfL0="
-        },
-        "checksum": "Q1hEbRvon0wG2uq16ARZIom1NbJwU="
-      },
-      {
-        "name": "libicu79",
-        "url": "https://packages.wolfi.dev/os/aarch64/libicu79-79.1-r2.apk",
-        "version": "79.1-r2",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-24578",
-          "checksum": "sha1-vZOVNEPAIYMZKIPdwZyPS/iCnVQ="
-        },
-        "data": {
-          "range": "bytes=24579-3009076",
-          "checksum": "sha256-UctHKQXsU1FJJ7aclLs1MeBZK8jsj2fHjm8U8Bc4JH8="
-        },
-        "checksum": "Q1vZOVNEPAIYMZKIPdwZyPS/iCnVQ="
-      },
-      {
-        "name": "libre2-11",
-        "url": "https://packages.wolfi.dev/os/aarch64/libre2-11-2025.11.05-r12.apk",
-        "version": "2025.11.05-r12",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15869",
-          "checksum": "sha1-8h/IOZjoDpi345u356w9dHsQCzI="
-        },
-        "data": {
-          "range": "bytes=15870-299692",
-          "checksum": "sha256-xPiuxVKWttk2AEvd6W/AtcxrqFWMZscpIVn94FiDdtI="
-        },
-        "checksum": "Q18h/IOZjoDpi345u356w9dHsQCzI="
-      },
-      {
-        "name": "c-ares",
-        "url": "https://packages.wolfi.dev/os/aarch64/c-ares-1.34.9-r1.apk",
-        "version": "1.34.9-r1",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15157",
-          "checksum": "sha1-wlegovzrCwKayi/LjEeCO+UmLqc="
-        },
-        "data": {
-          "range": "bytes=15158-159485",
-          "checksum": "sha256-GJMK92C5a+x5GGVy30Z5O6XDiQpMrhBiJRb99UNqV88="
-        },
-        "checksum": "Q1wlegovzrCwKayi/LjEeCO+UmLqc="
-      },
-      {
         "name": "lz4",
         "url": "https://packages.wolfi.dev/os/aarch64/lz4-1.11.1-r0.apk",
         "version": "1.11.1-r0",
@@ -2498,23 +2422,99 @@
         "checksum": "Q1Q5p4qGmz9yFRNvbMeLTDLC9wwZw="
       },
       {
-        "name": "grpc-1.85",
-        "url": "https://packages.wolfi.dev/os/aarch64/grpc-1.85-1.85.4-r0.apk",
-        "version": "1.85.4-r0",
+        "name": "grpc-1.86",
+        "url": "https://packages.wolfi.dev/os/aarch64/grpc-1.86-1.86.0-r0.apk",
+        "version": "1.86.0-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-21208",
-          "checksum": "sha1-DjXPjTS21GlKxQqfwkocdjhIQJo="
+          "range": "bytes=0-24263",
+          "checksum": "sha1-CGyUzu+9cP9JNo2XT7ZOr5dfxbQ="
         },
         "data": {
-          "range": "bytes=21209-49360584",
-          "checksum": "sha256-ljBbcaMRfgtGRDB0ORULp+jtPiRz6wDOyKS7dCbqwak="
+          "range": "bytes=24264-49307244",
+          "checksum": "sha256-B1wE5xTor2Xh2vmPcbpFdF2WL33h/IFwUHEwwGK6RK4="
         },
-        "checksum": "Q1DjXPjTS21GlKxQqfwkocdjhIQJo="
+        "checksum": "Q1CGyUzu+9cP9JNo2XT7ZOr5dfxbQ="
+      },
+      {
+        "name": "simdjson-libs",
+        "url": "https://packages.wolfi.dev/os/aarch64/simdjson-libs-5.3.0-r0.apk",
+        "version": "5.3.0-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-14186",
+          "checksum": "sha1-geH8/+WcYnTAewItq9j7tzirKFI="
+        },
+        "data": {
+          "range": "bytes=14187-90260",
+          "checksum": "sha256-DZ2KHYVFtMcVXxE9sVNzaYQOpcNXDAFLN1OkFDtnTQY="
+        },
+        "checksum": "Q1geH8/+WcYnTAewItq9j7tzirKFI="
+      },
+      {
+        "name": "uriparser-libs",
+        "url": "https://packages.wolfi.dev/os/aarch64/uriparser-libs-1.0.3-r0.apk",
+        "version": "1.0.3-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-17634",
+          "checksum": "sha1-JkTwW+y/nHSmsI9SsI7RUtnxJSQ="
+        },
+        "data": {
+          "range": "bytes=17635-62504",
+          "checksum": "sha256-muO7p5QeJVCipPsWULc4SeTGuGDIOgV09WTgqu/wIBA="
+        },
+        "checksum": "Q1JkTwW+y/nHSmsI9SsI7RUtnxJSQ="
+      },
+      {
+        "name": "libthrift",
+        "url": "https://packages.wolfi.dev/os/aarch64/libthrift-0.25.0-r2.apk",
+        "version": "0.25.0-r2",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-18053",
+          "checksum": "sha1-7pokgtFYtq89LUsLnsh7aBqKWZA="
+        },
+        "data": {
+          "range": "bytes=18054-373593",
+          "checksum": "sha256-Q8SClgfdwWT82jjxSpuvINVYo5fkb7LGLZCD7IV2FNg="
+        },
+        "checksum": "Q17pokgtFYtq89LUsLnsh7aBqKWZA="
+      },
+      {
+        "name": "utf8proc",
+        "url": "https://packages.wolfi.dev/os/aarch64/utf8proc-2.12.0-r1.apk",
+        "version": "2.12.0-r1",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13541",
+          "checksum": "sha1-1zQNhKM4IqvfVZHyj706VvYPh0c="
+        },
+        "data": {
+          "range": "bytes=13542-111892",
+          "checksum": "sha256-fN/rSEUkQBRl86FxD3WYP42sVaIOz1I6NV4ZOM00fM8="
+        },
+        "checksum": "Q11zQNhKM4IqvfVZHyj706VvYPh0c="
       },
       {
         "name": "snappy",
@@ -2632,22 +2632,98 @@
       },
       {
         "name": "apache-arrow",
-        "url": "https://packages.wolfi.dev/os/aarch64/apache-arrow-25.0.1-r2.apk",
-        "version": "25.0.1-r2",
+        "url": "https://packages.wolfi.dev/os/aarch64/apache-arrow-26.0.1-r0.apk",
+        "version": "26.0.1-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-19148",
-          "checksum": "sha1-2V56ZqUhZSS42nRi92XBDclIl1Y="
+          "range": "bytes=0-22102",
+          "checksum": "sha1-R1sql5Dx+W1LzmYIhNIEWtVMbI0="
         },
         "data": {
-          "range": "bytes=19149-10559112",
-          "checksum": "sha256-ib/UK9jEo4Oa1nvIN/k92h+8Nvg1OQEIaMA7xSA3Y2A="
+          "range": "bytes=22103-10986901",
+          "checksum": "sha256-vi4SqBdxAIhePjF0sU8OpGoA6uDLazRi0EKeanRRZto="
         },
-        "checksum": "Q12V56ZqUhZSS42nRi92XBDclIl1Y="
+        "checksum": "Q1R1sql5Dx+W1LzmYIhNIEWtVMbI0="
+      },
+      {
+        "name": "openjpeg",
+        "url": "https://packages.wolfi.dev/os/aarch64/openjpeg-2.5.4-r4.apk",
+        "version": "2.5.4-r4",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13971",
+          "checksum": "sha1-tD8L3eLX9tCURkpaVWc1H9cmj5c="
+        },
+        "data": {
+          "range": "bytes=13972-248731",
+          "checksum": "sha256-UP8yL0/ktSKwAYFfq/MSAlVTF4SZEheNDDj7lF3QcmM="
+        },
+        "checksum": "Q1tD8L3eLX9tCURkpaVWc1H9cmj5c="
+      },
+      {
+        "name": "lerc",
+        "url": "https://packages.wolfi.dev/os/aarch64/lerc-4.0.0-r8.apk",
+        "version": "4.0.0-r8",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13651",
+          "checksum": "sha1-ZFElM4Xh3543Jpmo3EaXZRxhhO4="
+        },
+        "data": {
+          "range": "bytes=13652-265486",
+          "checksum": "sha256-OsYMXWeHlfc1yDZz17teFZ8yCImoucyRzgM38k/dRN4="
+        },
+        "checksum": "Q1ZFElM4Xh3543Jpmo3EaXZRxhhO4="
+      },
+      {
+        "name": "qhull",
+        "url": "https://packages.wolfi.dev/os/aarch64/qhull-2020.2-r9.apk",
+        "version": "2020.2-r9",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15711",
+          "checksum": "sha1-mFY5SbvaVuSizum5GnhzZ1gD9ro="
+        },
+        "data": {
+          "range": "bytes=15712-2096343",
+          "checksum": "sha256-RU7Q54cvko5Ehv4KL7v1v8DuXn/dSztuU6EN/izgdU8="
+        },
+        "checksum": "Q1mFY5SbvaVuSizum5GnhzZ1gD9ro="
+      },
+      {
+        "name": "imath",
+        "url": "https://packages.wolfi.dev/os/aarch64/imath-3.2.3-r4.apk",
+        "version": "3.2.3-r4",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-17512",
+          "checksum": "sha1-cYijXAdezUBvTT96T6eY5NULymE="
+        },
+        "data": {
+          "range": "bytes=17513-289734",
+          "checksum": "sha256-s/idgOtHp2xP7WHhbOIya61eB8XayZDYZY9tx675D5A="
+        },
+        "checksum": "Q1cYijXAdezUBvTT96T6eY5NULymE="
       },
       {
         "name": "openexr-libiex",
@@ -3601,41 +3677,41 @@
       },
       {
         "name": "gdal",
-        "url": "https://packages.wolfi.dev/os/aarch64/gdal-3.13.3-r7.apk",
-        "version": "3.13.3-r7",
+        "url": "https://packages.wolfi.dev/os/aarch64/gdal-3.13.3-r8.apk",
+        "version": "3.13.3-r8",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-22079",
-          "checksum": "sha1-d3C90/BWBM1V08l9UDwtC4JZ6aM="
+          "range": "bytes=0-25514",
+          "checksum": "sha1-j3cDpyk3Os6PrKsQg6m65p/ZXr0="
         },
         "data": {
-          "range": "bytes=22080-18662546",
-          "checksum": "sha256-E5jUzUol/ClZSIbxyZZWQ6YLT37kgJ0lWnREV8jK1KY="
+          "range": "bytes=25515-18676078",
+          "checksum": "sha256-rNfgngVXI0OAF2D1vITyyT5E5/pk7I3LjWizxg/vtsE="
         },
-        "checksum": "Q1d3C90/BWBM1V08l9UDwtC4JZ6aM="
+        "checksum": "Q1j3cDpyk3Os6PrKsQg6m65p/ZXr0="
       },
       {
         "name": "gdal-tools",
-        "url": "https://packages.wolfi.dev/os/aarch64/gdal-tools-3.13.3-r7.apk",
-        "version": "3.13.3-r7",
+        "url": "https://packages.wolfi.dev/os/aarch64/gdal-tools-3.13.3-r8.apk",
+        "version": "3.13.3-r8",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-22302",
-          "checksum": "sha1-SlL0QT+QsOSv/GskccYQelEK34o="
+          "range": "bytes=0-25778",
+          "checksum": "sha1-itveRV9Hgvcm8C9JjNVuM5qSLWg="
         },
         "data": {
-          "range": "bytes=22303-2326924",
-          "checksum": "sha256-qY+ucVq5qJ/z1fz+PYe9ok6a0FAfNmXb4cCQznLZHkg="
+          "range": "bytes=25779-2330121",
+          "checksum": "sha256-iN9+DreIjqNNMNe9gHPTXzYL0Jns7Yt4GRbpcoMmpIE="
         },
-        "checksum": "Q1SlL0QT+QsOSv/GskccYQelEK34o="
+        "checksum": "Q1itveRV9Hgvcm8C9JjNVuM5qSLWg="
       }
     ]
   }
