@@ -22,13 +22,18 @@ vars:
   prefix: /usr/lib/code-server
   # npm security floors on top of the shipped lockfiles. Each one raises a locked
   # version to the release that fixes advisories in it; everything else installs
-  # exactly as upstream locks it. undici and basic-ftp stay in their locked
-  # majors. zod also replaces the 3.x copy under @vscode/sandbox-runtime, whose
-  # schema calls are covered by the package test; katex is a 0.x minor bump.
+  # exactly as upstream locks it. undici, basic-ftp, ws and cross-spawn stay in
+  # their locked majors. zod also replaces the 3.x copy under
+  # @vscode/sandbox-runtime, whose schema calls are covered by the package test;
+  # katex is a 0.x minor bump. tar 8 replaces the 7.x copy shared by VS Code
+  # and @vscode/sqlite3; no 7.x release is free of advisories.
   undici-version: "7.30.1"  # renovate: datasource=npm depName=undici
   zod-version: "4.6.6"  # renovate: datasource=npm depName=zod
   katex-version: "0.18.2"  # renovate: datasource=npm depName=katex
   basic-ftp-version: "6.2.4"  # renovate: datasource=npm depName=basic-ftp
+  ws-version: "8.23.0"  # renovate: datasource=npm depName=ws
+  cross-spawn-version: "7.1.0"  # renovate: datasource=npm depName=cross-spawn
+  tar-version: "8.0.2"  # renovate: datasource=npm depName=tar
 
 environment:
   contents:
@@ -78,11 +83,14 @@ pipeline:
         cp "$tree/npm-shrinkwrap.json" "$tree/package-lock.json"
       done
       # npm requires an override of a direct dependency to equal its spec.
-      npm pkg set "overrides.basic-ftp=${{vars.basic-ftp-version}}"
+      npm pkg set "overrides.basic-ftp=${{vars.basic-ftp-version}}" \
+        "dependencies.ws=${{vars.ws-version}}" "overrides.cross-spawn=${{vars.cross-spawn-version}}"
       (cd lib/vscode && npm pkg set \
         "overrides.undici=${{vars.undici-version}}" \
         "dependencies.zod=${{vars.zod-version}}" "overrides.zod=${{vars.zod-version}}" \
-        "dependencies.katex=${{vars.katex-version}}")
+        "dependencies.katex=${{vars.katex-version}}" \
+        "dependencies.ws=${{vars.ws-version}}" \
+        "dependencies.tar=${{vars.tar-version}}" "overrides.tar=${{vars.tar-version}}")
 
       npm install --omit=dev --ignore-scripts --no-audit --no-fund
       # argon2 hashes the session cookie. Its install script is not in an
@@ -99,6 +107,8 @@ pipeline:
       # than the lockfile, or the security floor for an overridden package.
       floors='undici=${{vars.undici-version}} zod=${{vars.zod-version}}'
       floors="$floors katex=${{vars.katex-version}} basic-ftp=${{vars.basic-ftp-version}}"
+      floors="$floors ws=${{vars.ws-version}} cross-spawn=${{vars.cross-spawn-version}}"
+      floors="$floors tar=${{vars.tar-version}}"
       for tree in . lib/vscode lib/vscode/extensions; do
         (cd "$tree" && FLOORS="$floors" node -e '
           const fs = require("fs");
@@ -117,6 +127,8 @@ pipeline:
       # @vscode/sandbox-runtime was written against zod 3: its schemas must still
       # accept a valid config and reject an overly broad domain with zod 4.
       # VS Code loads KaTeX from dist/katex.min.js; it must still render.
+      # The agent host extracts archives with tar.x({ file, cwd }) from tar 8.
+      # The @vscode/sqlite3 build above already extracted its source with it.
       (cd lib/vscode && node --input-type=module -e '
         const { NetworkConfigSchema } = await import(
           "./node_modules/@vscode/sandbox-runtime/dist/sandbox/sandbox-config.js");
@@ -126,6 +138,15 @@ pipeline:
         const { createRequire } = await import("node:module");
         const katex = createRequire(import.meta.url)("./node_modules/katex/dist/katex.min.js");
         if (!katex.renderToString("x^2").includes("katex")) throw new Error("katex did not render");
+        const tar = await import("tar");
+        const fs = await import("node:fs");
+        fs.mkdirSync("tar-check/in", { recursive: true });
+        fs.mkdirSync("tar-check/out");
+        fs.writeFileSync("tar-check/in/f", "ok");
+        await tar.c({ file: "tar-check/a.tgz", gzip: true, cwd: "tar-check/in" }, ["f"]);
+        await tar.x({ file: "tar-check/a.tgz", cwd: "tar-check/out" });
+        if (fs.readFileSync("tar-check/out/f", "utf8") !== "ok") throw new Error("tar did not extract");
+        fs.rmSync("tar-check", { recursive: true });
       ')
 
       # The npm release is platform-neutral. Remove ELF binaries for other
