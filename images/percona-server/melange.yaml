@@ -3,7 +3,7 @@ package:
   # Upstream tags are Percona-Server-<version>-<build>; the build number has
   # equalled the patch number on every 8.4 release since 8.4.2-2.
   # yamllint disable-line rule:line-length
-  version: "8.4.11"  # renovate: datasource=github-tags depName=percona/percona-server versioning=regex:^(?<major>8)\.(?<minor>4)\.(?<patch>\d+)$ extractVersion=^Percona-Server-(?<version>8\.4\.\d+)-\d+$
+  version: "8.4.13"  # renovate: datasource=github-tags depName=percona/percona-server versioning=regex:^(?<major>8)\.(?<minor>4)\.(?<patch>\d+)$ extractVersion=^Percona-Server-(?<version>8\.4\.\d+)-\d+$
   epoch: 0
   description: Percona Server for MySQL 8.4 LTS server and client built from the upstream release
   copyright:
@@ -54,7 +54,7 @@ pipeline:
     with:
       repository: https://github.com/percona/percona-server
       tag: ${{vars.release-tag}}
-      expected-commit: 57878ff8786a8ba85433fd3e273fb7cf3fd9bfed
+      expected-commit: 58f70bbee729df17cb57e3ed29e02f02bf7cbb77
       # coredumper, libkmip and jwt-cpp are required by the build.
       recurse-submodules: true
 
