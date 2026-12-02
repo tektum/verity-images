@@ -29,7 +29,7 @@ vars:
   # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
   # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
   # yamllint disable-line rule:line-length
-  tar-version: "7.5.21"  # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
+  tar-version: "7.5.24"  # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
   glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
