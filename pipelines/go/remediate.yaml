@@ -503,32 +503,175 @@ pipeline:
           return True
 
 
-      def build_failure_updates(error, root, selected):
-          if not isinstance(error, CommandError) or error.arguments[:2] != ("go", "build"):
-              return []
-          packages = sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE)))
-          affected = {}
+      def release_requirements(module, versions):
+          # Read each release's go.mod requirements. Only .mod files are fetched,
+          # never module sources.
+          with tempfile.TemporaryDirectory(prefix="go-remediate-query-") as query_root:
+              Path(query_root, "go.mod").write_text("module go_remediation_query\n\ngo 1.21\n", encoding="utf-8")
+              raw = run_go(
+                  ["go", "list", "-mod=mod", "-m", "-json", *(f"{module}@{version}" for version in versions)],
+                  query_root,
+                  capture=True,
+              )
+              decoder = json.JSONDecoder()
+              files = {}
+              offset = 0
+              try:
+                  while offset < len(raw):
+                      if raw[offset].isspace():
+                          offset += 1
+                          continue
+                      result, offset = decoder.raw_decode(raw, offset)
+                      files[result["Version"]] = result["GoMod"]
+              except (json.JSONDecodeError, KeyError, TypeError) as error:
+                  raise RemediationError(f"invalid go list module output: {module}") from error
+              requirements = {}
+              for version in versions:
+                  if not isinstance(files.get(version), str):
+                      raise RemediationError(f"invalid go list module output: {module}@{version}")
+                  raw = run_go(["go", "mod", "edit", "-json", files[version]], query_root, capture=True)
+                  try:
+                      requirements[version] = {
+                          entry["Path"]: entry["Version"] for entry in json.loads(raw).get("Require") or []
+                      }
+                  except (AttributeError, json.JSONDecodeError, KeyError, TypeError) as error:
+                      raise RemediationError(f"invalid go.mod: {module}@{version}") from error
+          return requirements
+
+
+      def requirement_lag(requirements, selected, baseline):
+          # Count the modules this remediation moved that a release still requires
+          # below their selected version, that is, APIs it was not built against.
+          return sum(
+              1 for dependency, version in requirements.items()
+              if dependency in selected
+              and baseline.get(dependency) != selected[dependency]
+              and version_key(version) < version_key(selected[dependency])
+          )
+
+
+      def package_owners(packages, selected):
+          owned = {}
           for package in packages:
-              owners = [
-                  module for module in selected
-                  if package == module or package.startswith(module + "/")
-              ]
+              owners = [module for module in selected if package == module or package.startswith(module + "/")]
               if owners:
-                  module = max(owners, key=len)
-                  affected.setdefault(module, []).append(package)
-          updates = []
-          for module, owned_packages in sorted(affected.items()):
-              current = selected[module]
+                  owned.setdefault(max(owners, key=len), []).append(package)
+          return owned
+
+
+      def ranked_upgrades(root, module, selected, baseline):
+          candidates = available_upgrades(root, module, selected[module])
+          if (
+              baseline is None or len(candidates) < 2
+              or all(baseline.get(name) == version for name, version in selected.items())
+          ):
+              return candidates, False
+          # A release train (for example OpenTelemetry Collector modules) breaks
+          # every release that predates the moved graph. Taking the next release
+          # would advance one release per pass, so rank the oldest release among
+          # those requiring the fewest moved modules below their selection first.
+          lag = {
+              version: requirement_lag(requirements, selected, baseline)
+              for version, requirements in release_requirements(module, candidates).items()
+          }
+          return sorted(candidates, key=lambda version: (lag[version], version_key(version))), True
+
+
+      def package_imports(root, workspace, packages):
+          # Imports of each package of an unreplaced module in the configured build
+          # graph; -e lists the graph despite its load errors.
+          workspace_root = workspace.parent if workspace else root
+          snapshots = language_snapshot(workspace_root, root, workspace)
+          template = (
+              "{{if .Module}}{{if not .Module.Replace}}"
+              "{{.ImportPath}}{{range .Imports}} {{.}}{{end}}"
+              "{{end}}{{end}}"
+          )
+          mode = "-mod=readonly" if workspace else "-mod=mod"
+          try:
+              output = run_go(
+                  ["go", "list", "-e", "-deps", mode, "-f", template, *packages],
+                  root,
+                  capture=True,
+                  workspace=workspace,
+              )
+          finally:
+              restore_language_snapshot(snapshots)
+          return {fields[0]: set(fields[1:]) for line in output.splitlines() if (fields := line.split())}
+
+
+      def package_importers(root, workspace, packages, missing, selected):
+          # Dependency packages that import a missing package, directly or through
+          # other packages of the modules that owned the missing packages.
+          blocked = set(package_owners(missing, selected))
+          imports = package_imports(root, workspace, packages)
+          importers, frontier, seen = [], set(missing), set(missing)
+          while frontier:
+              dependents = sorted(
+                  package for package, imported in imports.items() if package not in seen and imported & frontier
+              )
+              seen.update(dependents)
+              frontier = set()
+              for package in dependents:
+                  owner = next(iter(package_owners([package], selected)), None)
+                  if owner in blocked:
+                      frontier.add(package)
+                  elif owner is not None:
+                      importers.append(package)
+          return importers
+
+
+      def build_failure_updates(error, root, selected, baseline=None, packages=(), workspace=None):
+          if not isinstance(error, CommandError):
+              return []
+          failed, missing = [], set()
+          if error.arguments[:2] == ("go", "build"):
+              failed = sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE)))
+          elif error.arguments[:2] == ("go", "list") and "-deps" in error.arguments:
+              # A dependency importing a package the moved graph no longer provides
+              # fails package loading before compilation.
+              missing.update(re.findall(
+                  r"(?:does not contain package|cannot find module providing package) ([^\s:;]+)", error.output
+              ))
+          updates = {}
+          fallbacks = {}
+          for module, owned in sorted(package_owners(failed, selected).items()):
+              candidates, ranked = ranked_upgrades(root, module, selected, baseline)
+              if ranked:
+                  # Packages the best-matching release no longer has were removed by
+                  # the train; the modules importing them need the repair instead.
+                  removed = [
+                      package for package in owned
+                      if not candidate_contains_packages(root, module, candidates[0], [package])
+                  ]
+                  missing.update(removed)
+                  if len(removed) < len(owned):
+                      updates[module] = candidates[0]
+                      continue
               candidate = next(
-                  (
-                      version for version in available_upgrades(root, module, current)
-                      if candidate_contains_packages(root, module, version, owned_packages)
-                  ),
+                  (version for version in candidates if candidate_contains_packages(root, module, version, owned)),
                   None,
               )
               if candidate is not None:
-                  updates.append((module, candidate))
-          return updates
+                  (fallbacks if ranked else updates)[module] = candidate
+          repaired = False
+          if missing and packages:
+              importers = package_importers(root, workspace, packages, missing, selected)
+              for module, owned in sorted(package_owners(importers, selected).items()):
+                  if module in updates:
+                      continue
+                  candidates, _ = ranked_upgrades(root, module, selected, baseline)
+                  candidate = next(
+                      (version for version in candidates if candidate_contains_packages(root, module, version, owned)),
+                      None,
+                  )
+                  if candidate is not None:
+                      updates[module] = candidate
+                      repaired = True
+          if not repaired:
+              for module, version in fallbacks.items():
+                  updates.setdefault(module, version)
+          return sorted(updates.items())
 
 
       def apply_updates(root, requested, workspace, action="applying"):
@@ -690,18 +833,31 @@ pipeline:
           for path, directives in snapshots.items():
               restore_language_directives(path, directives)
 
-      def selected_modules(root, workspace=None):
+      def selected_modules(root, workspace=None, settled=False, effective=False):
           workspace_root = workspace.parent if workspace else root
           snapshots = language_snapshot(workspace_root, root, workspace)
+          # An effective version is the one the build compiles: a same-path
+          # replacement's version. Directory and other-path replacements are omitted.
+          version = (
+              "{{with .Replace}}{{if eq .Path $.Path}}{{.Version}}{{end}}{{else}}{{.Version}}{{end}}"
+              if effective else "{{.Version}}"
+          )
+          # After a reconciliation validated the build, listing the complete module
+          # graph must not rewrite go.mod; otherwise the validated build is not the
+          # one the scanners and the recipe build see. Workspace listings are
+          # readonly after the same go work sync that reconciliation ran.
+          validated = root.joinpath("go.mod").read_bytes() if settled and not workspace else None
           try:
               if workspace:
                   run_go(["go", "work", "sync"], workspace_root, workspace=workspace)
-                  command = ["go", "list", "-mod=readonly", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=readonly", "-m", "-f", "{{.Path}} " + version, "all"]
               else:
-                  command = ["go", "list", "-mod=mod", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=mod", "-m", "-f", "{{.Path}} " + version, "all"]
               output = run_go(command, root, capture=True, workspace=workspace)
           finally:
               restore_language_snapshot(snapshots)
+          if validated is not None and root.joinpath("go.mod").read_bytes() != validated:
+              raise RemediationError("go remediation: the complete module graph changed go.mod after validation")
           return {
               fields[0]: fields[1]
               for line in output.splitlines()
@@ -760,6 +916,13 @@ pipeline:
               if workspace:
                   run_go(["go", "work", "sync"], workspace_root, workspace=workspace)
               else:
+                  # omnibump edits requirements in place, so a module the configured
+                  # packages do not import can carry requirements above the versions
+                  # go.mod lists. Package loading is lazy and would validate the build
+                  # against those stale versions, which the next complete-graph command
+                  # then raises without their checksums. Raise every requirement to
+                  # its selected version first; this never lowers a version.
+                  run_go(["go", "list", "-mod=mod", "-m", "all"], root)
                   run_go(["go", "list", "-deps", "-mod=mod", *packages], root)
               if module_vendor and not workspace_vendor:
                   run_go(["go", "mod", "vendor"], root)
@@ -792,14 +955,14 @@ pipeline:
               run_go(["go", "build", f"-mod={mode}", "-o", output + "/", *packages], root, workspace=workspace)
 
       def reconcile_with_compatibility(
-          workspace_root, root, packages, workspace, vendor_patches, passes, required_sums=()
+          workspace_root, root, packages, workspace, vendor_patches, passes, required_sums=(), baseline=None
       ):
           previous = None
           pending_sums = required_sums
           while True:
               try:
                   reconcile(workspace_root, root, packages, workspace, vendor_patches, pending_sums)
-                  if previous is not None and selected_modules(root, workspace) == previous:
+                  if previous is not None and selected_modules(root, workspace, settled=True) == previous:
                       raise RemediationError("go remediation compatibility pass made no module graph progress")
                   return passes
               except CommandError as error:
@@ -808,7 +971,7 @@ pipeline:
                       raise RemediationError(
                           "go remediation compatibility pass made no module graph progress"
                       ) from error
-                  requested = build_failure_updates(error, root, selected)
+                  requested = build_failure_updates(error, root, selected, baseline, packages, workspace)
                   if not requested:
                       raise
                   details = " ".join(f"{module}@{version}" for module, version in requested)
@@ -843,8 +1006,11 @@ pipeline:
           remediated = set()
           passes = 0
           reconciled = False
+          baseline = None
           while True:
-              selected = selected_modules(root, workspace)
+              selected = selected_modules(root, workspace, settled=reconciled)
+              if baseline is None:
+                  baseline = selected
               updates, unresolved, detected, fixable, required = derive_fixes(messages, selected)
               updates, satisfied = resolve_untagged_fixes(updates, selected, required)
               fixable -= satisfied
@@ -877,11 +1043,19 @@ pipeline:
               passes += 1
               remediated.update(fixable)
               passes = reconcile_with_compatibility(
-                  workspace_root, root, packages, workspace, vendor_patches, passes, requested
+                  workspace_root, root, packages, workspace, vendor_patches, passes, requested, baseline
               )
               reconciled = True
-              if selected_modules(root, workspace) == selected:
+              if selected_modules(root, workspace, settled=True) == selected:
                   raise RemediationError(f"go remediation pass made no module graph progress: {details}")
+              held = selected_modules(root, workspace, effective=True)
+              lowered = " ".join(
+                  f"{module}@{held[module]}<{fixed}"
+                  for module, fixed in requested
+                  if module in held and version_key(held[module]) < version_key(fixed)
+              )
+              if lowered:
+                  raise RemediationError(f"go remediation left remediated modules below their fixes: {lowered}")
               messages = scan(Path(binary), root, workspace) + scan_modules(root, module_binary)
 
       if __name__ == "__main__":

@@ -1288,6 +1288,261 @@ def test_newly_exposed_fixes_converge(module, root: Path) -> None:
     assert root.joinpath("scan-state").read_text(encoding="utf-8") == "3"
 
 
+def publish_versions(proxy: Path, module: str) -> None:
+    # A file proxy answers version queries such as @upgrade only from its list file.
+    directory = proxy / module / "@v"
+    versions = sorted(path.stem for path in directory.glob("*.mod"))
+    directory.joinpath("list").write_text("".join(version + "\n" for version in versions), encoding="utf-8")
+
+
+def run_main(module, root: Path, environment: dict[str, str], workspace_root: Path, outputs) -> str:
+    scanner = sequence_scanner(root, outputs)
+    binary_dir, go_log, real_go = install_command_wrappers(root)
+    previous_environ = os.environ.copy()
+    previous_argv = sys.argv
+    os.environ.update(
+        environment,
+        PATH=f"{binary_dir}:{os.environ['PATH']}",
+        REAL_GO=real_go,
+        GO_LOG=str(go_log),
+        OMNIBUMP_LOG=str(root / "omnibump.log"),
+    )
+    sys.argv = ["remediate.py", str(scanner), str(workspace_root), str(workspace_root), "", "."]
+    output = io.StringIO()
+    try:
+        with contextlib.redirect_stdout(output), contextlib.redirect_stderr(output):
+            module.main()
+    finally:
+        sys.argv = previous_argv
+        os.environ.clear()
+        os.environ.update(previous_environ)
+    return output.getvalue()
+
+
+def test_unimported_update_settles_graph_before_validation(module, root: Path) -> None:
+    # hugo: omnibump raised an otel module that the built packages do not import,
+    # whose go.mod requires a newer yaml than go.mod listed. Lazy package loading
+    # validated the old yaml; the next complete-graph listing raised yaml without
+    # its checksum, and the recipe's readonly build failed on cobra/doc.
+    proxy = root / "proxy"
+    yaml_source = "package yaml\nfunc Value() int { return 1 }\n"
+    for version in ("v1.0.4", "v1.0.5"):
+        add_proxy_module(proxy, "example.com/yaml", version, source=yaml_source)
+    add_proxy_module(
+        proxy, "example.com/cobra", "v1.0.0", {"example.com/yaml": "v1.0.4"},
+        files={"doc/doc.go": 'package doc\nimport "example.com/yaml"\nfunc Value() int { return yaml.Value() }\n'},
+    )
+    telemetry_source = "package telemetry\nfunc Value() int { return 1 }\n"
+    add_proxy_module(proxy, "example.com/telemetry", "v1.0.0", source=telemetry_source)
+    add_proxy_module(proxy, "example.com/telemetry", "v1.1.0", {"example.com/yaml": "v1.0.5"}, source=telemetry_source)
+    workspace_root = root / "checkout"
+    workspace_root.mkdir()
+    workspace_root.joinpath("go.mod").write_text(
+        "module example.com/app\n\ngo 1.25\n\nrequire (\n\texample.com/cobra v1.0.0\n"
+        "\texample.com/telemetry v1.0.0\n)\n",
+        encoding="utf-8",
+    )
+    workspace_root.joinpath("main.go").write_text(
+        'package main\nimport "example.com/cobra/doc"\nfunc main() { _ = doc.Value() }\n', encoding="utf-8"
+    )
+    workspace_root.joinpath("deploy.go").write_text(
+        '//go:build withdeploy\n\npackage main\nimport "example.com/telemetry"\nvar _ = telemetry.Value()\n',
+        encoding="utf-8",
+    )
+    environment = dict(os.environ, GOPROXY=proxy.resolve().as_uri(), GOSUMDB="off", GOMODCACHE=str(root / "cache"), GOTOOLCHAIN="local", GOWORK="off")
+    subprocess.run(["go", "mod", "tidy"], cwd=workspace_root, env=environment, check=True, capture_output=True)
+    vulnerable = stream(
+        osv("GO-TELEMETRY", "example.com/telemetry", "v1.1.0"),
+        finding("GO-TELEMETRY", "example.com/telemetry", "v1.0.0"),
+    )
+    run_main(module, root, environment, workspace_root, [(vulnerable, 3), (stream(), 0)])
+    assert omnibump_commands(root) == [[
+        "--language", "go", "--dir", str(workspace_root),
+        "--packages", "example.com/telemetry@v1.1.0", "--tidy=false",
+    ]]
+    assert "example.com/yaml v1.0.5" in workspace_root.joinpath("go.mod").read_text(encoding="utf-8")
+    for tags in ([], ["-tags", "withdeploy"]):
+        built = subprocess.run(
+            ["go", "build", "-mod=readonly", *tags, "-o", os.devnull, "."],
+            cwd=workspace_root, env=dict(environment, GOPROXY="off"), check=False, capture_output=True, text=True,
+        )
+        assert built.returncode == 0, built.stderr
+    commands = root.joinpath("go.log").read_text(encoding="utf-8").splitlines()
+    assert commands.index("list -mod=mod -m all") < commands.index("list -deps -mod=mod .")
+
+    # The settled listing that follows a validation fails instead of rewriting go.mod.
+    subprocess.run(
+        ["go", "mod", "edit", "-require=example.com/telemetry@v1.1.0", "-require=example.com/yaml@v1.0.4"],
+        cwd=workspace_root, env=environment, check=True, capture_output=True,
+    )
+    stale = workspace_root.joinpath("go.mod").read_bytes()
+    previous_environ = os.environ.copy()
+    os.environ.update(environment)
+    try:
+        assert_raises(
+            module.RemediationError,
+            "the complete module graph changed go.mod after validation",
+            lambda: module.selected_modules(workspace_root, settled=True),
+        )
+        workspace_root.joinpath("go.mod").write_bytes(stale)
+        assert module.selected_modules(workspace_root)["example.com/yaml"] == "v1.0.5"
+        # Effective versions follow a same-path replacement and omit others.
+        subprocess.run(
+            ["go", "mod", "edit", "-replace=example.com/telemetry=example.com/telemetry@v1.0.0",
+             "-replace=example.com/cobra=./cobra"],
+            cwd=workspace_root, env=environment, check=True, capture_output=True,
+        )
+        workspace_root.joinpath("cobra").mkdir()
+        workspace_root.joinpath("cobra/go.mod").write_text("module example.com/cobra\n\ngo 1.25\n", encoding="utf-8")
+        effective = module.selected_modules(workspace_root, effective=True)
+        assert effective["example.com/telemetry"] == "v1.0.0" and "example.com/cobra" not in effective
+        assert module.selected_modules(workspace_root)["example.com/telemetry"] == "v1.1.0"
+    finally:
+        os.environ.clear()
+        os.environ.update(previous_environ)
+
+
+TRAIN_CORE = "example.com/train/core"
+TRAIN_EXPORTER = "example.com/train/exporter"
+
+
+def train_source(name: str, use: str) -> str:
+    if use == "legacy":
+        return f'package {name}\nimport _ "{TRAIN_CORE}/legacy"\nfunc Value() int {{ return 1 }}\n'
+    return f'package {name}\nimport core "{TRAIN_CORE}"\nfunc Value() int {{ return core.{use}() }}\n'
+
+
+def run_release_train(module, root: Path, consumers: dict[str, dict[str, tuple[dict, dict]]]) -> tuple[list[str], str, str]:
+    # A fix moves the exporter and its core to v1.9.0. Core releases before v1.9.0
+    # carry the Old API and a legacy package; v1.9.0 and later carry only New.
+    # Each consumer release lists its requirements and files; the application
+    # requires v0.1.0 of the first consumer and imports it with the exporter.
+    proxy = root / "proxy"
+    for minor in range(11):
+        files = {"core.go": "package core\nfunc Old() int { return 1 }\n", "legacy/legacy.go": "package legacy\n"}
+        if minor >= 9:
+            files = {"core.go": "package core\nfunc New() int { return 1 }\n"}
+        add_proxy_module(proxy, TRAIN_CORE, f"v1.{minor}.0", files=files)
+    for version, use in (("v1.0.0", "Old"), ("v1.9.0", "New")):
+        add_proxy_module(proxy, TRAIN_EXPORTER, version, {TRAIN_CORE: version}, source=train_source("exporter", use))
+    for consumer, releases in consumers.items():
+        for version, (requirements, files) in releases.items():
+            add_proxy_module(proxy, consumer, version, requirements, files=files)
+    for path in (TRAIN_CORE, TRAIN_EXPORTER, *consumers):
+        publish_versions(proxy, path)
+    workspace_root = root / "checkout"
+    workspace_root.mkdir()
+    direct = [TRAIN_EXPORTER, next(iter(consumers))]
+    workspace_root.joinpath("go.mod").write_text(
+        "module example.com/app\n\ngo 1.25\n\nrequire (\n"
+        + "".join(f"\t{path} {'v1.0.0' if path == TRAIN_EXPORTER else 'v0.1.0'}\n" for path in direct)
+        + ")\n",
+        encoding="utf-8",
+    )
+    workspace_root.joinpath("main.go").write_text(
+        "package main\n"
+        + "".join(f'import p{index} "{path}"\n' for index, path in enumerate(direct))
+        + "func main() {\n"
+        + "".join(f"\t_ = p{index}.Value()\n" for index in range(len(direct)))
+        + "}\n",
+        encoding="utf-8",
+    )
+    environment = dict(os.environ, GOPROXY=proxy.resolve().as_uri(), GOSUMDB="off", GOMODCACHE=str(root / "cache"), GOTOOLCHAIN="local", GOWORK="off")
+    subprocess.run(["go", "mod", "tidy"], cwd=workspace_root, env=environment, check=True, capture_output=True)
+    vulnerable = stream(osv("GO-EXPORTER", TRAIN_EXPORTER, "v1.9.0"), finding("GO-EXPORTER", TRAIN_EXPORTER, "v1.0.0"))
+    output = run_main(module, root, environment, workspace_root, [(vulnerable, 3), (stream(), 0)])
+    requested = [command[5] for command in omnibump_commands(root)]
+    return requested, output, workspace_root.joinpath("go.mod").read_text(encoding="utf-8")
+
+
+def train_releases(name: str, broken: str) -> dict[str, tuple[dict, dict]]:
+    # Release v0.N.0 was built against core v1.(N-1).0, so only v0.10.0 and
+    # later work with the moved core.
+    return {
+        f"v0.{minor}.0": (
+            {TRAIN_CORE: f"v1.{minor - 1}.0"},
+            {f"{name}.go": train_source(name, broken if minor < 10 else "New")},
+        )
+        for minor in range(1, 12)
+    }
+
+
+def test_compatibility_repair_skips_release_train(module, root: Path) -> None:
+    # amazon-cloudwatch-agent: every contrib release before the moved collector
+    # train failed to compile, and repairing to the next release advanced one
+    # minor per pass until the pass limit. v0.11.0 also works but would move the
+    # core past the fix, so the oldest release built against v1.9.0 wins.
+    processor = "example.com/contrib/processor"
+    requested, output, go_mod = run_release_train(module, root, {processor: train_releases("processor", "Old")})
+    assert requested == [f"{TRAIN_EXPORTER}@v1.9.0", f"{processor}@v0.10.0"], output
+    assert f"{processor} v0.10.0" in go_mod and f"{TRAIN_CORE} v1.9.0" in go_mod
+
+
+def test_compatibility_repair_handles_removed_package(module, root: Path) -> None:
+    # amazon-cloudwatch-agent, once its train moved: countconnector v0.150.0
+    # imports an ottl package that later ottl releases removed, which fails
+    # package loading before any compilation.
+    counter = "example.com/contrib/counter"
+    requested, output, go_mod = run_release_train(module, root, {counter: train_releases("counter", "legacy")})
+    assert requested == [f"{TRAIN_EXPORTER}@v1.9.0", f"{counter}@v0.10.0"], output
+    assert f"{counter} v0.10.0" in go_mod
+
+
+def test_compatibility_repair_moves_importer_of_removed_package(module, root: Path) -> None:
+    # amazon-cloudwatch-agent: internal/healthcheck dropped packages in the
+    # release matching the moved train. Releases that still have them never build
+    # against the train, so the module importing them (healthcheckextension) moves
+    # instead, found through the dropped packages' own module.
+    health = "example.com/contrib/health"
+    extension = "example.com/contrib/extension"
+    health_releases = {}
+    extension_releases = {}
+    for minor in range(1, 12):
+        version = f"v0.{minor}.0"
+        files = {"health.go": "package health\nfunc Value() int { return 1 }\n"}
+        source = f'package extension\nimport health "{health}"\nfunc Value() int {{ return health.Value() }}\n'
+        if minor < 10:
+            files["internal/old/old.go"] = train_source("old", "Old")
+            files["legacy/legacy.go"] = (
+                f'package legacy\nimport old "{health}/internal/old"\nfunc Value() int {{ return old.Value() }}\n'
+            )
+            source = f'package extension\nimport legacy "{health}/legacy"\nfunc Value() int {{ return legacy.Value() }}\n'
+        core = {TRAIN_CORE: f"v1.{minor - 1}.0"}
+        health_releases[version] = (core, files)
+        extension_releases[version] = ({**core, health: version}, {"extension.go": source})
+    requested, output, go_mod = run_release_train(
+        module, root, {extension: extension_releases, health: health_releases}
+    )
+    assert requested == [f"{TRAIN_EXPORTER}@v1.9.0", f"{extension}@v0.10.0"], output
+    assert f"{extension} v0.10.0" in go_mod and f"{health} v0.10.0" in go_mod
+
+
+def test_remediated_fix_floor_is_enforced(module, root: Path) -> None:
+    dependency = "example.com/dependency"
+    selected = {dependency: "v1.0.0"}
+    identity = ("GO-1", dependency)
+    module.scan = lambda *_args, **_kwargs: []
+    module.selected_modules = (
+        lambda *_args, effective=False, **_kwargs: {dependency: "v1.1.0"} if effective else dict(selected)
+    )
+    module.derive_fixes = lambda *_args, **_kwargs: (
+        {dependency: "v1.2.0"}, [], {identity}, {identity}, {identity: "v1.2.0"}
+    )
+
+    def run_go(arguments, _root, capture=False, workspace=None, report=False):
+        assert arguments[0] == "omnibump" and not capture
+        selected[dependency] = "v1.2.0"
+        return ""
+
+    module.run_go = run_go
+    module.reconcile = lambda *_args, **_kwargs: None
+    assert_raises(
+        module.RemediationError,
+        f"go remediation left remediated modules below their fixes: {dependency}@v1.1.0<v1.2.0",
+        lambda: invoke_main(module, root),
+    )
+
+
 def test_package_inputs(module, root: Path) -> None:
     glob = root / "glob"
     glob.mkdir()
@@ -1655,6 +1910,26 @@ def main() -> None:
         root = Path(temporary)
         module = load_resolver(root)
         test_newly_exposed_fixes_converge(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_unimported_update_settles_graph_before_validation(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_compatibility_repair_skips_release_train(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_compatibility_repair_moves_importer_of_removed_package(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_compatibility_repair_handles_removed_package(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_remediated_fix_floor_is_enforced(module, root)
     test_untagged_policy_is_not_overridden()
     test_pipeline_contract()
     print("passed scripts/test_go_remediation.py")
