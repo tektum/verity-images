@@ -1,8 +1,8 @@
 package:
   name: verity-hugo
   # yamllint disable-line rule:line-length
-  version: "0.169.0"  # renovate: datasource=github-releases depName=gohugoio/hugo versioning=regex:^(?<major>0)\.(?<minor>169)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 1
+  version: "0.170.1"  # renovate: datasource=github-releases depName=gohugoio/hugo versioning=regex:^(?<major>0)\.(?<minor>170)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  epoch: 0
   description: Static site generator, extended edition with Sass and WebP support
   copyright:
     - license: Apache-2.0
@@ -19,7 +19,7 @@ package:
     memory: 2Gi
 
 vars:
-  source-commit: 1da10fc44701c566b1669cdb2d12638f155138bd
+  source-commit: c8b03de9564cf846a3986e879727d638bb96ab33
 
 environment:
   contents:
@@ -98,5 +98,5 @@ update:
   github:
     identifier: gohugoio/hugo
     strip-prefix: v
-    tag-filter-prefix: v0.169.
+    tag-filter-prefix: v0.170.
     use-tag: true
