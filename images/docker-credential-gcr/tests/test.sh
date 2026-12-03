@@ -229,11 +229,15 @@ expect_line config-bad err 'Failure: token-source: Unsupported token source: met
   fail 'a rejected token source still wrote a config file'
 
 # DOCKER_CREDENTIAL_GCR_CONFIG relocates the file; --unset-all removes it.
+# Since 2.2.3 the helper writes its files with mode 0600, so this run uses the
+# host user's UID to keep the written file readable by the test.
 mkdir -p "$work/relocated"
 chmod 0777 "$work/relocated"
-run config-env '' -v "$work/relocated:/state" -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json \
-  "$image" config --token-source=gcloud
+run config-env '' --user "$(id -u):$(id -g)" -v "$work/relocated:/state" \
+  -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json "$image" config --token-source=gcloud
 expect_status config-env 0
+test "$(stat -c %a "$work/relocated/helper.json")" = 600 ||
+  fail "relocated config mode is $(stat -c %a "$work/relocated/helper.json"), expected 600"
 test "$(jq -c . "$work/relocated/helper.json")" = '{"TokenSources":["gcloud"]}' ||
   fail "relocated config holds: $(cat "$work/relocated/helper.json")"
 run config-reset '' -v "$work/relocated:/state" -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json \
