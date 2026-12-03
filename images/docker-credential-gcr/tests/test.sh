@@ -240,8 +240,9 @@ test "$(stat -c %a "$work/relocated/helper.json")" = 600 ||
   fail "relocated config mode is $(stat -c %a "$work/relocated/helper.json"), expected 600"
 test "$(jq -c . "$work/relocated/helper.json")" = '{"TokenSources":["gcloud"]}' ||
   fail "relocated config holds: $(cat "$work/relocated/helper.json")"
-run config-reset '' -v "$work/relocated:/state" -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json \
-  "$image" config --unset-all
+# --unset-all opens the 0600 file before removing it, so it needs the same UID.
+run config-reset '' --user "$(id -u):$(id -g)" -v "$work/relocated:/state" \
+  -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json "$image" config --unset-all
 expect_status config-reset 0
 expect_line config-reset out 'Success: Config reset.'
 test ! -e "$work/relocated/helper.json" || fail 'config --unset-all kept the config file'
