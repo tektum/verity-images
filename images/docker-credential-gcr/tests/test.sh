@@ -275,7 +275,9 @@ printf '{"auths":{"ghcr.io":{"auth":"dmVyaXR5OnNtb2tl"}},"credHelpers":{"quay.io
   >"$work/docker/config.json"
 chmod 0777 "$work/docker"
 chmod 0666 "$work/docker/config.json"
-run docker-merge '' -v "$work/docker:/docker" -e DOCKER_CONFIG=/docker \
+# Steps that rewrite a host-mounted file run as the host UID: 2.2.3 writes its
+# files atomically with mode 0600, so the test could not read them otherwise.
+run docker-merge '' --user "$(id -u):$(id -g)" -v "$work/docker:/docker" -e DOCKER_CONFIG=/docker \
   "$image" configure-docker --registries='us-docker.pkg.dev, gcr.io'
 expect_status docker-merge 0
 expect_line docker-merge out 'Adding config for registries: us-docker.pkg.dev, gcr.io'
@@ -288,13 +290,13 @@ mkdir -p "$work/logout"
 cp "$work/store/valid.json" "$work/logout/creds.json"
 chmod 0777 "$work/logout"
 chmod 0666 "$work/logout/creds.json"
-run logout '' -v "$work/logout:/state" -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json \
-  "$image" gcr-logout
+run logout '' --user "$(id -u):$(id -g)" -v "$work/logout:/state" \
+  -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json "$image" gcr-logout
 expect_status logout 0
 jq -e 'has("gcrCreds") | not' "$work/logout/creds.json" >/dev/null ||
   fail "gcr-logout kept the token: $(cat "$work/logout/creds.json")"
-run get-logout gcr.io -v "$work/logout:/state" -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json \
-  "$image" get
+run get-logout gcr.io --user "$(id -u):$(id -g)" -v "$work/logout:/state" \
+  -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json "$image" get
 expect_status get-logout 1
 expect_text get-logout out "could not retrieve GCR's access token"
 
