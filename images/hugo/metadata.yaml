@@ -6,3 +6,6 @@ upstream: https://github.com/gohugoio/hugo
 versions: [0.170]
 owner: tektum
 enabled: true
+# Dart Sass is a prebuilt runtime plus snapshot with no package metadata, so declare it
+# (versioned from its melange var) and hugo itself, which declaring any identity replaces.
+scan-identity: [pkg:golang/github.com/gohugoio/hugo, pkg:pub/sass@vars.dart-sass-version]
