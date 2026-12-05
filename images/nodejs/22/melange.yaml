@@ -33,7 +33,7 @@ vars:
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
   glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.8"  # renovate: datasource=npm depName=minimatch
+  minimatch-version: "11.0.10"  # renovate: datasource=npm depName=minimatch
   path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
   nonrecursive-glob-match-version: "1.1.0"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
@@ -125,7 +125,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a
+      expected-sha256: d40cebf4cdc8685dc7d4dad80e9da37e37d40a182d23232a9468062a46304258
       extract: false
 
   - uses: fetch
