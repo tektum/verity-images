@@ -272,7 +272,9 @@ expect_line completion.bash '# bash completion for kapp'
 
 # Invalid input and invalid commands fail with a diagnostic.
 expect_fail broken tools inspect -f broken.yaml
-expect_line broken 'kapp: Error: error converting YAML to JSON'
+# 0.66.3 reworded the diagnostic to "kapp: Error: Parsing file 'broken.yaml'
+# doc 1: error converting YAML to JSON: ..."; match the stable suffix.
+expect_line broken 'error converting YAML to JSON'
 expect_fail missing tools inspect -f missing.yaml
 expect_line missing 'missing.yaml: no such file or directory'
 expect_fail bogus no-such-command
