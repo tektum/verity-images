@@ -1,7 +1,7 @@
 package:
   name: terragrunt-1.2
   # yamllint disable-line rule:line-length
-  version: "1.2.3"  # renovate: datasource=github-releases depName=gruntwork-io/terragrunt versioning=regex:^(?<major>1)\.(?<minor>2)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "1.2.4"  # renovate: datasource=github-releases depName=gruntwork-io/terragrunt versioning=regex:^(?<major>1)\.(?<minor>2)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Orchestration wrapper for OpenTofu and Terraform
   copyright:
@@ -15,7 +15,7 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: e9fae69cc91f50200fecad7bce425e9d11e9e279
+  source-commit: b0230d614048a6e8a57391b7ae50338cc44e0fbf
   go-getter-floor: v1.8.10  # renovate: datasource=go depName=github.com/hashicorp/go-getter
 
 environment:
