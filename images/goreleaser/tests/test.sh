@@ -38,11 +38,15 @@ printf '%s\n' "$version" | grep -E 'GitVersion:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]
 # stamp lands in the embedded buildinfo `mod` line, which is the only place the
 # nightly value appears: --version prints the ldflag main.version either way, so
 # asserting on GitVersion would pass even with the stripping step removed.
-modver=$(docker run --rm --network none --readonly --entrypoint /usr/bin/strings "$image" /usr/bin/goreleaser 2>/dev/null ||
-  docker run --rm --network none --readonly --entrypoint /bin/strings "$image" /usr/bin/goreleaser 2>/dev/null) ||
-  fail 'cannot read the goreleaser binary'
+# go version -m reads the buildinfo directly and the image ships the Go runtime
+# it was built with, so prefer it over scanning strings output.
+modver=$(docker run --rm --network none --read-only --entrypoint /usr/bin/go \
+  "$image" version -m /usr/bin/goreleaser 2>/dev/null ||
+  docker run --rm --network none --read-only --entrypoint /usr/bin/strings \
+    "$image" /usr/bin/goreleaser 2>/dev/null) ||
+  fail 'cannot read the goreleaser binary buildinfo'
 buildinfo=$(printf '%s\n' "$modver" |
-  grep -E '^mod[[:space:]]+github\.com/goreleaser/goreleaser/v2[[:space:]]+' | head -n1)
+  grep -E '^[[:space:]]*mod[[:space:]]+github\.com/goreleaser/goreleaser/v2[[:space:]]+' | head -n1)
 [ -n "$buildinfo" ] || fail 'embedded buildinfo has no goreleaser module line'
 case $buildinfo in
   *nightly*) fail "build was stamped from a nightly tag: $buildinfo" ;;
