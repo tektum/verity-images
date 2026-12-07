@@ -24,9 +24,9 @@ field() {
 }
 
 jq -e '
-  (.outcome == "fix" or .outcome == "blocked" or .outcome == "owner") and
+  (.outcome == "fix" or .outcome == "blocked" or .outcome == "owner" or .outcome == "pending") and
   (.comment | type == "string" and length > 0 and length < 60000)
-' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked or owner and a comment"
+' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked, owner or pending and a comment"
 
 outcome=$(field outcome)
 field comment > "$work/comment.md"
@@ -74,6 +74,9 @@ case "$outcome" in
     ;;
   owner)
     gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+    ;;
+  pending)
+    # An open pull request already carries the fix: comment only.
     ;;
 esac
 

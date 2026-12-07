@@ -95,7 +95,7 @@ rejected "free-form title" "semantic commit subject"
 jq -c '.pr_title = "fix(demo): a\nb"' <<<"$fix" > "$work/out/outcome.json"
 rejected "two-line title" "semantic commit subject"
 printf '%s\n' '{"outcome":"merge","comment":"x"}' > "$work/out/outcome.json"
-rejected "unknown outcome" "outcome fix, blocked or owner"
+rejected "unknown outcome" "outcome fix, blocked, owner or pending"
 
 # A blocked outcome needs a recheck date, then opens one labelled issue.
 blocked='{"outcome":"blocked","comment":"Waits on upstream.","blocked_title":"Blocked upstream: demo needs foo 2","blocked_body":"cause\n<!-- recheck-after: 2026-12-20 -->"}'
@@ -121,5 +121,11 @@ printf '%s\n' '{"outcome":"owner","comment":"Needs a shared pipeline change."}' 
 publish
 diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') <(grep -v '^issue comment' "$GH_LOG")
 grep -Fxq 'Needs a shared pipeline change.' "$GH_COMMENT"
+
+# A fix that is already in an open pull request only comments: no label, no new pull request.
+printf '%s\n' '{"outcome":"pending","comment":"Already fixed by #7, in the merge queue."}' > "$work/out/outcome.json"
+publish
+[[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
+grep -Fxq 'Already fixed by #7, in the merge queue.' "$GH_COMMENT"
 
 printf 'passed scripts/test_publish_agent_outcome.sh\n'
