@@ -35,7 +35,7 @@ env:
 jobs:
   snapshot:
     if: github.repository == 'tektum/verity-images'
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-snapshot/runner=1cpu-linux-x64
     timeout-minutes: 10
     outputs:
       full: ${{ steps.scope.outputs.full }}
@@ -196,7 +196,7 @@ jobs:
       needs.snapshot.outputs.full == 'true' &&
       needs.snapshot.result == 'success' && needs.monitor.result == 'success'
     needs: [snapshot, monitor]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-dashboard/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
       actions: write
@@ -263,7 +263,7 @@ jobs:
       always() && github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
       (needs.snapshot.result != 'success' || needs.snapshot.outputs.full == 'true')
     needs: [snapshot, monitor, dashboard]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-health/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
       contents: read

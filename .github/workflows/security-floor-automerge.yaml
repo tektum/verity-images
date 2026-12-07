@@ -27,7 +27,7 @@ jobs:
       github.repository == 'tektum/verity-images' &&
       ((github.event_name == 'pull_request_target' && github.actor == 'renovate[bot]') ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'omercnet'))
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
       contents: read
