@@ -984,7 +984,7 @@ def main() -> None:
         "  group: >-\n"
         "    build-images-${{ github.ref }}${{ github.event.inputs.image &&\n"
         "    format('-{0}', github.event.inputs.image) || '' }}\n"
-        "  cancel-in-progress: false\n"
+        "  cancel-in-progress: ${{ github.event_name == 'pull_request' }}\n"
     )
     catalog_policy = between(catalog, "permissions: {}\n", "\njobs:\n")
     assert catalog_policy == (
