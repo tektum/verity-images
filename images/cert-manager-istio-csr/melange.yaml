@@ -20,7 +20,8 @@ vars:
   # istio.io/istio carries 16 advisories fixed only in snapshots newer than the
   # one upstream pins (v0.0.0-20260528141032), and go/remediate cannot step a
   # pseudo-version. Raise it to the newest required snapshot before remediation.
-  istio-floor: v0.0.0-20261203004201-f36614deb086
+  # yamllint disable-line rule:line-length
+  istio-floor: v0.0.0-20261203004201-f36614deb086  # renovate: datasource=go depName=istio.io/istio
 
 environment:
   contents:
