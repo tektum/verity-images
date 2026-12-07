@@ -255,6 +255,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          # Only the daily scheduled run retries images with an open main-failure issue.
+          RETRY_FAILING: ${{ github.event_name == 'schedule' }}
         run: scripts/dispatch_vulnerability_rebuilds.sh image-dashboard.json
 
   health:
