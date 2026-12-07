@@ -527,6 +527,12 @@ finding in a Wolfi recipe receives the same exact rebuild route only when that e
 recipe invokes `go/remediate`; other language-package findings remain blocked rather
 than causing speculative source edits.
 
+The daily scan must complete all shards, not only report successful ones. After
+every run, `scripts/monitor_health_alerts.py` reconciles one `main-failure` issue
+for scan failures: it creates or reopens it on failure and closes it when every
+shard succeeds. The issue links directly to the failed monitor so interrupted
+attestation or Grype scans cannot silently leave unrelated streams stale.
+
 Before dispatching any Wolfi APK route, the classifier verifies the configured Wolfi
 signing key against the signed `APKINDEX.tar.gz` for both `x86_64` and `aarch64`. It
 loads each architecture index once and groups exact package/version lookups across
@@ -684,6 +690,13 @@ A Cargo image resolves fixable crate advisories with the shared
   live catalog source SHA after a failed `main` build. Catalog source-run failure
   must remain loud. Use the documented manual delta recovery only when the
   automatic path cannot complete.
+- `build-gate` only warns when a `main` run publishes some images but not others, so
+  `.github/workflows/main-failures.yaml` checks trusted `main` Build runs daily from
+  their `native-arm64` and `publish` job conclusions. An image that failed three
+  consecutive runs, or has failed for more than 24 hours without a later success,
+  gets one `main-failure` issue, reopened or updated instead of duplicated. The issue
+  closes on that image's next successful `main` build. Pull request and merge queue
+  runs never count, and a cancelled or timed out job is a failure.
 
 ## Recommended branch protection
 

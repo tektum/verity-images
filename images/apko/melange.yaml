@@ -1,6 +1,6 @@
 package:
   name: verity-apko
-  version: "1.5.3"  # renovate: datasource=github-releases depName=chainguard-dev/apko
+  version: "1.5.8"  # renovate: datasource=github-releases depName=chainguard-dev/apko
   epoch: 0
   description: Build OCI images from APK packages without a Dockerfile
   copyright:
@@ -36,7 +36,7 @@ pipeline:
     with:
       repository: https://github.com/chainguard-dev/apko
       tag: v${{package.version}}
-      expected-commit: f278240c79db12ba10d4fa13dbc64abaf896f51f
+      expected-commit: 7e919dd16734c84dd527965286c9ac5a0707b2a3
 
   - uses: go/remediate
     with:

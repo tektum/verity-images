@@ -37,7 +37,7 @@ test "$user" = 65532 || fail "image user is $user, want 65532"
 
 version=$(docker run --rm --entrypoint /usr/bin/tailscale "$image" version)
 case "$version" in
-  1.104.*) ;;
+  1.106.*) ;;
   *) fail "unexpected tailscale version output: $version" ;;
 esac
 

@@ -2,7 +2,7 @@ package:
   name: verity-solr-10
   # yamllint disable-line rule:line-length
   version: "10.1.0"  # renovate: datasource=maven depName=org.apache.solr:solr-core versioning=regex:^(?<major>10)\.(?<minor>\d+)\.(?<patch>\d+)$
-  epoch: 0
+  epoch: 1
   description: Apache Solr search platform
   copyright:
     - license: Apache-2.0
@@ -27,6 +27,7 @@ vars:
   jetty: 12.0.40  # renovate: datasource=maven depName=org.eclipse.jetty:jetty-server versioning=regex:^(?<major>12)\.(?<minor>0)\.(?<patch>\d+)$
   lz4: 1.11.4  # renovate: datasource=maven depName=at.yawk.lz4:lz4-java versioning=regex:^(?<major>1)\.(?<minor>11)\.(?<patch>\d+)$
   snappy: 1.1.10.12  # renovate: datasource=maven depName=org.xerial.snappy:snappy-java versioning=maven
+  guava: 33.7.2-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=regex:^(?<major>33)\.(?<minor>\d+)\.(?<patch>\d+)-jre$
   # yamllint enable rule:line-length
 
 environment:
@@ -86,6 +87,7 @@ pipeline:
         'at.yawk.lz4': '${{vars.lz4}}',
         'org.eclipse.jetty': '${{vars.jetty}}',
         'org.xerial.snappy': '${{vars.snappy}}',
+        'com.google.guava': '${{vars.guava}}',
       ]
       def parts = { String v -> v.tokenize('.-').collect { it.isInteger() ? it.toInteger() : 0 } }
       def lower = { String a, String b ->
@@ -102,9 +104,11 @@ pipeline:
             def group = details.requested.group
             def key = floors.keySet().find { group == it || group.startsWith(it + '.') }
             def requested = details.requested.version
-            // Jetty floors stay on the 12.0 line Solr 10 is built against.
+            // Jetty floors stay on the 12.0 line Solr 10 is built against; the guava floor
+            // applies only to guava itself, not failureaccess or listenablefuture.
             if (key && requested && lower(requested, floors[key]) &&
-                (key != 'org.eclipse.jetty' || requested.startsWith('12.0.'))) {
+                (key != 'org.eclipse.jetty' || requested.startsWith('12.0.')) &&
+                (key != 'com.google.guava' || details.requested.name == 'guava')) {
               details.useVersion(floors[key])
             }
           }
@@ -116,7 +120,8 @@ pipeline:
       root=solr/packaging/build/solr-${{package.version}}
       # Fail if a floor matched nothing or a shipped jar is still below its floor.
       for floor in httpclient5:${{vars.httpclient5}} httpcore5:${{vars.httpcore5}} \
-          lz4-java:${{vars.lz4}} jetty-server:${{vars.jetty}} snappy-java:${{vars.snappy}}; do
+          lz4-java:${{vars.lz4}} jetty-server:${{vars.jetty}} snappy-java:${{vars.snappy}} \
+          guava:${{vars.guava}}; do
         name=${floor%%:*} minimum=${floor#*:}
         found=$(find "$root" -name "$name-[0-9]*.jar" | sed "s|.*/$name-||; s|\.jar$||" | sort -u)
         [ -n "$found" ] || { echo "dependency set changed: no $name jar" >&2; exit 1; }
