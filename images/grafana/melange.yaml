@@ -20,8 +20,10 @@ vars:
   # go-metrics v0.7.0 (required by current dskit) removed; newer fork commits
   # use go-metrics directly.
   memberlist-pin: v0.3.1-0.20260923065330-d17264b4a464  # renovate: datasource=go depName=github.com/grafana/memberlist
-  # yamllint disable-line rule:line-length
-  memberlist-upstream-pin: v0.3.1-0.20251126142931-6f9f62ab6f86  # renovate: datasource=go depName=github.com/grafana/memberlist
+  # The replace Grafana v13.2.1's own go.mod ships. Not a Renovate dependency:
+  # it tracks upstream's pin, and the guard below compares against it so a
+  # Grafana bump that changes its replace fails loudly instead of being masked.
+  memberlist-upstream-pin: v0.3.1-0.20251126142931-6f9f62ab6f86
 
 environment:
   contents:
@@ -111,8 +113,9 @@ pipeline:
       fi
   - runs: |
       current="$(go list -m -f '{{with .Replace}}{{.Path}}@{{.Version}}{{end}}' github.com/hashicorp/memberlist)"
-      # Guard against an upstream pin change this variable would silently
-      # override. Both sides come from Renovate-managed vars so they cannot drift.
+      # Compare the checkout's replace with the value Grafana shipped for this
+      # version. A mismatch means upstream re-pinned memberlist, and the pin
+      # above would silently override it.
       case "$current" in
         github.com/grafana/memberlist@${{vars.memberlist-upstream-pin}}) ;;
         *) echo "unexpected memberlist replacement $current; review memberlist-pin" >&2; exit 1 ;;
