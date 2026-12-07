@@ -31,7 +31,7 @@ permissions: {}
 
 jobs:
   apk-matrix:
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-apk-matrix/runner=4cpu-linux-x64
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 10
@@ -86,7 +86,7 @@ jobs:
     # Signing stays manual-dispatch only; this makes a main recipe that is ahead of the
     # pinned published index fail loudly instead of silently never reaching Pages.
     if: github.event_name == 'push'
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-apk-publication-drift/runner=4cpu-linux-x64  # yamllint disable-line rule:line-length
+    runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: read
@@ -121,7 +121,7 @@ jobs:
       (github.event_name != 'workflow_dispatch' || inputs.mode == 'replacement') &&
       fromJSON(needs.apk-matrix.outputs.x86_64).include[0] != null
     needs: [apk-matrix]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-x86_64-${{ strategy.job-index }}/runner=4cpu-linux-x64  # yamllint disable-line rule:line-length
+    runs-on: ubuntu-latest
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -228,7 +228,7 @@ jobs:
   apk-gate:
     if: always()
     needs: [apk-matrix, build-x86_64, build-aarch64, apk-signing]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-apk-gate/runner=4cpu-linux-x64
+    runs-on: ubuntu-latest
     permissions:
       contents: read
     timeout-minutes: 10
@@ -279,7 +279,7 @@ jobs:
       (inputs.mode == 'migration' ||
       (needs.build-x86_64.result == 'success' && needs.build-aarch64.result == 'success'))
     needs: [build-x86_64, build-aarch64]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-apk-signing/runner=4cpu-linux-x64/spot=false
+    runs-on: ubuntu-latest
     timeout-minutes: 30
     environment: apk-signing
     permissions:

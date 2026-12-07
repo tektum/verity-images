@@ -1362,13 +1362,11 @@ def main() -> None:
     )
     assert runner(build_gate_job) == "ubuntu-latest"
     assert runner(catalog_catch_up_job) == "ubuntu-latest"
-    assert runner(catalog) == f"{RUNS_ON_PREFIX}catalog/runner=4cpu-linux-x64"
-    assert runner(deploy_job) == f"{RUNS_ON_PREFIX}deploy/runner=4cpu-linux-x64"
-    assert runner(lint) == f"{RUNS_ON_PREFIX}lint/runner=4cpu-linux-x64"
+    assert runner(catalog) == "ubuntu-latest"
+    assert runner(deploy_job) == "ubuntu-latest"
+    assert runner(lint) == "ubuntu-latest"
     assert runner(snapshot_job) == "ubuntu-latest"
-    assert runner(monitor_job) == (
-        f"{RUNS_ON_PREFIX}monitor-${{{{ matrix.shard }}}}/runner=4cpu-linux-x64"
-    )
+    assert runner(monitor_job) == "ubuntu-latest"
     assert runner(dashboard_job) == "ubuntu-latest"
     assert "\n    timeout-minutes: 300\n" in publish_job and "\n    timeout-minutes: 60\n" in validate_job
     assert "\n    timeout-minutes: 10\n" in matrix_job

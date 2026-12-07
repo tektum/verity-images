@@ -109,7 +109,7 @@ def main() -> None:
     assert "for architecture in aarch64 x86_64" in matrix
     assert "aarch64: ${{ steps.matrix.outputs.aarch64 }}" in matrix
     assert "x86_64: ${{ steps.matrix.outputs.x86_64 }}" in matrix
-    assert runner(matrix) == f"{RUNS_ON_PREFIX}apk-matrix/runner=4cpu-linux-x64"
+    assert runner(matrix) == "ubuntu-latest"
     assert "    if: github.event_name == 'push'\n" in drift
     assert "python3 scripts/gen_apk_matrix.py --unpublished packages/repository-state.json" in drift
     assert "::error title=APK package not published::" in drift
@@ -118,9 +118,7 @@ def main() -> None:
     assert "environment:" not in drift
     assert "secrets." not in drift
     assert "persist-credentials: false" in drift
-    assert runner(x86_64) == (
-        f"{RUNS_ON_PREFIX}build-x86_64-${{{{ strategy.job-index }}}}/runner=4cpu-linux-x64"
-    )
+    assert runner(x86_64) == "ubuntu-latest"
     assert runner(aarch64) == (
         f"{RUNS_ON_PREFIX}build-aarch64-${{{{ strategy.job-index }}}}/runner=4cpu-linux-arm64"
     )
@@ -143,7 +141,7 @@ def main() -> None:
 
     assert "if: always()" in gate
     assert "needs: [apk-matrix, build-x86_64, build-aarch64, apk-signing]" in gate
-    assert runner(gate) == f"{RUNS_ON_PREFIX}apk-gate/runner=4cpu-linux-x64"
+    assert runner(gate) == "ubuntu-latest"
     assert "EVENT: ${{ github.event_name }}" in gate
     assert "REF: ${{ github.ref }}" in gate
     assert "REPOSITORY: ${{ github.repository }}" in gate
@@ -191,10 +189,8 @@ def main() -> None:
     assert "github.event_name == 'workflow_dispatch'" in signing
     assert "github.repository == 'tektum/verity-images'" in signing
     assert "github.ref == 'refs/heads/main'" in signing
-    assert runner(signing) == f"{RUNS_ON_PREFIX}apk-signing/runner=4cpu-linux-x64/spot=false"
-    assert runner(smoke_workflow) == (
-        f"{RUNS_ON_PREFIX}sign-and-verify/runner=4cpu-linux-x64/spot=false"
-    )
+    assert runner(signing) == "ubuntu-latest"
+    assert runner(smoke_workflow) == "ubuntu-latest"
     assert "    if: github.ref == 'refs/heads/main'\n" in smoke_workflow
     assert "environment: apk-signing" in smoke_workflow
     assert "environment: apk-signing" in signing

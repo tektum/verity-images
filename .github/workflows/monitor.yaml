@@ -104,7 +104,7 @@ jobs:
 
   monitor:
     needs: snapshot
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-monitor-${{ matrix.shard }}/runner=4cpu-linux-x64
+    runs-on: ubuntu-latest
     timeout-minutes: 60
     permissions:
       contents: read
