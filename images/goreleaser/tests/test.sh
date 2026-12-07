@@ -30,6 +30,17 @@ version=$(docker run --rm --network none --read-only "$image" --version) ||
 printf '%s\n' "$version" | grep -E 'GitVersion:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' >/dev/null ||
   fail 'goreleaser version output has no GitVersion'
 
+# Regression: the image must report its release version, never a nightly.
+# Upstream also tags release commits as v<next>-<sha>-nightly, which sorts above
+# the release tag; the recipe deletes those tags before the VCS stamp so Go
+# cannot pick one. GitVersion here carries that stamp, so a nightly prefix means
+# the stripping step regressed.
+printf '%s\n' "$version" | grep -E 'GitVersion:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+([[:space:]]|$)' >/dev/null ||
+  fail "GitVersion is not a clean release version: $version"
+if printf '%s\n' "$version" | grep -qi nightly; then
+  fail "image reports a nightly version instead of the release: $version"
+fi
+
 # Negative: an unknown flag must exit non-zero.
 if docker run --rm --network none --read-only "$image" --no-such-flag >/dev/null 2>&1; then
   fail 'unknown flag unexpectedly succeeded'
