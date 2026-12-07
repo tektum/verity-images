@@ -514,8 +514,12 @@ such as a versioned `<name>-<X.Y>` package, and add it as its own
 A source-built image rolls forward the same way. When its findings are fixed
 only in a later upstream line and the published line gets no fix release, move
 the recipe, `versions:`, the Renovate annotation, and the tests to the fixed
-line in one image-local pull request. The previous tag stops updating. Do not
-ask first and do not carry backports to hold the old line.
+line in one image-local pull request. The previous tag stops updating. For a
+nested `images/<name>/<stream>/` image, rename the directory to the new stream,
+or, when a sibling directory for that stream already exists, disable the old
+one in its favor. Do not ask first and do not start carrying backports to hold
+the old line. A stream whose description already promises security patches,
+such as `images/python/3.11`, keeps them.
 
 A roll needs an owner decision only when it does one of these. Label the issue
 or pull request `needs-owner`, state the options and a recommendation, and
