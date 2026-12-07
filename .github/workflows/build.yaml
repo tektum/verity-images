@@ -41,7 +41,7 @@ env:
 
 jobs:
   matrix:
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-matrix/runner=1cpu-linux-x64/spot=false
     permissions:
       actions: read
       contents: read
@@ -272,7 +272,7 @@ jobs:
       github.event_name != 'merge_group' &&
       fromJSON(needs.matrix.outputs.images).include[0] != null
     needs: matrix
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-stall-guard/runner=1cpu-linux-x64/spot=false
     timeout-minutes: 310
     permissions:
       actions: write
@@ -319,7 +319,7 @@ jobs:
   build-gate:
     if: always()
     needs: [matrix, native-arm64, validate, publish]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-gate/runner=1cpu-linux-x64/spot=false
     permissions:
       contents: read
     timeout-minutes: 10
@@ -421,7 +421,7 @@ jobs:
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.build-gate.result == 'failure'
     needs: build-gate
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-catalog-catch-up/runner=1cpu-linux-x64
     permissions:
       actions: write
       contents: read

@@ -171,7 +171,7 @@ def check_lock_refresh_policy(build: str) -> None:
         "\nconcurrency:\n  group: apko-lock-refresh\n  cancel-in-progress: false\n"
     )
     job = refresh.split("\n  refresh:\n", maxsplit=1)[1]
-    assert runner(job) == "ubuntu-latest"
+    assert runner(job) == f"{RUNS_ON_PREFIX}refresh/runner=2cpu-linux-x64"
     assert "\n    timeout-minutes: 60\n" in job
     assert "\n    permissions:\n      actions: write\n      contents: write\n      pull-requests: write\n    steps:\n" in job
     assert (
@@ -1013,7 +1013,7 @@ def main() -> None:
     assert "github.actor == 'omercnet'" in security_job
     assert "github.event_name == 'pull_request_target'" in security_job
     assert "github.event_name == 'workflow_dispatch'" in security_job
-    assert runner(security_job) == "ubuntu-latest"
+    assert runner(security_job) == f"{RUNS_ON_PREFIX}approve/runner=1cpu-linux-x64"
     assert "\n    timeout-minutes: 10\n" in security_job
     assert (
         "\n    permissions:\n"
@@ -1050,7 +1050,7 @@ def main() -> None:
     assert "  cancel-in-progress: true\n" in apko_lock_policy
     apko_lock_job = apko_lock_automerge.split("\n  approve:\n", maxsplit=1)[1]
     assert "github.actor == 'github-actions[bot]'" in apko_lock_job
-    assert runner(apko_lock_job) == "ubuntu-latest"
+    assert runner(apko_lock_job) == f"{RUNS_ON_PREFIX}approve/runner=1cpu-linux-x64"
     assert "\n    timeout-minutes: 10\n" in apko_lock_job
     assert 'startswith("apko-lock/")' in apko_lock_job
     assert '.user.login == "github-actions[bot]"' in apko_lock_job
@@ -1103,7 +1103,7 @@ def main() -> None:
     dashboard_job = monitor.split("\n  dashboard:\n", maxsplit=1)[1]
 
     assert "    if: github.repository == 'tektum/verity-images'\n" in snapshot_job
-    assert runner(snapshot_job) == "ubuntu-latest"
+    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64"
     assert "\n    timeout-minutes: 10\n" in snapshot_job
     assert "\n    permissions:\n      contents: read\n    steps:\n" in snapshot_job
     snapshot_steps = (
@@ -1198,7 +1198,7 @@ def main() -> None:
     assert "needs.monitor.result == 'success'" in dashboard_job
     assert "needs.snapshot.outputs.full == 'true'" in dashboard_job
     assert "github.ref == 'refs/heads/main'" in dashboard_job
-    assert runner(dashboard_job) == "ubuntu-latest"
+    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64"
     assert (
         "\n    permissions:\n"
         "      actions: write\n"
@@ -1335,7 +1335,7 @@ def main() -> None:
     build_gate_job = between(workflow, "\n  build-gate:\n", "\n  catalog-catch-up:\n")
     catalog_catch_up_job = workflow.split("\n  catalog-catch-up:\n", maxsplit=1)[1]
     deploy_job = catalog.split("\n  deploy:\n", maxsplit=1)[1]
-    assert runner(matrix_job) == "ubuntu-latest"
+    assert runner(matrix_job) == f"{RUNS_ON_PREFIX}matrix/runner=1cpu-linux-x64/spot=false"
     assert runner(validate_job) == (
         f"{RUNS_ON_PREFIX}validate-${{{{ strategy.job-index }}}}/"
         "family=c8i.*+m8i.*/cpu=32/ram=64+128/image=ubuntu24-full-x64/volume=100gb:gp3/"
@@ -1354,22 +1354,22 @@ def main() -> None:
     )
     assert containerd_snapshotter_step in validate_job
     assert containerd_snapshotter_step in publish_job
-    assert runner(stall_guard_job) == "ubuntu-latest"
+    assert runner(stall_guard_job) == f"{RUNS_ON_PREFIX}stall-guard/runner=1cpu-linux-x64/spot=false"
     assert runner(publish_job) == (
         f"{RUNS_ON_PREFIX}publish-${{{{ strategy.job-index }}}}/"
         "family=c8i.*+m8i.*/cpu=32/ram=64+128/image=ubuntu24-full-x64/volume=200gb:gp3/"
         "extras=otel/spot=false"
     )
-    assert runner(build_gate_job) == "ubuntu-latest"
-    assert runner(catalog_catch_up_job) == "ubuntu-latest"
+    assert runner(build_gate_job) == f"{RUNS_ON_PREFIX}build-gate/runner=1cpu-linux-x64/spot=false"
+    assert runner(catalog_catch_up_job) == f"{RUNS_ON_PREFIX}catalog-catch-up/runner=1cpu-linux-x64"
     assert runner(catalog) == f"{RUNS_ON_PREFIX}catalog/runner=4cpu-linux-x64"
     assert runner(deploy_job) == f"{RUNS_ON_PREFIX}deploy/runner=4cpu-linux-x64"
     assert runner(lint) == f"{RUNS_ON_PREFIX}lint/runner=4cpu-linux-x64"
-    assert runner(snapshot_job) == "ubuntu-latest"
+    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64"
     assert runner(monitor_job) == (
         f"{RUNS_ON_PREFIX}monitor-${{{{ matrix.shard }}}}/runner=4cpu-linux-x64"
     )
-    assert runner(dashboard_job) == "ubuntu-latest"
+    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64"
     assert "\n    timeout-minutes: 300\n" in publish_job and "\n    timeout-minutes: 60\n" in validate_job
     assert "\n    timeout-minutes: 10\n" in matrix_job
     assert "\n    timeout-minutes: 10\n" in build_gate_job
