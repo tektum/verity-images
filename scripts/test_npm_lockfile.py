@@ -45,7 +45,7 @@ NO_LOCK_ENV = re.compile(r"(?<![\w-])(?:export\s+)?npm_config_package_lock=(?:fa
 PROOF = re.compile(
     r"(?m)^\s*(?:\(?\s*cd\s+\S+\s*&&\s*)?"
     r"(?:(?:cp|install|mv|ln)\s[^\n]*(?:%s)"
-    r"|test\s+-[efs]\s+[^\n]*(?:%s)"
+    r"|test\s+-[efs]\s+\S*(?:%s)\S*\s*$"
     r"|\[\s+-[efs]\s+[^\n]*(?:%s)\s+\]\s*$)"
     % (("|".join(map(re.escape, LOCKFILES)),) * 3)
 )
@@ -115,8 +115,11 @@ def check() -> None:
     # An absence check is not proof.
     assert count("      test ! -f package-lock.json\n      npm install\n") == 1
     assert count("      [ -f package-lock.json ] || echo none\n      npm install\n") == 1
-    # A positive existence test is proof.
+    # A positive existence test is proof, but only as a whole command.
     assert count("      test -f package-lock.json\n      npm install\n") == 0
+    assert count("      test -e package-lock.json\n      npm install\n") == 0
+    assert count("      test -f package-lock.json || true\n      npm install\n") == 1
+    assert count("      test -f package-lock.json || echo none\n      npm install\n") == 1
 
 
 def main() -> None:
