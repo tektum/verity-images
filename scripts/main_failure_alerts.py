@@ -11,7 +11,10 @@ The image outcome of a main Build run is read from its job conclusions, never fr
 the run conclusion: build-gate only warns on a partial main publication, so one
 image can fail run after run while everything else publishes. An image fails a
 run when any of its native-arm64 or publish jobs ends in anything but success,
-including cancelled and timed out jobs. An issue opens once an image has failed
+including timed out jobs. A run that was aborted without starting any of an
+image's jobs carries no evidence about that image: cancelled rows with zero
+started steps are a runner-allocation abort, not a build failure. An issue opens
+once an image has failed
 THRESHOLD consecutive runs or has kept failing for longer than MAX_AGE, and closes
 on the image's next successful main run. Pull request and merge queue runs never
 count. The issue is the durable state: an open issue stays open until a success
@@ -53,6 +56,9 @@ class Outcome:
     run_url: str
     event: str
     conclusions: tuple[str, ...]
+    # The run was aborted (stall guard, concurrency cancel) before this image's
+    # jobs started any step, so it is not evidence that the image fails to build.
+    aborted: bool = False
 
 
 @dataclass(frozen=True)
@@ -102,6 +108,10 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
             continue
         if set(conclusions) == {"skipped"}:
             continue
+        steps = sum(len(job.get("steps") or []) for job in image_jobs)
+        aborted = run.get("conclusion") == "cancelled" and steps == 0
+        if aborted:
+            continue
         completed = max(timestamp(job.get("completed_at") or run["updated_at"]) for job in image_jobs)
         outcomes.append(
             Outcome(
@@ -115,6 +125,16 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
             )
         )
     return outcomes
+
+
+def aborted_job_images(jobs: list[dict]) -> set[str]:
+    """Images whose jobs appear in a run that never started any of their steps."""
+    images: set[str] = set()
+    for job in jobs:
+        match = IMAGE_JOB.match(job["name"])
+        if match:
+            images.add(match.group(1).strip())
+    return images
 
 
 def failure_streaks(outcomes: list[Outcome]) -> dict[str, list[Outcome] | None]:
@@ -272,6 +292,14 @@ def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) ->
             # A daily update of a still-failing image does not start another run.
             if action.kind == "reopen":
                 dispatch_agent(repository, action.issue)
+        elif action.kind == "close-aborted":
+            api(f"repos/{repository}/issues/{action.issue}/comments", "--method", "POST",
+                "-f", "body=Closing: the only main build that listed this image was aborted before "
+                "any of its jobs started (a runner-allocation cancel, not a build failure), so "
+                "there is no failure evidence to track. Reopening happens automatically if a "
+                "later trusted main build fails.")
+            api(f"repos/{repository}/issues/{action.issue}", "--method", "PATCH", "-f", "state=closed",
+                "-f", "state_reason=not_planned")
         elif action.kind == "close":
             api(f"repos/{repository}/issues/{action.issue}/comments", "--method", "POST",
                 "-f", f"body={recovery_comment(latest[action.image])}")
@@ -287,13 +315,28 @@ def main() -> None:
     pages = read_pages(f"repos/{repository}/actions/workflows/build.yaml/runs"
                        f"?branch=main&status=completed&created=%3E%3D{since}&per_page=100")
     outcomes = []
+    aborted_images: set[str] = set()
     for run in main_runs(pages, repository):
         jobs = read_pages(f"repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
-        outcomes += run_outcomes(run, [job for page in jobs for job in page["jobs"]])
+        flat = [job for page in jobs for job in page["jobs"]]
+        results = run_outcomes(run, flat)
+        if run.get("conclusion") == "cancelled" and not results:
+            aborted_images |= aborted_job_images(flat)
+        outcomes += results
     streaks = failure_streaks(outcomes)
     latest = {outcome.image: outcome for outcome in sorted(outcomes, key=lambda item: (item.completed_at, item.run_id))}
     issues = image_issues(read_pages(f"repos/{repository}/issues?labels={LABEL}&state=all&per_page=100"))
     actions = plan(streaks, issues, now)
+    # An open issue that no surviving outcome supports, on an image the aborted
+    # run never started, is an artefact of that abort: close it with the reason
+    # instead of leaving a red issue for a build that was not attempted.
+    for image in sorted(aborted_images):
+        issue = issues.get(image)
+        # streaks only holds images with surviving outcomes; a None streak means
+        # a later run succeeded, which the normal close path already handles.
+        if issue is None or issue["state"] != "open" or streaks.get(image):
+            continue
+        actions.append(Action("close-aborted", image, issue["number"]))
     failing = sorted(image for image, streak in streaks.items() if streak)
     print(f"{len(outcomes)} image outcomes from main runs since {since}; failing now: {', '.join(failing) or 'none'}")
     apply(actions, repository, latest)

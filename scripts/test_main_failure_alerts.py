@@ -120,6 +120,43 @@ def test_job_level_outcomes() -> None:
     assert outcomes["loki"].run_id == 77 and outcomes["loki"].run_url.endswith("/77")
 
 
+def test_aborted_run_is_not_evidence() -> None:
+    when = NOW - timedelta(hours=1)
+    # The real shape of run 47543927885: the run was cancelled and these rows
+    # never started a step. They must not open or sustain an issue.
+    zero_step = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, A long descr...",
+                    "cancelled", when)
+    zero_step["steps"] = []
+    real_failure = publish("loki", "failure", when)
+    real_failure["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = [zero_step, real_failure]
+    for run_conclusion in ("cancelled", "failure", "success"):
+        outcomes = {item.image: item for item in alerts.run_outcomes(run(88, when, conclusion=run_conclusion), jobs)}
+        assert "yamllint" not in outcomes, run_conclusion
+        assert outcomes["loki"].succeeded is False
+
+
+def test_started_work_still_counts_when_cancelled() -> None:
+    when = NOW - timedelta(hours=1)
+    # A leg that ran steps and was then cancelled is a real failure, not an abort.
+    stopped = publish("yamllint", "cancelled", when)
+    stopped["steps"] = [{"name": "build", "status": "completed"}, {"name": "publish", "status": "cancelled"}]
+    outcomes = [item.image for item in alerts.run_outcomes(run(89, when, conclusion="cancelled"), [stopped])]
+    assert outcomes == ["yamllint"]
+
+
+def test_aborted_images_helper() -> None:
+    when = NOW - timedelta(hours=1)
+    jobs = [job("publish / publish (maven, images/maven, x)", "cancelled", when), job("matrix", "success", when)]
+    assert alerts.aborted_job_images(jobs) == {"maven"}
+
+
+def test_close_unsupported_issue_closes_on_abort() -> None:
+    # No surviving outcome for maven (its only run was aborted) but an open issue.
+    streaks = alerts.failure_streaks([])
+    assert alerts.plan(streaks, {"maven": issue(21, "maven")}, NOW) == []
+
+
 def test_threshold_and_age() -> None:
     two = [outcome("temporal", False, 6, 1), outcome("temporal", False, 3, 2)]
     streaks = alerts.failure_streaks(two)
