@@ -517,9 +517,12 @@ the recipe, `versions:`, the Renovate annotation, and the tests to the fixed
 line in one image-local pull request. The previous tag stops updating. For a
 nested `images/<name>/<stream>/` image, rename the directory to the new stream,
 or, when a sibling directory for that stream already exists, disable the old
-one in its favor. Do not ask first and do not start carrying backports to hold
-the old line. A stream whose description already promises security patches,
-such as `images/python/3.11`, keeps them.
+one in its favor. Either way, update the `renovate.json` entries for that path
+and every other reference to the old directory, such as a sample in
+`scripts/gen_matrix.py`, in the same pull request; these companion edits are
+not an owner decision. Do not ask first and do not start carrying backports to
+hold the old line. A stream whose description already promises security
+patches, such as `images/python/3.11`, keeps them.
 
 A roll needs an owner decision only when it does one of these. Label the issue
 or pull request `needs-owner`, state the options and a recommendation, and
