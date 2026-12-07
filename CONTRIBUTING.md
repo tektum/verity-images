@@ -484,6 +484,13 @@ Keep a parallel stream only when Wolfi ships a separate package line for it,
 such as a versioned `<name>-<X.Y>` package, and add it as its own
 `images/<name>/<stream>/` directory.
 
+Every pure APKO image must assert its published stream in its test: read the
+expected version from the recipe or lock and compare it with the binary's own
+`--version` output. Without that assertion a lock that crosses a minor line
+passes CI silently and the published tag changes version under its users.
+`images/nginx` (`versions: [1.31]`) and `images/memcached` (`versions: [1.31]`)
+currently have no such check and should gain one before their next refresh.
+
 Versioned `go get` overrides are compatibility constraints rather than upstream
 image versions. A Go module major upgrade changes its import path and requires a
 source migration, so Renovate only updates these overrides within their current
