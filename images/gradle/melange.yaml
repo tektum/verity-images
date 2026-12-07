@@ -17,7 +17,7 @@ package:
     memory: 4Gi
 
 vars:
-  guava: 33.7.2-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=maven
+  guava: 33.8.0-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=maven
 
 environment:
   contents:
@@ -41,7 +41,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://repo1.maven.org/maven2/com/google/guava/guava/${{vars.guava}}/guava-${{vars.guava}}.jar
-      expected-sha256: b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
+      expected-sha256: 97b79ec3f2c0a6313a0c2df51ce1abdf8907e6531803467b81efcaaf99b35161
       extract: false
   - runs: |
       lib=gradle-${{package.version}}/lib
