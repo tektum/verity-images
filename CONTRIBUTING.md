@@ -485,11 +485,17 @@ such as a versioned `<name>-<X.Y>` package, and add it as its own
 `images/<name>/<stream>/` directory.
 
 Every pure APKO image must assert its published stream in its test: read the
-expected version from the recipe or lock and compare it with the binary's own
-`--version` output. Without that assertion a lock that crosses a minor line
-passes CI silently and the published tag changes version under its users.
-`images/nginx` (`versions: [1.31]`) and `images/memcached` (`versions: [1.31]`)
-currently have no such check and should gain one before their next refresh.
+locked package version from `apko.lock.json`, read the stream from
+`metadata.yaml`, and fail when the locked version is not inside that stream. The
+tag is taken from `metadata.versions[0]`, so this is the assertion that catches
+a crossing: comparing the lock with the installed binary cannot, because both
+move together. `images/conda/tests/test.sh` is the reference. Without it a lock
+that crosses a minor line passes CI silently and the published tag changes
+version under its users. `images/nginx` (`versions: [1.31]`) and
+`images/memcached` (`versions: [1.6]`) currently have no such check and should
+gain one before their next refresh. Do not rely on a `--version` flag either: it
+is not universal (`nginx` uses `-v`/`-V`), and it reports the binary, not the
+stream.
 
 Versioned `go get` overrides are compatibility constraints rather than upstream
 image versions. A Go module major upgrade changes its import path and requires a
