@@ -145,10 +145,14 @@ done
 controller_version=$(tr -d '\r' <"$headers" | sed -n 's/^[Xx]-[Jj]enkins: //p' | head -n1)
 [ -n "$controller_version" ] || fail 'controller did not report X-Jenkins'
 if [ "$controller_version" != "$jenkins_version" ]; then
-  # The fixture is a published image, so it trails a bump to images/jenkins until
-  # that image is built and pushed. The agent does not depend on the controller
-  # version, so report the lag; the embedded-remoting check below still fails on
-  # real drift between this image and the controller it is matched against.
+  # The fixture is a published image, so after a controller bump it trails until
+  # that image is built and pushed. A fixture that is older than the recipe is
+  # that expected lag, and the embedded-remoting check below still fails on real
+  # drift. A fixture newer than the recipe is a stale jenkins_index pin that
+  # would hide a downgrade, so it fails here.
+  newer=$(printf '%s\n%s\n' "$jenkins_version" "$controller_version" | sort -V | tail -n1)
+  [ "$newer" = "$controller_version" ] && [ "$newer" != "$jenkins_version" ] &&
+    fail "controller fixture is Jenkins ${controller_version}, newer than images/jenkins ${jenkins_version}; repin jenkins_index"
   printf 'notice: controller fixture is Jenkins %s while images/jenkins is %s; repin jenkins_index once that image is published\n' \
     "$controller_version" "$jenkins_version" >&2
 fi
