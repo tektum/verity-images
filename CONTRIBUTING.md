@@ -500,6 +500,30 @@ queue: the `lint`, `build-gate` (build, smoke test, zero-fixable scan), and
 pool, source pull requests are capped at 5 open and 2 created per hour, are
 created only between 19:00 and 07:00 UTC, and are rebased only on conflict.
 
+A pure APKO image publishes the stream in `versions:` but installs a Wolfi
+package, so Wolfi decides when that stream ends. When a lock refresh or pin bump
+moves the package past the published `X.Y`, roll the stream forward in one
+image-local pull request: set `versions:` to the new stream, update the test's
+version expectation, and regenerate the lock. The previous tag stops updating.
+Do not hold it on a frozen pin: Wolfi publishes no further builds for a
+superseded minor line, so a frozen pin goes stale against the zero-fixable gate.
+Keep a parallel stream only when Wolfi ships a separate package line for it,
+such as a versioned `<name>-<X.Y>` package, and add it as its own
+`images/<name>/<stream>/` directory.
+
+Every pure APKO image must assert its published stream in its test: read the
+locked package version from `apko.lock.json`, read the stream from
+`metadata.yaml`, and fail when the locked version is not inside that stream. The
+tag is taken from `metadata.versions[0]`, so this is the assertion that catches
+a crossing: comparing the lock with the installed binary cannot, because both
+move together. `images/conda/tests/test.sh` is the reference. Without it a lock
+that crosses a minor line passes CI silently and the published tag changes
+version under its users. `images/nginx` (`versions: [1.31]`) and
+`images/memcached` (`versions: [1.6]`) currently have no such check and should
+gain one before their next refresh. Do not rely on a `--version` flag either: it
+is not universal (`nginx` uses `-v`/`-V`), and it reports the binary, not the
+stream.
+
 Versioned `go get` overrides are compatibility constraints rather than upstream
 image versions. A Go module major upgrade changes its import path and requires a
 source migration, so Renovate only updates these overrides within their current
