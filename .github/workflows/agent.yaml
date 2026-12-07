@@ -77,6 +77,24 @@ jobs:
           python3 -m venv "$RUNNER_TEMP/freehand"
           "$RUNNER_TEMP/freehand/bin/pip" install --quiet "freehand-ai==${FREEHAND_VERSION}"
 
+      # The model's commands run as this job's user. Before the model starts,
+      # take away every route from that user to root, so a steered command cannot
+      # read the runner's memory, which still holds the app private key.
+      - name: Drop root access
+        run: |
+          set -euo pipefail
+          sudo sh -c '
+            sysctl -qw kernel.yama.ptrace_scope=2
+            systemctl stop docker.socket docker.service containerd.service 2>/dev/null || true
+            rm -f /var/run/docker.sock /run/containerd/containerd.sock
+            rm -rf /etc/sudoers.d
+            printf "root ALL=(ALL) ALL\n" > /etc/sudoers
+          '
+          if sudo -n true 2>/dev/null; then
+            printf 'sudo still works; refusing to start the agent\n' >&2
+            exit 1
+          fi
+
       - name: Run agent
         env:
           AGENT_API_BASE: ${{ vars.AGENT_API_BASE }}
@@ -91,8 +109,10 @@ jobs:
           export FREEHAND_HOME="$RUNNER_TEMP/freehand-home"
           mkdir -p "$FREEHAND_HOME/skills"
           cp -R .claude/skills/. "$FREEHAND_HOME/skills/"
-          # The agent's shell gets the repository token and nothing else that
-          # looks like a credential: the model key never reaches its commands.
+          # Freehand's commands get the repository token and no other variable
+          # that looks like a credential. This is not isolation: a command can
+          # still read AGENT_API_KEY from the Freehand process, so that key must
+          # carry its own spend limit and nothing else.
           jq -n --arg dir "$PWD" --arg token "$GH_TOKEN" --argjson cost "$AGENT_MAX_COST_USD" '{
             projects: {($dir): "trusted"},
             max_cost_usd: $cost,
