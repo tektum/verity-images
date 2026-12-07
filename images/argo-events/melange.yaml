@@ -1,6 +1,6 @@
 package:
   name: verity-argo-events
-  version: "1.9.11"  # renovate: datasource=github-releases depName=argoproj/argo-events
+  version: "1.9.13"  # renovate: datasource=github-releases depName=argoproj/argo-events
   epoch: 0
   description: Event-driven workflow automation framework for Kubernetes.
   copyright:
@@ -40,7 +40,7 @@ pipeline:
     with:
       repository: https://github.com/argoproj/argo-events
       tag: v${{package.version}}
-      expected-commit: d13fde07d944c081c25574305911908c80faa98e
+      expected-commit: b5d8bfb11e85cf27e0abcfffa3bf2426a0033016
 
   - uses: git-checkout
     with:

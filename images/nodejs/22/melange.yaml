@@ -26,13 +26,16 @@ vars:
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
   postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
-  tar-version: "7.5.22"  # renovate: datasource=npm depName=tar
+  # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
+  # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
+  # yamllint disable-line rule:line-length
+  tar-version: "7.5.21"  # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
-  glob-version: "14.0.3"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.3"  # renovate: datasource=npm depName=minimatch
+  glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
+  minimatch-version: "11.0.8"  # renovate: datasource=npm depName=minimatch
   path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
-  nonrecursive-glob-match-version: "1.0.3"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
+  nonrecursive-glob-match-version: "1.1.0"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
 environment:
   contents:
@@ -110,19 +113,19 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/tar/-/tar-${{vars.tar-version}}.tgz
-      expected-sha256: b792c2d1c7fc770910522ca1ffc29eee02ee38de4fa3a01e7832eb705879c6c6
+      expected-sha256: bcedf25a21daecd1a18fb5e19ab855b7d79ec8ef1da175e8ba85cfc0ed0069d1
       extract: false
 
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/glob/-/glob-${{vars.glob-version}}.tgz
-      expected-sha256: f936d47081e316874bcd0ad9ed38a4275c7a16f5dd3300917231e0030a0acd91
+      expected-sha256: 25783530017d408140b709492053f419379b272ecd6ec36b09e23b65bc2e7467
       extract: false
 
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 175b2fd9c9d3611e06980341c1be226c7af72b1f414eefb424dca1be9cd9e8ae
+      expected-sha256: 1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a
       extract: false
 
   - uses: fetch
@@ -135,7 +138,7 @@ pipeline:
     with:
       # yamllint disable-line rule:line-length
       uri: https://registry.npmjs.org/@isaacs/nonrecursive-glob-match/-/nonrecursive-glob-match-${{vars.nonrecursive-glob-match-version}}.tgz
-      expected-sha256: 9c67e29b5fea7f3736c427cf061c81fa0546f3587f397fa303e46c8dbf8e9998
+      expected-sha256: d8eab172188bcaa83b950160fcd7c0b9dc68f44f7c470660e5d7f4c8a437d658
       extract: false
 
   - name: Configure and build
