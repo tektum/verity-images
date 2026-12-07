@@ -29,13 +29,26 @@ ROOT = Path(__file__).resolve().parents[1]
 LOCKFILES = ("package-lock.json", "npm-shrinkwrap.json")
 # A project-tree install: `npm [opts] install`/`npm [opts] i`. Comments are stripped first.
 NPM_INSTALL = re.compile(
-    r"(?<![\w-])npm(?:\s+-{1,2}[\w-]+(?:[=\s][^-\s][^\s;&|)]*)?)*\s+(?:install|i)(?=[\s)&;|]|$)"
+    r"(?<![\w-])npm(?:\s+-{1,2}[\w-]+(?:[=\s][^-\s][^\s;&|)]*)?)*\s+"
+    r"(?:install(?:-test)?|i|it|add)(?=[\s)&;|]|$)"
     r"(?P<args>[^\n;&|)]*)"
 )
 GLOBAL = re.compile(r"(?<![\w-])(?:--global|-g)(?![\w=-])")
-NO_LOCK = re.compile(r"--no-package-lock|--package-lock=false")
+# Either an npm flag or an environment assignment that reaches the same install,
+# inline before the command, `export`ed, or exported earlier in the block.
+NO_LOCK_FLAG = re.compile(r"--no-package-lock|--package-lock(?:=|\s+)false")
+NO_LOCK_ENV = re.compile(r"(?<![\w-])(?:export\s+)?npm_config_package_lock=(?:false|0|no)(?![\w-])")
 # A lockfile only proves a pinned resolution when a command puts it in place or asserts it exists.
-PROOF = re.compile(r"(?m)^\s*(?:\(?\s*cd\s+\S+\s*&&\s*)?(?:cp|install|mv|ln|test|\[)\s[^\n]*(?:%s)" % "|".join(map(re.escape, LOCKFILES)))
+# Only a command that copies/moves a lockfile, or a positive existence test,
+# proves the lock is in place. `test ! -f` and `[ -f x ] || ...` succeed exactly
+# when the file is absent, so they never satisfy this.
+PROOF = re.compile(
+    r"(?m)^\s*(?:\(?\s*cd\s+\S+\s*&&\s*)?"
+    r"(?:(?:cp|install|mv|ln)\s[^\n]*(?:%s)"
+    r"|test\s+-[efs]\s+[^\n]*(?:%s)"
+    r"|\[\s+-[efs]\s+[^\n]*(?:%s)\s+\]\s*$)"
+    % (("|".join(map(re.escape, LOCKFILES)),) * 3)
+)
 
 
 def uncommented(contents: str) -> str:
@@ -53,7 +66,8 @@ def violations(recipe: Path) -> list[str]:
         command = match.group(0)
         if GLOBAL.search(command):
             continue
-        if NO_LOCK.search(command):
+        prefix = contents[max(contents.rfind("runs:", 0, match.start()), 0) : match.start()]
+        if NO_LOCK_FLAG.search(command) or NO_LOCK_ENV.search(command) or NO_LOCK_ENV.search(prefix):
             failures.append(f"{recipe}: npm install disables the lockfile")
             continue
         # Only a proof in the same `runs:` block, before the install, counts.
@@ -90,6 +104,19 @@ def check() -> None:
     assert count("      npm install --global-style\n") == 1
     # A proof in an earlier block does not cover a later one.
     assert count("      cp package-lock.json ui/\n  - runs: npm install\n") == 1
+    # Every spelling of a project-tree resolution is caught.
+    assert count("      npm add left-pad\n") == 1
+    assert count("      npm it\n") == 1
+    assert count("      npm install-test\n") == 1
+    # Every way of turning the lockfile off is caught.
+    assert count("      cp package-lock.json ui/\n      npm install --package-lock false\n") == 1
+    assert count("      cp package-lock.json ui/\n      npm_config_package_lock=false npm install\n") == 1
+    assert count("      export npm_config_package_lock=false\n      cp package-lock.json ui/\n      npm install\n") == 1
+    # An absence check is not proof.
+    assert count("      test ! -f package-lock.json\n      npm install\n") == 1
+    assert count("      [ -f package-lock.json ] || echo none\n      npm install\n") == 1
+    # A positive existence test is proof.
+    assert count("      test -f package-lock.json\n      npm install\n") == 0
 
 
 def main() -> None:
