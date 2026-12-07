@@ -147,7 +147,8 @@ controller_version=$(tr -d '\r' <"$headers" | sed -n 's/^[Xx]-[Jj]enkins: //p' |
 if [ "$controller_version" != "$jenkins_version" ]; then
   # The fixture is a published image, so it trails a bump to images/jenkins until
   # that image is built and pushed. The agent does not depend on the controller
-  # version, so report the lag; the version assertion above keeps it visible.
+  # version, so report the lag; the embedded-remoting check below still fails on
+  # real drift between this image and the controller it is matched against.
   printf 'notice: controller fixture is Jenkins %s while images/jenkins is %s; repin jenkins_index once that image is published\n' \
     "$controller_version" "$jenkins_version" >&2
 fi
