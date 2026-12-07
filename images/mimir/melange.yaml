@@ -1,7 +1,7 @@
 package:
   name: verity-mimir
   # yamllint disable-line rule:line-length
-  version: "3.2.4"  # renovate: datasource=github-tags depName=grafana/mimir versioning=regex:^(?<major>3)\.(?<minor>2)\.(?<patch>\d+)$ extractVersion=^mimir-(?<version>.+)$
+  version: "3.2.7"  # renovate: datasource=github-tags depName=grafana/mimir versioning=regex:^(?<major>3)\.(?<minor>2)\.(?<patch>\d+)$ extractVersion=^mimir-(?<version>.+)$
   epoch: 0
   description: Grafana Mimir horizontally scalable long-term storage for Prometheus metrics
   copyright:
@@ -17,7 +17,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: 4380c3492730d7fca3bc90e292aefe7fb6e8c42e
+  source-commit: 8ee7c07863ad0692dea3cc149d2a0d2279e5a330
 
 environment:
   contents:

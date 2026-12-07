@@ -229,15 +229,20 @@ expect_line config-bad err 'Failure: token-source: Unsupported token source: met
   fail 'a rejected token source still wrote a config file'
 
 # DOCKER_CREDENTIAL_GCR_CONFIG relocates the file; --unset-all removes it.
+# Since 2.2.3 the helper writes its files with mode 0600, so this run uses the
+# host user's UID to keep the written file readable by the test.
 mkdir -p "$work/relocated"
 chmod 0777 "$work/relocated"
-run config-env '' -v "$work/relocated:/state" -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json \
-  "$image" config --token-source=gcloud
+run config-env '' --user "$(id -u):$(id -g)" -v "$work/relocated:/state" \
+  -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json "$image" config --token-source=gcloud
 expect_status config-env 0
+test "$(stat -c %a "$work/relocated/helper.json")" = 600 ||
+  fail "relocated config mode is $(stat -c %a "$work/relocated/helper.json"), expected 600"
 test "$(jq -c . "$work/relocated/helper.json")" = '{"TokenSources":["gcloud"]}' ||
   fail "relocated config holds: $(cat "$work/relocated/helper.json")"
-run config-reset '' -v "$work/relocated:/state" -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json \
-  "$image" config --unset-all
+# --unset-all opens the 0600 file before removing it, so it needs the same UID.
+run config-reset '' --user "$(id -u):$(id -g)" -v "$work/relocated:/state" \
+  -e DOCKER_CREDENTIAL_GCR_CONFIG=/state/helper.json "$image" config --unset-all
 expect_status config-reset 0
 expect_line config-reset out 'Success: Config reset.'
 test ! -e "$work/relocated/helper.json" || fail 'config --unset-all kept the config file'
@@ -270,7 +275,9 @@ printf '{"auths":{"ghcr.io":{"auth":"dmVyaXR5OnNtb2tl"}},"credHelpers":{"quay.io
   >"$work/docker/config.json"
 chmod 0777 "$work/docker"
 chmod 0666 "$work/docker/config.json"
-run docker-merge '' -v "$work/docker:/docker" -e DOCKER_CONFIG=/docker \
+# Steps that rewrite a host-mounted file run as the host UID: 2.2.3 writes its
+# files atomically with mode 0600, so the test could not read them otherwise.
+run docker-merge '' --user "$(id -u):$(id -g)" -v "$work/docker:/docker" -e DOCKER_CONFIG=/docker \
   "$image" configure-docker --registries='us-docker.pkg.dev, gcr.io'
 expect_status docker-merge 0
 expect_line docker-merge out 'Adding config for registries: us-docker.pkg.dev, gcr.io'
@@ -283,13 +290,13 @@ mkdir -p "$work/logout"
 cp "$work/store/valid.json" "$work/logout/creds.json"
 chmod 0777 "$work/logout"
 chmod 0666 "$work/logout/creds.json"
-run logout '' -v "$work/logout:/state" -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json \
-  "$image" gcr-logout
+run logout '' --user "$(id -u):$(id -g)" -v "$work/logout:/state" \
+  -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json "$image" gcr-logout
 expect_status logout 0
 jq -e 'has("gcrCreds") | not' "$work/logout/creds.json" >/dev/null ||
   fail "gcr-logout kept the token: $(cat "$work/logout/creds.json")"
-run get-logout gcr.io -v "$work/logout:/state" -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json \
-  "$image" get
+run get-logout gcr.io --user "$(id -u):$(id -g)" -v "$work/logout:/state" \
+  -e DOCKER_CREDENTIAL_GCR_STORE=/state/creds.json "$image" get
 expect_status get-logout 1
 expect_text get-logout out "could not retrieve GCR's access token"
 

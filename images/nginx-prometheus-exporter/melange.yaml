@@ -1,6 +1,6 @@
 package:
   name: nginx-prometheus-exporter
-  version: "1.5.3"  # renovate: datasource=github-releases depName=nginx/nginx-prometheus-exporter
+  version: "1.5.4"  # renovate: datasource=github-releases depName=nginx/nginx-prometheus-exporter
   epoch: 0
   description: Prometheus exporter for NGINX stub_status metrics
   copyright:
@@ -23,7 +23,7 @@ pipeline:
     with:
       repository: https://github.com/nginx/nginx-prometheus-exporter
       tag: v${{package.version}}
-      expected-commit: 9956da7073198e272ff915c5e06c360290c50b6b
+      expected-commit: 7f52e47f0d5dc5850c0a5f40b46823e94bbedb87
   - uses: go/remediate
     with:
       modroot: .
@@ -35,7 +35,7 @@ pipeline:
       strip: -s -w
       ldflags: >-
         -X github.com/prometheus/common/version.Version=${{package.version}}
-        -X github.com/prometheus/common/version.Revision=9956da7073198e272ff915c5e06c360290c50b6b
+        -X github.com/prometheus/common/version.Revision=7f52e47f0d5dc5850c0a5f40b46823e94bbedb87
         -X github.com/prometheus/common/version.Branch=HEAD
   - runs: |
       install -Dm644 LICENSE "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"

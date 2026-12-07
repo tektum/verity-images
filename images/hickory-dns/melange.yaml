@@ -1,7 +1,7 @@
 package:
   name: verity-hickory-dns
   # yamllint disable-line rule:line-length
-  version: "0.26.3"  # renovate: datasource=github-releases depName=hickory-dns/hickory-dns versioning=regex:^(?<major>0)\.(?<minor>26)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "0.26.4"  # renovate: datasource=github-releases depName=hickory-dns/hickory-dns versioning=regex:^(?<major>0)\.(?<minor>26)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Rust DNS server with authoritative, forwarding and recursive zones
   copyright:
@@ -48,7 +48,7 @@ pipeline:
     with:
       repository: https://github.com/hickory-dns/hickory-dns
       tag: v${{package.version}}
-      expected-commit: bd37cafbdd86112a6da32878f8c9bab22e14377e
+      expected-commit: 12fd043e6b3a7d56c5a53170ed0e7c6517cb96aa
 
   - uses: cargo/remediate
     with:

@@ -50,7 +50,9 @@ grep -Fx "$expected_runner" "$tmp/version.txt" >/dev/null || {
 }
 docker run --rm --entrypoint ansible-playbook "$image" --version >"$tmp/core.txt" 2>&1 ||
   { show "$tmp/core.txt"; fail 'ansible-playbook --version failed'; }
-head -n 1 "$tmp/core.txt" | grep -Fx "ansible-playbook [core $expected_core]" >/dev/null || {
+# Library warnings (for example cryptography's DSA deprecation) can print before
+# the version line, so match the line anywhere, as the runner check above does.
+grep -Fx "ansible-playbook [core $expected_core]" "$tmp/core.txt" >/dev/null || {
   show "$tmp/core.txt"
   fail "ansible-core version is not $expected_core"
 }

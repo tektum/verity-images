@@ -131,7 +131,7 @@ jobs:
         run: scripts/install_image_tools.sh monitor
 
       - name: Install cosign
-        uses: sigstore/cosign-installer@756fe2d284c7292c4e9b62c8a28f1e5629c59532  # v4.1.3
+        uses: sigstore/cosign-installer@881c63bd87e38389154debd8331404ce7ca8a3ab  # v4.1.4
         with:
           cosign-release: v3.0.6
 
@@ -167,7 +167,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload code scanning results
-        uses: github/codeql-action/upload-sarif@33d7b85da1a04171e211befe2c739303b9a4c066  # v4.39.3
+        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
         with:
           sarif_file: monitor/results.sarif
           category: verity-monitor-${{ matrix.shard }}
@@ -256,3 +256,37 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: scripts/dispatch_vulnerability_rebuilds.sh image-dashboard.json
+
+  health:
+    # Only full daily scans on main own the issue: partial or branch runs skip dashboard by design.
+    if: >-
+      always() && github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
+      (needs.snapshot.result != 'success' || needs.snapshot.outputs.full == 'true')
+    needs: [snapshot, monitor, dashboard]
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open, update, or close monitor failure issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          FAILED: >-
+            ${{ needs.snapshot.result != 'success' || needs.monitor.result != 'success' ||
+                needs.dashboard.result != 'success' }}
+          RESULTS: >-
+            snapshot=${{ needs.snapshot.result }}, scan=${{ needs.monitor.result }},
+            remediation=${{ needs.dashboard.result }}
+          # Double-quoted with an escaped line break: joins without a space, unlike `>-`.
+          RUN_URL: "${{ github.server_url }}/${{ github.repository }}/actions/runs/\
+            ${{ github.run_id }}/attempts/${{ github.run_attempt }}"
+        run: >
+          python3 scripts/monitor_health_alerts.py "$FAILED" "$RUN_URL" "$RESULTS"
+          "$REPOSITORY" "$GITHUB_OUTPUT"
