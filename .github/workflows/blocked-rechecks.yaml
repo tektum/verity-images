@@ -1,0 +1,35 @@
+name: Blocked finding rechecks
+
+# Adds the recheck-due label to every open blocked-upstream issue whose
+# `<!-- recheck-after: YYYY-MM-DD -->` date has passed, so an upstream blocker is
+# looked at again on its date instead of living in one maintainer's notes.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: blocked-rechecks
+  cancel-in-progress: false
+
+jobs:
+  flag:
+    if: github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main'
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-flag/runner=1cpu-linux-x64
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      issues: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Label blocked-upstream issues that are due
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: scripts/flag_blocked_rechecks.sh
