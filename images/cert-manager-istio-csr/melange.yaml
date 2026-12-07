@@ -17,6 +17,11 @@ package:
 vars:
   # Peeled commit of the annotated v0.19.1 tag.
   source-commit: 270552830eaaed84f613390f54be9b2bea020d60
+  # istio.io/istio carries 16 advisories fixed only in snapshots newer than the
+  # one upstream pins (v0.0.0-20260528141032), and go/remediate cannot step a
+  # pseudo-version. Raise it to the newest required snapshot before remediation.
+  # yamllint disable-line rule:line-length
+  istio-floor: v0.0.0-20261203004201-f36614deb086  # renovate: datasource=go depName=istio.io/istio
 
 environment:
   contents:
@@ -26,7 +31,7 @@ environment:
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
       - busybox
-      - go-1.26
+      - go-1.27
       - python3
   environment:
     CGO_ENABLED: "0"
@@ -37,6 +42,14 @@ pipeline:
       repository: https://github.com/cert-manager/istio-csr
       tag: v${{package.version}}
       expected-commit: ${{vars.source-commit}}
+  # The pseudo-version suffix is a UTC timestamp, so a plain string compare of
+  # the whole version is also a chronological compare here.
+  - runs: |
+      have="$(GOTOOLCHAIN=local go list -m -f '{{.Version}}' istio.io/istio)"
+      want="${{vars.istio-floor}}"
+      if [ "$have" \< "$want" ]; then
+        GOTOOLCHAIN=local go get "istio.io/istio@$want"
+      fi
   - uses: go/remediate
     with:
       modroot: .

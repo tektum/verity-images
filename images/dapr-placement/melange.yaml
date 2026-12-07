@@ -1,7 +1,7 @@
 package:
   name: verity-dapr-placement
   # yamllint disable-line rule:line-length
-  version: "1.19.2"  # renovate: datasource=github-releases depName=dapr/dapr versioning=regex:^(?<major>1)\.(?<minor>19)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "1.19.3"  # renovate: datasource=github-releases depName=dapr/dapr versioning=regex:^(?<major>1)\.(?<minor>19)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Dapr placement service, the actor placement table and consistent hash ring server
   copyright:
@@ -14,7 +14,7 @@ package:
     memory: 16Gi
 
 vars:
-  source-commit: 66efc169ba72dca18ab73394c98381d68cda88f0
+  source-commit: e2d5bfdff0ae1fc04be0ec72a96a195b6564dc70
 
 environment:
   contents:

@@ -1,11 +1,14 @@
 package:
   name: verity-hugo
   # yamllint disable-line rule:line-length
-  version: "0.169.0"  # renovate: datasource=github-releases depName=gohugoio/hugo versioning=regex:^(?<major>0)\.(?<minor>169)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 1
-  description: Static site generator, extended edition with Sass and WebP support
+  version: "0.170.1"  # renovate: datasource=github-releases depName=gohugoio/hugo versioning=regex:^(?<major>0)\.(?<minor>170)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  epoch: 0
+  description: Static site generator with Dart Sass and WebP support
   copyright:
     - license: Apache-2.0
+    # Dart Sass (MIT) and its bundled Dart runtime (BSD-3-Clause).
+    - license: MIT
+    - license: BSD-3-Clause
   dependencies:
     runtime:
       - ca-certificates-bundle
@@ -19,7 +22,9 @@ package:
     memory: 2Gi
 
 vars:
-  source-commit: 1da10fc44701c566b1669cdb2d12638f155138bd
+  source-commit: c8b03de9564cf846a3986e879727d638bb96ab33
+  # yamllint disable-line rule:line-length
+  dart-sass-version: "1.108.2"  # renovate: datasource=github-releases depName=sass/dart-sass versioning=regex:^(?<major>1)\.(?<minor>\d+)\.(?<patch>\d+)$
 
 environment:
   contents:
@@ -34,8 +39,9 @@ environment:
       - git
       - go-1.27
       - python3
+      - wget
   environment:
-    CGO_ENABLED: "1"
+    CGO_ENABLED: "0"
     GOFLAGS: -p=4
     GOTOOLCHAIN: local
 
@@ -56,16 +62,72 @@ pipeline:
   - runs: go mod tidy
 
   - runs: |
-      # The extended edition (Sass, WebP, image processing) needs cgo.
-      go build -mod=readonly -trimpath -buildvcs=true -tags extended \
+      # Hugo 0.170 has no cgo code: LibSass and the extended build tag are gone,
+      # and upstream builds with CGO_ENABLED=0.
+      go build -mod=readonly -trimpath -buildvcs=true \
         -ldflags="-s -w" \
         -o "${{targets.destdir}}/usr/bin/hugo" .
       go version -m "${{targets.destdir}}/usr/bin/hugo" \
         | awk '$1 == "mod" && $2 == "github.com/gohugoio/hugo" { print $3 }' \
         | grep -Ex 'v${{package.version}}(\+dirty)?'
-      "${{targets.destdir}}/usr/bin/hugo" version | grep -F 'v${{package.version}}' | grep -F '+extended'
+      "${{targets.destdir}}/usr/bin/hugo" version | grep -F 'v${{package.version}}'
       install -Dm644 LICENSE \
         "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
+
+  # css.Sass runs a Dart Sass executable named `sass` found on PATH, as upstream's
+  # Dockerfile arranges with the same standalone release. That release is a Dart
+  # runtime plus a snapshot, and its `sass` script needs /bin/sh, which this image
+  # does not have, so a small launcher execs the runtime with the snapshot. The
+  # checksums are the sha256 of the official release assets (GitHub publishes the
+  # same values as the assets' digests); a version bump without matching
+  # checksums fails closed on the check below.
+  - runs: |
+      case "${{build.arch}}" in
+        x86_64)
+          arch=x64
+          sha256=32d2eb5b83cbc180fce9657ff3c57401a9006c59eccfe0bfdde0aa755a66d42f
+          ;;
+        aarch64)
+          arch=arm64
+          sha256=1c7a587c81467e8f7551d71e5d62845b53270033c5cc3d36aa8fa07330a5d2a9
+          ;;
+        *) echo "unsupported architecture ${{build.arch}}" >&2; exit 1 ;;
+      esac
+      archive=dart-sass-${{vars.dart-sass-version}}-linux-$arch.tar.gz
+      work=$(mktemp -d)
+      wget -q --tries=3 --timeout=60 -O "$work/$archive" \
+        "https://github.com/sass/dart-sass/releases/download/${{vars.dart-sass-version}}/$archive"
+      printf '%s  %s\n' "$sha256" "$work/$archive" | sha256sum -c -
+      tar -xzf "$work/$archive" -C "$work"
+      share="${{targets.destdir}}/usr/share/dart-sass"
+      install -Dm755 "$work/dart-sass/src/dart" "$share/src/dart"
+      install -Dm644 "$work/dart-sass/src/sass.snapshot" "$share/src/sass.snapshot"
+      install -Dm644 "$work/dart-sass/src/LICENSE" \
+        "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE.dart-sass"
+      cat > "$work/sass.c" <<'EOF'
+      #include <stdio.h>
+      #include <stdlib.h>
+      #include <unistd.h>
+
+      int main(int argc, char **argv) {
+        char **args = calloc((size_t)argc + 2, sizeof(char *));
+        if (args == NULL) {
+          perror("sass");
+          return 127;
+        }
+        args[0] = "/usr/share/dart-sass/src/dart";
+        args[1] = "/usr/share/dart-sass/src/sass.snapshot";
+        for (int i = 1; i < argc; i++) {
+          args[i + 1] = argv[i];
+        }
+        execv(args[0], args);
+        perror("sass: cannot start Dart Sass");
+        return 127;
+      }
+      EOF
+      cc -O2 -Wall -Werror -s -o "$work/sass" "$work/sass.c"
+      install -Dm755 "$work/sass" "${{targets.destdir}}/usr/bin/sass"
+      rm -rf "$work"
 
   - uses: strip
 
@@ -85,18 +147,26 @@ test:
         - busybox
   pipeline:
     - runs: |
-        hugo version | grep -F 'v${{package.version}}' | grep -F '+extended'
+        hugo version | grep -F 'v${{package.version}}'
         hugo --help >/dev/null
         apk info --who-owns /usr/bin/hugo \
           | grep -F "${{package.name}}-${{package.full-version}}"
-        apk info --license "${{package.name}}" | grep -Fx Apache-2.0
+        apk info --who-owns /usr/bin/sass \
+          | grep -F "${{package.name}}-${{package.full-version}}"
+        apk info --license "${{package.name}}" | grep -F Apache-2.0
         grep -F 'Apache License' \
           "/usr/share/licenses/${{package.name}}/LICENSE"
+        grep -F 'Dart Sass license' \
+          "/usr/share/licenses/${{package.name}}/LICENSE.dart-sass"
+        # The launcher starts the bundled Dart runtime without a shell.
+        test "$(sass --version)" = '${{vars.dart-sass-version}}'
+        printf '$c: #123456;\nbody { color: $c; }\n' | sass --stdin --no-source-map \
+          | grep -F '#123456'
 
 update:
   enabled: true
   github:
     identifier: gohugoio/hugo
     strip-prefix: v
-    tag-filter-prefix: v0.169.
+    tag-filter-prefix: v0.170.
     use-tag: true

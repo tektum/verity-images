@@ -32,14 +32,21 @@ test "$(docker image inspect --format '{{.Config.WorkingDir}}' "$image")" = /src
 
 version=$(docker run --rm --network none --read-only "$image" version) ||
   fail 'hugo version failed'
-printf '%s\n' "$version" | grep -F '+extended' >/dev/null || fail 'hugo is not the extended edition'
+printf '%s\n' "$version" | grep -E '^hugo v[0-9]+\.[0-9]+\.[0-9]+' >/dev/null || fail "unexpected hugo version output: $version"
+
+# css.Sass needs a Dart Sass executable named sass on PATH. The image has no
+# shell, so the launcher must start the bundled Dart runtime on its own.
+sass_version=$(docker run --rm --network none --read-only --entrypoint /usr/bin/sass "$image" --version) ||
+  fail 'sass --version failed'
+printf '%s\n' "$sass_version" | grep -E '^[0-9]+\.[0-9]+\.[0-9]+$' >/dev/null ||
+  fail "unexpected sass version output: $sass_version"
 
 # Negative: an unknown flag must exit non-zero.
 if docker run --rm --network none --read-only "$image" --no-such-flag >/dev/null 2>&1; then
   fail 'unknown flag unexpectedly succeeded'
 fi
 
-# Create a site, add a page, and a Sass asset that only the extended edition can compile.
+# Create a site, add a page, and a Sass asset that css.Sass compiles with Dart Sass.
 hugo_run new site . --force >/dev/null || fail 'hugo new site failed'
 hugo_run new content content/posts/hello.md >/dev/null || fail 'hugo new content failed'
 printf '%s\n' 'Smoke body text.' >>"$work/content/posts/hello.md"
