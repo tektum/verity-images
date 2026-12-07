@@ -511,6 +511,21 @@ Keep a parallel stream only when Wolfi ships a separate package line for it,
 such as a versioned `<name>-<X.Y>` package, and add it as its own
 `images/<name>/<stream>/` directory.
 
+A source-built image rolls forward the same way. When its findings are fixed
+only in a later upstream line and the published line gets no fix release, move
+the recipe, `versions:`, the Renovate annotation, and the tests to the fixed
+line in one image-local pull request. The previous tag stops updating. Do not
+ask first and do not carry backports to hold the old line.
+
+A roll needs an owner decision only when it does one of these. Label the issue
+or pull request `needs-owner`, state the options and a recommendation, and
+continue with other work:
+
+- it crosses a major version;
+- it removes something the image description or test promises;
+- it needs a new APK repository release;
+- it needs a shared pipeline, script, or workflow change.
+
 Every pure APKO image must assert its published stream in its test: read the
 locked package version from `apko.lock.json`, read the stream from
 `metadata.yaml`, and fail when the locked version is not inside that stream. The
