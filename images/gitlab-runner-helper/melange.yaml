@@ -1,6 +1,6 @@
 package:
   name: verity-gitlab-runner-helper
-  version: "19.3.6"  # renovate: datasource=gitlab-tags depName=gitlab-org/gitlab-runner versioning=semver
+  version: "19.3.7"  # renovate: datasource=gitlab-tags depName=gitlab-org/gitlab-runner versioning=semver
   epoch: 0
   description: GitLab Runner helper binary, entrypoint and build shell
   copyright:
@@ -19,9 +19,9 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: e452eada7ac2da078af40215f6e67eba5bf38f86
-  base-images-tag: v0.0.60  # renovate: datasource=gitlab-tags depName=gitlab-org/ci-cd/runner-tools/base-images
-  base-images-commit: a3ea507634355958cc7ff8b46d5cdefb93247211
+  source-commit: abe9761b78e6ead4063b746b09e75744b3baa2a8
+  base-images-tag: v0.0.67  # renovate: datasource=gitlab-tags depName=gitlab-org/ci-cd/runner-tools/base-images
+  base-images-commit: b68f7b3cbbb419382f968cc95484dc861c7aa3da
 
 environment:
   contents:
