@@ -1,7 +1,7 @@
 package:
   name: verity-code-server
   version: "4.145.2"  # renovate: datasource=npm depName=code-server
-  epoch: 0
+  epoch: 1  # npm security floors (tar, ws, cross-spawn)
   description: code-server npm release with locked production dependencies and native modules built for Wolfi Node.js 24
   copyright:
     - license: MIT
