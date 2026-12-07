@@ -1,0 +1,109 @@
+name: Maintenance agent
+
+# Runs one unattended Freehand agent session on one open main-failure or
+# blocked-upstream issue. The agent opens an image-local pull request, files a
+# blocked-upstream issue, or labels the issue needs-owner, then exits. It never
+# approves or merges: branch protection, the merge queue, and the review bots
+# stay the gate.
+#
+# The model is configured without a code change:
+#   secret AGENT_API_KEY       key for the model API
+#   var    AGENT_MODEL         model id; the job is skipped while this is empty
+#   var    AGENT_PROVIDER      Freehand provider (default anthropic)
+#   var    AGENT_API_BASE      API base URL (default: the provider's own)
+#   var    AGENT_MAX_COST_USD  spend cap for one run (default 10)
+on:
+  workflow_dispatch:
+    inputs:
+      issue:
+        description: Number of an open main-failure or blocked-upstream issue
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: maintenance-agent-${{ inputs.issue }}
+  cancel-in-progress: false
+
+env:
+  FREEHAND_VERSION: 0.1.3
+
+jobs:
+  agent:
+    if: >-
+      github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
+      vars.AGENT_MODEL != ''
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
+    timeout-minutes: 60
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      - name: Install locked lint environment
+        uses: ./.github/actions/setup-devbox
+
+      # No workflows permission: the agent cannot change workflow files.
+      - name: Create agent token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-contents: write
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Require an open maintenance issue
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          ISSUE: ${{ inputs.issue }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
+          gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
+            .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
+          ' | grep -Fxq true
+
+      - name: Install Freehand
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/freehand"
+          "$RUNNER_TEMP/freehand/bin/pip" install --quiet "freehand-ai==${FREEHAND_VERSION}"
+
+      - name: Run agent
+        env:
+          AGENT_API_BASE: ${{ vars.AGENT_API_BASE }}
+          AGENT_API_KEY: ${{ secrets.AGENT_API_KEY }}
+          AGENT_MAX_COST_USD: ${{ vars.AGENT_MAX_COST_USD || '10' }}
+          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          AGENT_PROVIDER: ${{ vars.AGENT_PROVIDER || 'anthropic' }}
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          ISSUE: ${{ inputs.issue }}
+        run: |
+          set -euo pipefail
+          export FREEHAND_HOME="$RUNNER_TEMP/freehand-home"
+          mkdir -p "$FREEHAND_HOME/skills"
+          cp -R .claude/skills/. "$FREEHAND_HOME/skills/"
+          # The agent's shell gets the repository token and nothing else that
+          # looks like a credential: the model key never reaches its commands.
+          jq -n --arg dir "$PWD" --arg token "$GH_TOKEN" --argjson cost "$AGENT_MAX_COST_USD" '{
+            projects: {($dir): "trusted"},
+            max_cost_usd: $cost,
+            shell_environment_policy: {ignore_default_excludes: false, set: {GH_TOKEN: $token}}
+          }' > "$FREEHAND_HOME/config.json"
+          git config user.name "tektum[bot]"
+          git config user.email "tektum[bot]@users.noreply.github.com"
+          gh auth setup-git
+          arguments=(--provider "$AGENT_PROVIDER" --model "$AGENT_MODEL" --api-key-env AGENT_API_KEY)
+          if [[ -n "$AGENT_API_BASE" ]]; then
+            arguments+=(--api-base "$AGENT_API_BASE")
+          fi
+          sed "s/{{ISSUE}}/${ISSUE}/g" .github/agent/issue-prompt.md |
+            "$RUNNER_TEMP/freehand/bin/freehand" "${arguments[@]}" -p -
