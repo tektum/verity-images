@@ -1,6 +1,6 @@
 package:
   name: verity-deno
-  version: "2.9.8"  # renovate: datasource=github-releases depName=denoland/deno
+  version: "2.9.9"  # renovate: datasource=github-releases depName=denoland/deno
   epoch: 0
   description: A modern runtime for JavaScript and TypeScript.
   copyright:
@@ -38,7 +38,7 @@ pipeline:
     with:
       repository: https://github.com/denoland/deno
       tag: v${{package.version}}
-      expected-commit: fe7ed012d92c642fd8e5607ac5a45d517538b5c5
+      expected-commit: 2dd4b99cebf52880ce1a8549fb4bdb2b5850335f
   - uses: patch
     with:
       patches: rand-pin-bump.patch hickory-0.26.patch rustls-zip-bump.patch
