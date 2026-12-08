@@ -2,7 +2,7 @@ package:
   name: verity-aws-otel-collector
   # yamllint disable-line rule:line-length
   version: "0.51.0"  # renovate: datasource=github-releases depName=aws-observability/aws-otel-collector versioning=regex:^(?<major>0)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 0
+  epoch: 1  # Go remediation
   description: AWS Distro for OpenTelemetry (ADOT) Collector
   copyright:
     - license: Apache-2.0
@@ -29,6 +29,14 @@ vars:
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
   # yamllint disable-line rule:line-length
   configstreamconsumer-def-pin: v0.82.0  # renovate: datasource=go depName=github.com/DataDog/datadog-agent/comp/core/configstreamconsumer/def
+  # From v0.159.0 the vultr and ibmcloud/vpc resource detectors use the
+  # OpenTelemetry SDK detectors, so internal/metadataproviders no longer ships
+  # those packages. Remediation raises metadataproviders to v0.159.0 (through
+  # internal/datadog) while resourcedetectionprocessor stays at v0.158.0, whose
+  # detectors still import them, so `go mod tidy` cannot resolve the graph.
+  # Raise the processor with the same cohort before remediation runs.
+  # yamllint disable-line rule:line-length
+  resourcedetection-floor: v0.159.0  # renovate: datasource=go depName=github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor
 
 environment:
   contents:
@@ -99,6 +107,8 @@ pipeline:
       done
       raise_floor go.opentelemetry.io/contrib/bridges/otelzap ${{vars.otelzap-floor}}
       raise_floor github.com/apache/thrift ${{vars.thrift-floor}}
+      raise_floor github.com/open-telemetry/opentelemetry-collector-contrib/processor/resourcedetectionprocessor \
+        ${{vars.resourcedetection-floor}}
       # Record checksums for packages the raised modules newly import, then vendor.
       go list -deps ./cmd/awscollector ./cmd/healthcheck >/dev/null
       go mod vendor
