@@ -235,12 +235,22 @@ def read_pages(path: str, attempts: int = 3) -> list:
 
 
 def dispatch_agent(repository: str, issue: object) -> None:
-    """Start the maintenance agent on an issue; an issue written with GITHUB_TOKEN raises no event."""
-    if issue and subprocess.run(
-        ["gh", "workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main", "-f", f"issue={issue}"],
-        check=False,
-        timeout=120,
-    ).returncode:
+    """Start the maintenance agent on an issue; an issue written with GITHUB_TOKEN raises no event.
+
+    Best effort: a dispatch that fails, hangs, or cannot start is a warning, so the
+    remaining alert actions still run.
+    """
+    if not issue:
+        return
+    try:
+        failed = subprocess.run(
+            ["gh", "workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main", "-f", f"issue={issue}"],
+            check=False,
+            timeout=120,
+        ).returncode != 0
+    except (subprocess.TimeoutExpired, OSError):
+        failed = True
+    if failed:
         print(f"::warning::could not dispatch the maintenance agent for #{issue}")
 
 

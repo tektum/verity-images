@@ -13,6 +13,9 @@ if [[ "$1 $2" == "issue list" ]]; then
   printf '%s\n' "$GH_ISSUES"
 else
   printf '%s\n' "$*" >> "$GH_LOG"
+  if [[ "$*" == "workflow run"*"issue=${GH_FAIL_DISPATCH:-none}" ]]; then
+    exit 1
+  fi
 fi
 EOF
 chmod +x "$work/bin/gh"
@@ -32,9 +35,17 @@ export GH_ISSUES='[
 ]'
 PATH="$work/bin:$PATH" "$root/scripts/flag_blocked_rechecks.sh"
 diff <(printf '%s\n' \
-  'issue edit 1 --repo owner/repo --add-label recheck-due' \
   'workflow run agent.yaml --repo owner/repo --ref main -f issue=1' \
-  'issue edit 2 --repo owner/repo --add-label recheck-due' \
-  'workflow run agent.yaml --repo owner/repo --ref main -f issue=2') "$GH_LOG"
+  'issue edit 1 --repo owner/repo --add-label recheck-due' \
+  'workflow run agent.yaml --repo owner/repo --ref main -f issue=2' \
+  'issue edit 2 --repo owner/repo --add-label recheck-due') "$GH_LOG"
+
+# A failed dispatch leaves the issue unlabelled, so the next daily run retries it.
+: > "$GH_LOG"
+GH_FAIL_DISPATCH=1 PATH="$work/bin:$PATH" "$root/scripts/flag_blocked_rechecks.sh"
+diff <(printf '%s\n' \
+  'workflow run agent.yaml --repo owner/repo --ref main -f issue=1' \
+  'workflow run agent.yaml --repo owner/repo --ref main -f issue=2' \
+  'issue edit 2 --repo owner/repo --add-label recheck-due') "$GH_LOG"
 
 printf 'passed scripts/test_flag_blocked_rechecks.sh\n'

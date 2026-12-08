@@ -222,6 +222,21 @@ def test_apply_calls() -> None:
     assert len(calls) == 8
 
 
+def test_failed_dispatch_does_not_stop_alerts() -> None:
+    actions = [alerts.Action("reopen", "go-fips", 12, "body"), alerts.Action("update", "nats", 13, "body")]
+
+    def runner(command: list[str], **_: object) -> subprocess.CompletedProcess:
+        if command[:3] == ["gh", "workflow", "run"]:
+            raise subprocess.TimeoutExpired(command, 120)
+        seen.append(command[1])
+        return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
+
+    seen: list[str] = []
+    with patch.object(alerts.subprocess, "run", side_effect=runner):
+        alerts.apply(actions, REPOSITORY, {})
+    assert seen == [f"repos/{REPOSITORY}/issues/12", f"repos/{REPOSITORY}/issues/13"]
+
+
 def test_main_wiring() -> None:
     hours = lambda value: NOW - timedelta(hours=value)  # noqa: E731
     runs = [{"workflow_runs": [
@@ -323,6 +338,7 @@ def main() -> None:
     test_issue_dedupe()
     test_success_closes_issue()
     test_apply_calls()
+    test_failed_dispatch_does_not_stop_alerts()
     test_main_wiring()
     test_job_names_stay_parseable()
     test_read_retries()

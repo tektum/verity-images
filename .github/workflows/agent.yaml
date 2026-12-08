@@ -58,7 +58,8 @@ env:
   PROXY_PORT: "8377"
 
 jobs:
-  agent:
+  # Decides whether a run may start, before anything holds a secret.
+  gate:
     # An issue event counts only for a labelled issue that a maintainer or one of
     # the repository's own bots wrote, that is not waiting for an owner, and that
     # a person touched: the publish job's own edits arrive as a bot and are
@@ -73,18 +74,24 @@ jobs:
           !contains(github.event.issue.labels.*.name, 'needs-owner') &&
           (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
             contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
-    timeout-minutes: 60
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
+    timeout-minutes: 5
     permissions:
-      actions: read
       contents: read
       issues: read
-      pull-requests: read
     steps:
-      - name: Check out repository
-        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-        with:
-          persist-credentials: false
+      # A manual dispatch already needs write access. An issue edit does not, so
+      # the person who made it must have write access too.
+      - name: Require write access for the person who touched the issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          set -euo pipefail
+          permission=$(gh api "repos/${REPOSITORY}/collaborators/${SENDER}/permission" --jq .permission)
+          [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]]
 
       - name: Require an open maintenance issue
         env:
@@ -96,6 +103,21 @@ jobs:
           gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
             .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
           ' | grep -Fxq true
+
+  agent:
+    needs: gate
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
+    timeout-minutes: 30
+    permissions:
+      actions: read
+      contents: read
+      issues: read
+      pull-requests: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
       # The agent user owns a copy of the checkout and nothing else. It has no
       # sudo, is not in the docker group, and cannot read the job user's processes.
@@ -215,3 +237,21 @@ jobs:
           git config user.email "tektum[bot]@users.noreply.github.com"
           gh auth setup-git
           scripts/publish_agent_outcome.sh "$RUNNER_TEMP/outcome"
+
+  # A run that dies before an outcome would otherwise leave no trace on the issue.
+  report-failure:
+    needs: agent
+    if: always() && needs.agent.result == 'failure' && (github.event_name == 'issues' || inputs.publish)
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$REPOSITORY" \
+            --body "The maintenance agent stopped before reaching an outcome and changed nothing: ${RUN_URL}"
