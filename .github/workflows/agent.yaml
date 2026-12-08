@@ -19,30 +19,60 @@ name: Maintenance agent
 #   var    AGENT_MODEL         model id; the workflow is skipped while this is empty
 #   var    AGENT_PROVIDER      Freehand provider (default anthropic)
 #   var    AGENT_API_BASE      API base URL (default https://api.anthropic.com)
-#   var    AGENT_MAX_COST_USD  spend cap for one run (default 10)
+#
+# It starts in three ways:
+#   - a person opens or edits a labelled maintenance issue (the `issues` trigger);
+#   - main-failures.yaml and blocked-rechecks.yaml dispatch it for the issues they
+#     open or flag, because an issue written with GITHUB_TOKEN raises no event;
+#   - a manual dispatch, where `model` and `publish: false` allow a side-by-side
+#     comparison of models on one issue without publishing anything.
 on:
+  issues:
+    types: [opened, edited]
   workflow_dispatch:
     inputs:
       issue:
         description: Number of an open main-failure or blocked-upstream issue
         required: true
         type: string
+      model:
+        description: Model id for this run only (default is the AGENT_MODEL variable)
+        required: false
+        type: string
+      publish:
+        description: Publish the outcome; off keeps it as a run artifact only
+        required: false
+        type: boolean
+        default: true
 
 permissions: {}
 
+# One run per issue at a time; a newer event waits for the running one.
 concurrency:
-  group: maintenance-agent-${{ inputs.issue }}
+  group: maintenance-agent-${{ inputs.issue || github.event.issue.number }}
   cancel-in-progress: false
 
 env:
   FREEHAND_VERSION: 0.1.3
+  ISSUE: ${{ inputs.issue || github.event.issue.number }}
   PROXY_PORT: "8377"
 
 jobs:
   agent:
+    # An issue event counts only for a labelled issue that a maintainer or one of
+    # the repository's own bots wrote, that is not waiting for an owner, and that
+    # a person touched: the publish job's own edits arrive as a bot and are
+    # skipped, so a run can never start the next one.
     if: >-
       github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
-      vars.AGENT_MODEL != ''
+      vars.AGENT_MODEL != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.sender.type != 'Bot' &&
+          (contains(github.event.issue.labels.*.name, 'main-failure') ||
+            contains(github.event.issue.labels.*.name, 'blocked-upstream')) &&
+          !contains(github.event.issue.labels.*.name, 'needs-owner') &&
+          (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+            contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
     timeout-minutes: 60
     permissions:
@@ -59,7 +89,6 @@ jobs:
       - name: Require an open maintenance issue
         env:
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -106,11 +135,9 @@ jobs:
       - name: Run agent
         env:
           AGENT_API_BASE: ${{ vars.AGENT_API_BASE || 'https://api.anthropic.com' }}
-          AGENT_MAX_COST_USD: ${{ vars.AGENT_MAX_COST_USD || '10' }}
-          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          AGENT_MODEL: ${{ inputs.model || vars.AGENT_MODEL }}
           AGENT_PROVIDER: ${{ vars.AGENT_PROVIDER || 'anthropic' }}
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
         run: |
           set -euo pipefail
           # The path of the real base URL, such as /v1, is kept on the proxy URL.
@@ -120,8 +147,7 @@ jobs:
             base_path="/${rest#*/}"
             base_path=${base_path%/}
           fi
-          jq -n --argjson cost "$AGENT_MAX_COST_USD" \
-            '{projects: {"/home/agent/repo": "trusted"}, max_cost_usd: $cost}' |
+          printf '%s\n' '{"projects": {"/home/agent/repo": "trusted"}}' |
             sudo -u agent tee /home/agent/freehand/config.json > /dev/null
           sed -e "s/{{ISSUE}}/${ISSUE}/g" -e 's|{{OUT}}|/home/agent/out|g' .github/agent/issue-prompt.md |
             sudo -u agent -H env -i \
@@ -149,6 +175,8 @@ jobs:
 
   publish:
     needs: agent
+    # A manual dispatch with publish off stops at the uploaded artifact.
+    if: github.event_name == 'issues' || inputs.publish
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-publish/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
@@ -179,7 +207,6 @@ jobs:
       - name: Publish the outcome
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          ISSUE: ${{ inputs.issue }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: |

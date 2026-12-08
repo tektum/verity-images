@@ -234,6 +234,16 @@ def read_pages(path: str, attempts: int = 3) -> list:
     raise AssertionError("unreachable")
 
 
+def dispatch_agent(repository: str, issue: object) -> None:
+    """Start the maintenance agent on an issue; an issue written with GITHUB_TOKEN raises no event."""
+    if issue and subprocess.run(
+        ["gh", "workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main", "-f", f"issue={issue}"],
+        check=False,
+        timeout=120,
+    ).returncode:
+        print(f"::warning::could not dispatch the maintenance agent for #{issue}")
+
+
 def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) -> None:
     for action in actions:
         if action.kind == "create":
@@ -243,11 +253,15 @@ def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) ->
                 check=True,
                 timeout=120,
             )
-            api(f"repos/{repository}/issues", "--method", "POST", "-f", f"title={title(action.image)}",
-                "-f", f"body={action.body}", "-f", f"labels[]={LABEL}")
+            created = api(f"repos/{repository}/issues", "--method", "POST", "-f", f"title={title(action.image)}",
+                          "-f", f"body={action.body}", "-f", f"labels[]={LABEL}")
+            dispatch_agent(repository, created.get("number") if isinstance(created, dict) else None)
         elif action.kind in {"update", "reopen"}:
             api(f"repos/{repository}/issues/{action.issue}", "--method", "PATCH", "-f", "state=open",
                 "-f", f"body={action.body}")
+            # A daily update of a still-failing image does not start another run.
+            if action.kind == "reopen":
+                dispatch_agent(repository, action.issue)
         elif action.kind == "close":
             api(f"repos/{repository}/issues/{action.issue}/comments", "--method", "POST",
                 "-f", f"body={recovery_comment(latest[action.image])}")

@@ -1,6 +1,7 @@
 #!/bin/bash
-# Label every open blocked-upstream issue whose recheck date has passed.
-# An issue sets the date with a body line `<!-- recheck-after: YYYY-MM-DD -->`.
+# Label every open blocked-upstream issue whose recheck date has passed, and start
+# the maintenance agent on it. An issue sets the date with a body line
+# `<!-- recheck-after: YYYY-MM-DD -->`.
 set -euo pipefail
 
 repository=${REPOSITORY:?REPOSITORY is required}
@@ -15,4 +16,7 @@ gh issue list --repo "$repository" --label blocked-upstream --state open --limit
     .number' |
   while IFS= read -r number; do
     gh issue edit "$number" --repo "$repository" --add-label recheck-due
+    # A label added with GITHUB_TOKEN raises no event, so the agent is dispatched.
+    gh workflow run agent.yaml --repo "$repository" --ref main -f "issue=${number}" ||
+      printf '::warning::could not dispatch the maintenance agent for #%s\n' "$number"
   done

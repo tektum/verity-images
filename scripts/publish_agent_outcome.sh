@@ -63,7 +63,8 @@ case "$outcome" in
       gh issue view "$existing" --repo "$repository" --json state,labels --jq '
         .state == "OPEN" and any(.labels[]; .name == "blocked-upstream")
       ' | grep -Fxq true || fail "blocked_issue is not an open blocked-upstream issue"
-      gh issue edit "$existing" --repo "$repository" --body-file "$work/body.md"
+      # The new body carries a new date, so the issue can be flagged again later.
+      gh issue edit "$existing" --repo "$repository" --body-file "$work/body.md" --remove-label recheck-due
       url="#${existing}"
     else
       title=$(field blocked_title)

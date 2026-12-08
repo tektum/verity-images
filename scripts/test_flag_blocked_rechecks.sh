@@ -33,6 +33,8 @@ export GH_ISSUES='[
 PATH="$work/bin:$PATH" "$root/scripts/flag_blocked_rechecks.sh"
 diff <(printf '%s\n' \
   'issue edit 1 --repo owner/repo --add-label recheck-due' \
-  'issue edit 2 --repo owner/repo --add-label recheck-due') "$GH_LOG"
+  'workflow run agent.yaml --repo owner/repo --ref main -f issue=1' \
+  'issue edit 2 --repo owner/repo --add-label recheck-due' \
+  'workflow run agent.yaml --repo owner/repo --ref main -f issue=2') "$GH_LOG"
 
 printf 'passed scripts/test_flag_blocked_rechecks.sh\n'
