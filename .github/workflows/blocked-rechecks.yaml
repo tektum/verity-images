@@ -20,6 +20,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-flag/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
+      actions: write
       contents: read
       issues: write
     steps:

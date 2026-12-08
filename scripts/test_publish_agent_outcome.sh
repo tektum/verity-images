@@ -109,7 +109,7 @@ grep -Fq 'Blocked upstream: https://example.test/issues/9' "$GH_COMMENT"
 # It updates an existing issue only when that issue is an open blocked-upstream one.
 jq -c '.blocked_issue = 77' <<<"$blocked" > "$work/out/outcome.json"
 publish
-grep -Fq 'issue edit 77 --repo owner/repo --body-file' "$GH_LOG"
+grep -Eq '^issue edit 77 --repo owner/repo --body-file \S+ --remove-label recheck-due$' "$GH_LOG"
 if GH_ISSUE_OK=false publish; then
   printf 'edited an issue that is not blocked-upstream\n' >&2
   exit 1

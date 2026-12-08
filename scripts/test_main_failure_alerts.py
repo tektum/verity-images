@@ -200,22 +200,41 @@ def test_apply_calls() -> None:
         alerts.Action("close", "loki", 11),
     ]
     with patch.object(alerts.subprocess, "run") as runner:
-        runner.return_value = subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+        runner.return_value = subprocess.CompletedProcess([], 0, stdout='{"number": 7}', stderr="")
         alerts.apply(actions, REPOSITORY, latest)
     calls = [call.args[0] for call in runner.call_args_list]
     api = alerts.GH_API
+    agent = ["gh", "workflow", "run", "agent.yaml", "--repo", REPOSITORY, "--ref", "main", "-f"]
     assert calls[0][:6] == ["gh", "label", "create", "main-failure", "--repo", REPOSITORY]
     assert calls[1] == [api, f"repos/{REPOSITORY}/issues", "--method", "POST", "-f",
                         "title=Main build failing: temporal", "-f", "body=new body", "-f", "labels[]=main-failure"]
-    assert calls[2] == [api, f"repos/{REPOSITORY}/issues/12", "--method", "PATCH", "-f", "state=open",
+    # A new or reopened issue starts the maintenance agent; a daily update does not.
+    assert calls[2] == [*agent, "issue=7"]
+    assert calls[3] == [api, f"repos/{REPOSITORY}/issues/12", "--method", "PATCH", "-f", "state=open",
                         "-f", "body=reopen body"]
-    assert calls[3] == [api, f"repos/{REPOSITORY}/issues/13", "--method", "PATCH", "-f", "state=open",
+    assert calls[4] == [*agent, "issue=12"]
+    assert calls[5] == [api, f"repos/{REPOSITORY}/issues/13", "--method", "PATCH", "-f", "state=open",
                         "-f", "body=update body"]
-    assert calls[4][:4] == [api, f"repos/{REPOSITORY}/issues/11/comments", "--method", "POST"]
-    assert "/runs/99" in calls[4][5]
-    assert calls[5] == [api, f"repos/{REPOSITORY}/issues/11", "--method", "PATCH", "-f", "state=closed",
+    assert calls[6][:4] == [api, f"repos/{REPOSITORY}/issues/11/comments", "--method", "POST"]
+    assert "/runs/99" in calls[6][5]
+    assert calls[7] == [api, f"repos/{REPOSITORY}/issues/11", "--method", "PATCH", "-f", "state=closed",
                         "-f", "state_reason=completed"]
-    assert len(calls) == 6
+    assert len(calls) == 8
+
+
+def test_failed_dispatch_does_not_stop_alerts() -> None:
+    actions = [alerts.Action("reopen", "go-fips", 12, "body"), alerts.Action("update", "nats", 13, "body")]
+
+    def runner(command: list[str], **_: object) -> subprocess.CompletedProcess:
+        if command[:3] == ["gh", "workflow", "run"]:
+            raise subprocess.TimeoutExpired(command, 120)
+        seen.append(command[1])
+        return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
+
+    seen: list[str] = []
+    with patch.object(alerts.subprocess, "run", side_effect=runner):
+        alerts.apply(actions, REPOSITORY, {})
+    assert seen == [f"repos/{REPOSITORY}/issues/12", f"repos/{REPOSITORY}/issues/13"]
 
 
 def test_main_wiring() -> None:
@@ -306,7 +325,7 @@ def test_workflow() -> None:
     for trigger in ("pull_request", "push:", "workflow_run", "merge_group"):
         assert trigger not in workflow, trigger
     assert "\npermissions: {}\n" in workflow
-    assert "    permissions:\n      actions: read\n      contents: read\n      issues: write\n    steps:" in workflow
+    assert "    permissions:\n      actions: write\n      contents: read\n      issues: write\n    steps:" in workflow
     assert "persist-credentials: false" in workflow
     assert "run: python3 scripts/main_failure_alerts.py" in workflow
 
@@ -319,6 +338,7 @@ def main() -> None:
     test_issue_dedupe()
     test_success_closes_issue()
     test_apply_calls()
+    test_failed_dispatch_does_not_stop_alerts()
     test_main_wiring()
     test_job_names_stay_parseable()
     test_read_retries()

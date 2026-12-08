@@ -19,32 +19,95 @@ name: Maintenance agent
 #   var    AGENT_MODEL         model id; the workflow is skipped while this is empty
 #   var    AGENT_PROVIDER      Freehand provider (default anthropic)
 #   var    AGENT_API_BASE      API base URL (default https://api.anthropic.com)
-#   var    AGENT_MAX_COST_USD  spend cap for one run (default 10)
+#
+# It starts in three ways:
+#   - a person opens or edits a labelled maintenance issue (the `issues` trigger);
+#   - main-failures.yaml and blocked-rechecks.yaml dispatch it for the issues they
+#     open or flag, because an issue written with GITHUB_TOKEN raises no event;
+#   - a manual dispatch, where `model` and `publish: false` allow a side-by-side
+#     comparison of models on one issue without publishing anything.
 on:
+  issues:
+    types: [opened, edited]
   workflow_dispatch:
     inputs:
       issue:
         description: Number of an open main-failure or blocked-upstream issue
         required: true
         type: string
+      model:
+        description: Model id for this run only (default is the AGENT_MODEL variable)
+        required: false
+        type: string
+      publish:
+        description: Publish the outcome; off keeps it as a run artifact only
+        required: false
+        type: boolean
+        default: true
 
 permissions: {}
 
+# One run per issue at a time; a newer event waits for the running one.
 concurrency:
-  group: maintenance-agent-${{ inputs.issue }}
+  group: maintenance-agent-${{ inputs.issue || github.event.issue.number }}
   cancel-in-progress: false
 
 env:
   FREEHAND_VERSION: 0.1.3
+  ISSUE: ${{ inputs.issue || github.event.issue.number }}
   PROXY_PORT: "8377"
 
 jobs:
-  agent:
+  # Decides whether a run may start, before anything holds a secret.
+  gate:
+    # An issue event counts only for a labelled issue that a maintainer or one of
+    # the repository's own bots wrote, that is not waiting for an owner, and that
+    # a person touched: the publish job's own edits arrive as a bot and are
+    # skipped, so a run can never start the next one.
     if: >-
       github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
-      vars.AGENT_MODEL != ''
+      vars.AGENT_MODEL != '' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.sender.type != 'Bot' &&
+          (contains(github.event.issue.labels.*.name, 'main-failure') ||
+            contains(github.event.issue.labels.*.name, 'blocked-upstream')) &&
+          !contains(github.event.issue.labels.*.name, 'needs-owner') &&
+          (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
+            contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      contents: read
+      issues: read
+    steps:
+      # A manual dispatch already needs write access. An issue edit does not, so
+      # the person who made it must have write access too.
+      - name: Require write access for the person who touched the issue
+        if: github.event_name == 'issues'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          SENDER: ${{ github.event.sender.login }}
+        run: |
+          set -euo pipefail
+          permission=$(gh api "repos/${REPOSITORY}/collaborators/${SENDER}/permission" --jq .permission)
+          [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]]
+
+      - name: Require an open maintenance issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
+          gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
+            .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
+          ' | grep -Fxq true
+
+  agent:
+    needs: gate
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
-    timeout-minutes: 60
+    timeout-minutes: 30
     permissions:
       actions: read
       contents: read
@@ -55,18 +118,6 @@ jobs:
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
-
-      - name: Require an open maintenance issue
-        env:
-          GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
-          REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
-          gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
-            .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
-          ' | grep -Fxq true
 
       # The agent user owns a copy of the checkout and nothing else. It has no
       # sudo, is not in the docker group, and cannot read the job user's processes.
@@ -106,11 +157,9 @@ jobs:
       - name: Run agent
         env:
           AGENT_API_BASE: ${{ vars.AGENT_API_BASE || 'https://api.anthropic.com' }}
-          AGENT_MAX_COST_USD: ${{ vars.AGENT_MAX_COST_USD || '10' }}
-          AGENT_MODEL: ${{ vars.AGENT_MODEL }}
+          AGENT_MODEL: ${{ inputs.model || vars.AGENT_MODEL }}
           AGENT_PROVIDER: ${{ vars.AGENT_PROVIDER || 'anthropic' }}
           GH_TOKEN: ${{ github.token }}
-          ISSUE: ${{ inputs.issue }}
         run: |
           set -euo pipefail
           # The path of the real base URL, such as /v1, is kept on the proxy URL.
@@ -120,8 +169,7 @@ jobs:
             base_path="/${rest#*/}"
             base_path=${base_path%/}
           fi
-          jq -n --argjson cost "$AGENT_MAX_COST_USD" \
-            '{projects: {"/home/agent/repo": "trusted"}, max_cost_usd: $cost}' |
+          printf '%s\n' '{"projects": {"/home/agent/repo": "trusted"}}' |
             sudo -u agent tee /home/agent/freehand/config.json > /dev/null
           sed -e "s/{{ISSUE}}/${ISSUE}/g" -e 's|{{OUT}}|/home/agent/out|g' .github/agent/issue-prompt.md |
             sudo -u agent -H env -i \
@@ -149,6 +197,8 @@ jobs:
 
   publish:
     needs: agent
+    # A manual dispatch with publish off stops at the uploaded artifact.
+    if: github.event_name == 'issues' || inputs.publish
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-publish/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
@@ -179,7 +229,6 @@ jobs:
       - name: Publish the outcome
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
-          ISSUE: ${{ inputs.issue }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
         run: |
@@ -188,3 +237,21 @@ jobs:
           git config user.email "tektum[bot]@users.noreply.github.com"
           gh auth setup-git
           scripts/publish_agent_outcome.sh "$RUNNER_TEMP/outcome"
+
+  # A run that dies before an outcome would otherwise leave no trace on the issue.
+  report-failure:
+    needs: agent
+    if: always() && needs.agent.result == 'failure' && (github.event_name == 'issues' || inputs.publish)
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      issues: write
+    steps:
+      - name: Comment on the issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          gh issue comment "$ISSUE" --repo "$REPOSITORY" \
+            --body "The maintenance agent stopped before reaching an outcome and changed nothing: ${RUN_URL}"
