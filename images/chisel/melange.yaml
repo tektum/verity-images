@@ -1,7 +1,7 @@
 package:
   name: verity-chisel
   # yamllint disable-line rule:line-length
-  version: "1.12.0"  # renovate: datasource=github-releases depName=jpillora/chisel extractVersion=^v(?<version>.+)$
+  version: "1.12.1"  # renovate: datasource=github-releases depName=jpillora/chisel extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Fast TCP and UDP tunnel transported over HTTP and secured via SSH
   copyright:
@@ -38,7 +38,7 @@ pipeline:
     with:
       repository: https://github.com/jpillora/chisel
       tag: v${{package.version}}
-      expected-commit: fe4f4fe7e6a849b4aa6d1b8ee47037e16033f42a
+      expected-commit: 3c00f04ca15472cf6e308227ec24c88c8f5d4ab3
 
   - uses: go/remediate
     with:
