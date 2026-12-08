@@ -17,8 +17,11 @@ gh issue list --repo "$repository" --label blocked-upstream --state open --limit
   while IFS= read -r number; do
     # A label added with GITHUB_TOKEN raises no event, so the agent is dispatched.
     # The label follows a successful dispatch, so a failed one is retried tomorrow.
+    # A failed label write only means one repeat run tomorrow; it must not stop
+    # the remaining issues.
     if gh workflow run agent.yaml --repo "$repository" --ref main -f "issue=${number}"; then
-      gh issue edit "$number" --repo "$repository" --add-label recheck-due
+      gh issue edit "$number" --repo "$repository" --add-label recheck-due ||
+        printf '::warning::could not label #%s recheck-due\n' "$number"
     else
       printf '::warning::could not dispatch the maintenance agent for #%s\n' "$number"
     fi
