@@ -16,6 +16,7 @@ printf '%s\n' "${args//$'\n'/ }" >> "$GH_LOG"
 case "$1 $2" in
   "pr close") printf '%s\n' "$*" > "$GH_CLOSE" ;;
   "pr view") printf '%s\n' "${GH_PR_STATE:-OPEN}" ;;
+  "issue view") printf '%s\n' "${GH_LABELLED:-false}" ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
 SHIM
@@ -38,8 +39,7 @@ diff <(grep -Eo '^(pr close 7 --repo owner/repo --comment|issue edit 42 --repo o
   printf '%s\n' 'pr close 7 --repo owner/repo --comment' \
     'issue edit 42 --repo owner/repo --add-label needs-owner' \
     'issue comment 42 --repo owner/repo --body-file')
-[[ $(wc -l < "$GH_LOG") -eq 4 ]]
-[[ $(sed -n 1p "$GH_LOG") == 'pr view 7 --repo owner/repo --json state --jq .state' ]]
+[[ $(wc -l < "$GH_LOG") -eq 5 ]]
 for text in "$GH_COMMENT" "$GH_CLOSE"; do
   grep -Fq "$FIRST_RUN_URL" "$text"
   grep -Fq "$SECOND_RUN_URL" "$text"
@@ -62,10 +62,15 @@ for bad in ISSUE=0 ISSUE=4x PR_NUMBER=-1 PR_NUMBER=7\;x REPOSITORY=owner FIRST_R
   [[ ! -s "$GH_LOG" ]]
 done
 
-# A pull request that is not open was already escalated, or closed by a person: only the read happens.
+# An issue that already carries needs-owner was handed over: only the read happens.
+GH_LABELLED=true escalate
+diff <(printf '%s\n' 'issue view 42 --repo owner/repo --json labels --jq [.labels[].name] | index("needs-owner") != null') "$GH_LOG"
+# A pull request that is already closed (a handoff cut short) is not closed again, but the issue is flagged.
 for state in CLOSED MERGED; do
   GH_PR_STATE=$state escalate
-  diff <(printf '%s\n' 'pr view 7 --repo owner/repo --json state --jq .state') "$GH_LOG"
+  [[ $(grep -c '^pr close' "$GH_LOG") -eq 0 ]]
+  grep -Fq 'issue edit 42 --repo owner/repo --add-label needs-owner' "$GH_LOG"
+  grep -Fq "$SECOND_RUN_URL" "$GH_COMMENT"
 done
 if GH_FAIL='pr view' escalate; then
   printf 'continued after a failed pr view\n' >&2
@@ -77,7 +82,7 @@ if GH_FAIL='pr close' escalate; then
   printf 'continued after a failed pr close\n' >&2
   exit 1
 fi
-[[ $(wc -l < "$GH_LOG") -eq 2 ]]
+[[ $(wc -l < "$GH_LOG") -eq 3 ]]
 [[ ! -e "$GH_COMMENT" ]]
 
 printf 'passed scripts/test_escalate_agent_pr.sh\n'

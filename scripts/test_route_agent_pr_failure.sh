@@ -30,7 +30,8 @@ printf '%s\n' "$json" | jq -r "$filter"
 EOF
 chmod +x "$work/bin/gh"
 
-bot='"user":{"login":"tektum[bot]"},"author":{"login":"tektum[bot]"}'
+# GitHub leaves author null for an unlinked app commit, so only the git identity identifies it.
+bot='"author":null,"commit":{"author":{"email":"tektum[bot]@users.noreply.github.com"}}'
 reset() {
   export REPOSITORY=owner/repo HEAD_BRANCH=agent/issue-7-100 HEAD_SHA=bbb HEAD_REPOSITORY=owner/repo
   export RUN_ID=555 RUN_EVENT=pull_request CONCLUSION=failure
@@ -67,7 +68,7 @@ expect action=retry; expect issue=7; expect pr=9
 expect second_run_url=https://github.com/owner/repo/actions/runs/555
 
 # A merge commit by a person does not count as an attempt.
-GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"mmm\",\"parents\":[{},{}],$bot},{\"sha\":\"hhh\",\"parents\":[{}],\"author\":{\"login\":\"person\"}}]"
+GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"mmm\",\"parents\":[{},{}],$bot},{\"sha\":\"hhh\",\"parents\":[{}],\"author\":{\"login\":\"tektum[bot]\"},\"commit\":{\"author\":{\"email\":\"person@example.test\"}}}]"
 route
 expect action=retry
 
@@ -125,7 +126,7 @@ route_fails() {
   fi
   [[ ! -s "$work/out" ]]
 }
-two='[{"sha":"aaa","parents":[{}],"user":{"login":"tektum[bot]"},"author":{"login":"tektum[bot]"}},{"sha":"bbb","parents":[{}],"author":{"login":"tektum[bot]"}}]'
+two="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"bbb\",\"parents\":[{}],$bot}]"
 reset; GH_FAIL='/pulls?head='; route_fails
 reset; GH_FAIL='issue view'; route_fails
 reset; GH_FAIL='/commits'; route_fails

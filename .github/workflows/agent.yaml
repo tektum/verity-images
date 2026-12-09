@@ -149,7 +149,8 @@ jobs:
           [[ "$run_sha" == "$sha" ]]
           printf 'pr_branch=%s\npr_sha=%s\n' "$branch" "$sha" >> "$GITHUB_OUTPUT"
           shas=$(gh api "repos/${REPOSITORY}/pulls/${PR}/commits" --paginate \
-            --jq '.[] | select((.parents | length) == 1 and .author.login == "tektum[bot]") | .sha')
+            --jq '.[] | select((.parents | length) == 1 and
+              .commit.author.email == "tektum[bot]@users.noreply.github.com") | .sha')
           # Exactly one agent commit: a second dispatched retry on the same pull request starts no model.
           [[ -n "$shas" && "$shas" != *$'\n'* ]]
 

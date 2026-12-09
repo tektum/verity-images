@@ -82,6 +82,7 @@ case "$outcome" in
     git commit -q -m "$title"
     git push -q origin "$branch"
     if [[ -n "$retry" ]]; then
+      # The commit is pushed: the comment below is only a notice, see the end of the script.
       printf '\nPull request #%s was revised with a new commit.\n' "$retry" >> "$work/comment.md"
     else
       url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
@@ -99,25 +100,30 @@ case "$outcome" in
       gh issue view "$existing" --repo "$repository" --json state,labels --jq '
         .state == "OPEN" and any(.labels[]; .name == "blocked-upstream")
       ' | grep -Fxq true || fail "blocked_issue is not an open blocked-upstream issue"
-      close_pr
       # The new body carries a new date, so the issue can be flagged again later.
       gh issue edit "$existing" --repo "$repository" --body-file "$work/body.md" --remove-label recheck-due
+      close_pr
       url="#${existing}"
     else
       title=$(field blocked_title)
       [[ "$title" != *$'\n'* && "$title" =~ ^.{10,150}$ ]] || fail "blocked_title must be one line of 10 to 150 characters"
-      close_pr
       url=$(gh issue create --repo "$repository" --label blocked-upstream --title "$title" --body-file "$work/body.md")
+      close_pr
     fi
     printf '\nBlocked upstream: %s\n' "$url" >> "$work/comment.md"
     ;;
   owner)
-    close_pr
     gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+    close_pr
     ;;
   pending)
     # An open pull request already carries the fix: comment only.
     ;;
 esac
 
-gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+if [[ -n "$retry" && "$outcome" == fix ]]; then
+  gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md" ||
+    printf 'warning: the issue comment failed after the retry was pushed\n' >&2
+else
+  gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+fi

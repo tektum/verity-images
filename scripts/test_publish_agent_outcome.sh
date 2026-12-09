@@ -10,6 +10,7 @@ cat > "$work/bin/gh" <<'EOF'
 #!/bin/bash
 set -euo pipefail
 printf '%s\n' "$*" >> "$GH_LOG"
+[[ "$1 $2" != "${GH_FAIL:-}" ]] || exit 1
 case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
   "issue create") printf 'https://example.test/issues/9\n' ;;
@@ -187,7 +188,8 @@ PATCH_BASE=$branch patch pinned sed -i 's/3/4/' images/demo/melange.yaml
 cp "$work/pinned.patch" "$work/out/changes.patch"
 tip=$(git -C "$work/remote.git" rev-parse "$branch")
 PR_SHA=$(git -C "$work/remote.git" rev-parse main) retry_rejected "retry on a moved branch" "is not at"
-PR_SHA=$tip retry_env publish
+# The notice comes after the push: its failure must not fail a job whose commit is on the branch.
+PR_SHA=$tip GH_FAIL='issue comment' retry_env publish
 [[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$tip" ]]
 for bad in agent/issue-43-1001 main "agent/issue-42-1001;x" agent/issue-42-; do
   branch_before=$branch
@@ -206,21 +208,27 @@ if PR_NUMBER=0 PR_BRANCH=$branch publish; then
 fi
 [[ ! -s "$GH_LOG" ]]
 
-# A retry that gives up closes the pull request after validation and before it acts as usual.
+# A retry that gives up closes the pull request after validation and after the issue handoff.
 printf '%s\n' "$blocked" | jq -c '.blocked_body = "cause"' > "$work/out/outcome.json"
 retry_rejected "retry blocked without a date" "recheck-after"
 printf '%s\n' "$blocked" > "$work/out/outcome.json"
 retry_env publish
-calls 1 'pr close 7 --repo owner/repo --comment '
-calls 2 'issue create --repo owner/repo --label blocked-upstream'
+calls 1 'issue create --repo owner/repo --label blocked-upstream'
+calls 2 'pr close 7 --repo owner/repo --comment '
 calls 3 'issue comment 42'
 [[ $(wc -l < "$GH_LOG") -eq 3 ]]
 printf '%s\n' '{"outcome":"owner","comment":"Needs a shared pipeline change."}' > "$work/out/outcome.json"
 retry_env publish
-calls 1 'pr close 7 --repo owner/repo --comment '
-calls 2 'issue edit 42 --repo owner/repo --add-label needs-owner'
+calls 1 'issue edit 42 --repo owner/repo --add-label needs-owner'
+calls 2 'pr close 7 --repo owner/repo --comment '
 calls 3 'issue comment 42'
 [[ $(wc -l < "$GH_LOG") -eq 3 ]]
+# A failed handoff leaves the pull request open for the escalation job.
+if GH_FAIL='issue edit' retry_env publish; then
+  printf 'continued after a failed handoff\n' >&2
+  exit 1
+fi
+[[ $(grep -c '^pr close' "$GH_LOG") -eq 0 ]]
 git -C "$work/remote.git" branch -q -D "$branch"
 
 printf 'passed scripts/test_publish_agent_outcome.sh\n'

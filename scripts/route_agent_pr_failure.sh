@@ -63,7 +63,7 @@ issue_ok=$(gh issue view "$issue" --repo "$REPOSITORY" --json state,labels --jq 
 [[ "$issue_ok" == true ]] || skip "issue #$issue is closed, not a maintenance issue, or already needs an owner"
 
 shas=$(gh api "repos/${REPOSITORY}/pulls/${pr}/commits" --paginate \
-  --jq '.[] | select((.parents | length) == 1 and .author.login == "tektum[bot]") | .sha')
+  --jq '.[] | select((.parents | length) == 1 and .commit.author.email == "tektum[bot]@users.noreply.github.com") | .sha')
 commits=()
 if [[ -n "$shas" ]]; then
   mapfile -t commits <<< "$shas"

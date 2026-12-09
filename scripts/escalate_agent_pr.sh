@@ -23,9 +23,11 @@ for url in "$first" "$second"; do
   [[ "$url" =~ ^https://[^[:space:]]+$ ]] || fail "run links must be https URLs"
 done
 
-# Two failing workflows on one head both route here; the first one closes the pull request.
+# Two failing workflows on one head both route here, and a rerun may follow a partial handoff:
+# the issue label marks a finished handoff, so a closed pull request alone does not end the work.
+labelled=$(gh issue view "$issue" --repo "$repository" --json labels --jq '[.labels[].name] | index("needs-owner") != null')
+[[ "$labelled" == false ]] || exit 0
 state=$(gh pr view "$pr" --repo "$repository" --json state --jq .state)
-[[ "$state" == OPEN ]] || exit 0
 
 body="The agent could not get this to build in two attempts, so pull request #${pr} is closed and a person needs to take over #${issue}.
 
@@ -36,6 +38,6 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 printf '%s\n' "$body" > "$work/comment.md"
 
-gh pr close "$pr" --repo "$repository" --comment "$body"
+[[ "$state" != OPEN ]] || gh pr close "$pr" --repo "$repository" --comment "$body"
 gh issue edit "$issue" --repo "$repository" --add-label needs-owner
 gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
