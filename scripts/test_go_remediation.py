@@ -902,11 +902,27 @@ def test_go_list_missing_package_moves_the_importer_module(module, root: Path) -
         def upgrades(_root, dependency, _current):
             return ["v0.158.0", "v0.162.0"] if dependency == "example.com/Filter" else ["v0.162.0", "v1.5.0"]
 
-        def keeps(_root, _dependency, version, packages):
-            return version == "v0.162.0" and packages == ["example.com/Filter/filterottl"]
+        # v0.158.0 still imports the dropped package, so the real check must
+        # reject it and the loop must land on v0.162.0, not step one minor.
+        downloaded = {}
+
+        def download(_command, _cwd, version=None, **_kwargs):
+            version = _command[-1].split("@", 1)[1]
+            directory = cache / f"module@{version}"
+            package_dir = directory / "filterottl"
+            package_dir.mkdir(parents=True, exist_ok=True)
+            importer = (
+                "example.com/ottl/contexts/ottlprofile"
+                if version == "v0.158.0"
+                else "example.com/ottl/contexts/xprofile/ottlprofile"
+            )
+            (package_dir / "filter.go").write_text(f'import "{importer}"\n', encoding="utf-8")
+            downloaded[version] = directory
+            return json.dumps({"Dir": str(directory)})
 
         module.available_upgrades = upgrades
-        module.candidate_contains_packages = keeps
+        module.run_go = download
+        module.candidate_contains_packages = lambda *_args, **_kwargs: True
         assert module.build_failure_updates(error, root, selected) == [("example.com/Filter", "v0.162.0")]
     finally:
         if previous_cache is None:

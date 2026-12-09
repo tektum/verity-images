@@ -528,6 +528,30 @@ pipeline:
           return unescape_module_path(file_path[len(cache_root):])
 
 
+      def candidate_drops_import(root, module, version, package, dependency):
+          # A go list error names the package a dependent imports and the
+          # dependency that dropped it. Stepping the dependent one minor at a
+          # time re-fails on every intermediate release that still imports the
+          # old path, so a candidate must no longer import it.
+          with tempfile.TemporaryDirectory(prefix="go-remediate-download-") as query_root:
+              raw = run_go(["go", "mod", "download", "-json", f"{module}@{version}"], query_root, capture=True)
+          try:
+              result = json.loads(raw)
+              directory = Path(result["Dir"]).resolve()
+          except (json.JSONDecodeError, KeyError, TypeError) as error:
+              raise RemediationError(f"invalid go mod download output: {module}@{version}") from error
+          relative = package.removeprefix(module).lstrip("/")
+          package_root = directory.joinpath(relative)
+          if not package_root.is_dir():
+              return True
+          needle = f'"{dependency}"'
+          return not any(
+              needle in path.read_text(encoding="utf-8", errors="replace")
+              for path in package_root.glob("*.go")
+              if not path.name.endswith("_test.go")
+          )
+
+
       NEEDS_PACKAGE = re.compile(
           r"^(?P<file>\S+?):\d+:\d+: module (?P<source>\S+) found \([^)]*\), "
           r"but does not contain package (?P<package>\S+)$",
@@ -568,14 +592,25 @@ pipeline:
                   parts = relative.split("/")
                   package_dir = "/".join(parts[1:-1])
                   importer = f"{module}/{package_dir}" if package_dir else module
-                  affected.setdefault(module, []).append(importer)
+                  entry = affected.setdefault(module, {"packages": [], "dropped": set()})
+                  entry["packages"].append(importer)
+                  entry["dropped"].add(match.group("package"))
           updates = []
-          for module, owned_packages in sorted(affected.items()):
+          for module, entry in sorted(affected.items()):
+              if isinstance(entry, list):
+                  owned_packages, dropped = entry, set()
+              else:
+                  owned_packages, dropped = entry["packages"], entry["dropped"]
               current = selected[module]
               candidate = next(
                   (
                       version for version in available_upgrades(root, module, current)
                       if candidate_contains_packages(root, module, version, owned_packages)
+                      and all(
+                          candidate_drops_import(root, module, version, package, dependency)
+                          for package in owned_packages
+                          for dependency in dropped
+                      )
                   ),
                   None,
               )
