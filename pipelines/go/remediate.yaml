@@ -375,7 +375,7 @@ pipeline:
           return completed.stdout if capture else ""
 
 
-      def available_upgrades(root, module, current, packages=()):
+      def available_upgrades(root, module, current):
           values = []
           with tempfile.TemporaryDirectory(prefix="go-remediate-query-") as query_root:
               Path(query_root, "go.mod").write_text("module go_remediation_query\n\ngo 1.21\n", encoding="utf-8")
@@ -410,12 +410,6 @@ pipeline:
               if compatible(module, value)
               and current_key < version_key(value)
               and not (stable and version_key(value)[3] == 0)
-              # A version that dropped one of the packages this module serves
-              # cannot repair the graph: its dependents import that package by
-              # path. The collector event modules moved pkg/ottl/contexts/ottlprofile
-              # to xprofile/ottlprofile in v0.162.0, so stepping minor by minor
-              # past v0.161.0 strands internal/filter; the cohort must move together.
-              and not (packages and not candidate_contains_packages(root, module, value, packages))
           }, key=version_key)
 
 
@@ -511,25 +505,51 @@ pipeline:
           return True
 
 
+      NEEDS_PACKAGE = re.compile(
+          r"^(?P<file>\S+?):\d+:\d+: module (?P<source>\S+) found \([^)]*\), "
+          r"but does not contain package (?P<package>\S+)$"
+      )
+
       def build_failure_updates(error, root, selected):
-          if not isinstance(error, CommandError) or error.arguments[:2] != ("go", "build"):
+          # Two shapes matter. A go build failure names the package it could not
+          # compile in a "# package" line. A go list -deps failure names the file
+          # that imports a package no selected module version provides, inside the
+          # module cache path, so the importer module is the one to move: raising
+          # the missing package's module cannot help when a later release of it
+          # dropped that package (pkg/ottl moved contexts/ottlprofile to
+          # contexts/xprofile/ottlprofile in v0.162.0).
+          if not isinstance(error, CommandError):
               return []
-          packages = sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE)))
+          command = error.arguments[:2]
           affected = {}
-          for package in packages:
-              owners = [
-                  module for module in selected
-                  if package == module or package.startswith(module + "/")
-              ]
-              if owners:
-                  module = max(owners, key=len)
-                  affected.setdefault(module, []).append(package)
+          if command == ("go", "build"):
+              for package in sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE))):
+                  owners = [
+                      module for module in selected
+                      if package == module or package.startswith(module + "/")
+                  ]
+                  if owners:
+                      affected.setdefault(max(owners, key=len), []).append(package)
+          elif command == ("go", "list"):
+              for match in NEEDS_PACKAGE.finditer(error.output):
+                  file_path = match.group("file")
+                  marker = "/gomodcache/"
+                  position = file_path.find(marker)
+                  if position < 0:
+                      continue
+                  cached = file_path[position + len(marker):]
+                  module, separator, relative = cached.partition("@")
+                  if not separator or module not in selected:
+                      continue
+                  directory = relative.split("/", 1)[1] if "/" in relative else ""
+                  importer = f"{module}/{directory}" if directory else module
+                  affected.setdefault(module, []).append(importer)
           updates = []
           for module, owned_packages in sorted(affected.items()):
               current = selected[module]
               candidate = next(
                   (
-                      version for version in available_upgrades(root, module, current, owned_packages)
+                      version for version in available_upgrades(root, module, current)
                       if candidate_contains_packages(root, module, version, owned_packages)
                   ),
                   None,

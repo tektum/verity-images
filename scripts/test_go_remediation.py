@@ -873,17 +873,28 @@ def test_build_failure_targets_package_preserving_consumer(module, root: Path) -
     assert module.build_failure_updates(error, root, selected) == [("example.com/client", "v1.2.0")]
 
 
-def test_available_upgrades_skip_versions_that_drop_a_served_package(module, root: Path) -> None:
-    # The collector cohort: internal/filter v0.161.0 imports pkg/ottl/contexts/
-    # ottlprofile, which moved to xprofile/ottlprofile in v0.162.0. Stepping
-    # pkg/ottl past v0.161.0 strands its dependent, so the candidate must be
-    # skipped and the dependents raised to a release that uses the new path.
-    module.run_go = lambda *_args, **_kwargs: json.dumps({"Path": "example.com/ottl", "Versions": ["v0.160.0", "v0.161.0", "v0.162.0", "v0.163.0"]})
-    module.candidate_contains_packages = (
-        lambda _root, _module, version, packages: version <= "v0.161.0"
-        and packages == ["example.com/ottl/contexts/ottlprofile"]
+def test_go_list_missing_package_moves_the_importer_module(module, root: Path) -> None:
+    # The collector cohort: pkg/ottl moved contexts/ottlprofile to
+    # contexts/xprofile/ottlprofile in v0.162.0, so internal/filter@v0.157.0
+    # cannot resolve its import. Raising pkg/ottl (which answers @latest with
+    # v1.5.0, a version that dropped the package) never fixes it; the importer
+    # module has to move to a release that imports the new path.
+    error = module.CommandError(
+        ["go", "list", "-deps", "-mod=mod", "."],
+        1,
+        "",
+        "/var/cache/melange/gomodcache/example.com/filter@v0.157.0/filterottl/filter.go:14:2: "
+        "module example.com/ottl@latest found (v1.5.0), but does not contain package "
+        "example.com/ottl/contexts/ottlprofile\n",
     )
-    assert module.available_upgrades(root, "example.com/ottl", "v0.160.0", ["example.com/ottl/contexts/ottlprofile"]) == ["v0.161.0"]
+    selected = {"example.com/filter": "v0.157.0", "example.com/ottl": "v0.161.0"}
+    module.available_upgrades = lambda _root, module, _current: (
+        ["v0.158.0", "v0.162.0"] if module == "example.com/filter" else ["v0.162.0", "v1.5.0"]
+    )
+    module.candidate_contains_packages = (
+        lambda _root, _module, version, packages: packages == ["example.com/filter/filterottl"] and version == "v0.162.0"
+    )
+    assert module.build_failure_updates(error, root, selected) == [("example.com/filter", "v0.162.0")]
 
 
 def test_build_failure_reconciliation_is_bounded_and_targeted(module, root: Path) -> None:
