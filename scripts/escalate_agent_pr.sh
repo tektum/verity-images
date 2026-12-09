@@ -23,11 +23,13 @@ for url in "$first" "$second"; do
   [[ "$url" =~ ^https://[^[:space:]]+$ ]] || fail "run links must be https URLs"
 done
 
-# Two failing workflows on one head both route here, and a rerun may follow a partial handoff:
-# the issue label marks a finished handoff, so a closed pull request alone does not end the work.
-labelled=$(gh issue view "$issue" --repo "$repository" --json labels --jq '[.labels[].name] | index("needs-owner") != null')
-[[ "$labelled" == false ]] || exit 0
+# Two failing workflows on one head both route here, and a rerun may follow a partial handoff.
+# A merged pull request needs no owner. The handoff is finished only when the issue is labelled and
+# the pull request is no longer open; otherwise do the steps that are still missing.
 state=$(gh pr view "$pr" --repo "$repository" --json state --jq .state)
+[[ "$state" != MERGED ]] || exit 0
+labelled=$(gh issue view "$issue" --repo "$repository" --json labels --jq '[.labels[].name] | index("needs-owner") != null')
+[[ "$labelled" == false || "$state" == OPEN ]] || exit 0
 
 body="The agent could not get this to build in two attempts, so pull request #${pr} is closed and a person needs to take over #${issue}.
 

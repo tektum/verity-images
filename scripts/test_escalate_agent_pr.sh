@@ -62,16 +62,22 @@ for bad in ISSUE=0 ISSUE=4x PR_NUMBER=-1 PR_NUMBER=7\;x REPOSITORY=owner FIRST_R
   [[ ! -s "$GH_LOG" ]]
 done
 
-# An issue that already carries needs-owner was handed over: only the read happens.
-GH_LABELLED=true escalate
-diff <(printf '%s\n' 'issue view 42 --repo owner/repo --json labels --jq [.labels[].name] | index("needs-owner") != null') "$GH_LOG"
-# A pull request that is already closed (a handoff cut short) is not closed again, but the issue is flagged.
-for state in CLOSED MERGED; do
-  GH_PR_STATE=$state escalate
-  [[ $(grep -c '^pr close' "$GH_LOG") -eq 0 ]]
-  grep -Fq 'issue edit 42 --repo owner/repo --add-label needs-owner' "$GH_LOG"
-  grep -Fq "$SECOND_RUN_URL" "$GH_COMMENT"
+# Labelled and no longer open: the handoff is finished, only the reads happen. A merged pull request
+# needs no owner whether or not the label is there.
+for case in "true CLOSED" "true MERGED" "false MERGED"; do
+  GH_LABELLED=${case% *} GH_PR_STATE=${case#* } escalate
+  [[ $(wc -l < "$GH_LOG") -le 2 ]]
+  [[ $(grep -Ec '^(pr close|issue edit|issue comment)' "$GH_LOG") -eq 0 ]]
 done
+# Labelled but still open (the close failed): close it and say why.
+GH_LABELLED=true escalate
+grep -Fq 'pr close 7 --repo owner/repo --comment' "$GH_LOG"
+grep -Fq "$SECOND_RUN_URL" "$GH_COMMENT"
+# Closed without the label (a handoff cut short): not closed again, the issue is flagged.
+GH_PR_STATE=CLOSED escalate
+[[ $(grep -c '^pr close' "$GH_LOG") -eq 0 ]]
+grep -Fq 'issue edit 42 --repo owner/repo --add-label needs-owner' "$GH_LOG"
+grep -Fq "$SECOND_RUN_URL" "$GH_COMMENT"
 if GH_FAIL='pr view' escalate; then
   printf 'continued after a failed pr view\n' >&2
   exit 1
