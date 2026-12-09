@@ -873,6 +873,64 @@ def test_build_failure_targets_package_preserving_consumer(module, root: Path) -
     assert module.build_failure_updates(error, root, selected) == [("example.com/client", "v1.2.0")]
 
 
+def test_go_list_missing_package_moves_the_importer_module(module, root: Path) -> None:
+    # The collector cohort: pkg/ottl moved contexts/ottlprofile to
+    # contexts/xprofile/ottlprofile in v0.162.0, so internal/filter@v0.157.0
+    # cannot resolve its import. Raising pkg/ottl (which answers @latest with
+    # v1.5.0, a version that dropped the package) never fixes it; the importer
+    # module has to move to a release that imports the new path.
+    #
+    # The fixture mirrors real output: go list prints finding lines before the
+    # error, the cache lives where GOMODCACHE says rather than a literal
+    # /gomodcache/, and uppercase module letters are stored escaped as "!x".
+    cache = root / "modcache"
+    previous_cache = os.environ.get("GOMODCACHE")
+    os.environ["GOMODCACHE"] = str(cache)
+    try:
+        error = module.CommandError(
+            ["go", "list", "-deps", "-mod=mod", "."],
+            1,
+            "",
+            "go: finding module for package example.com/ottl/contexts/ottlprofile\n"
+            "go: downloading example.com/ottl v1.5.0\n"
+            f"{cache}/example.com/!filter@v0.157.0/filterottl/filter.go:14:2: "
+            "module example.com/ottl@latest found (v1.5.0), but does not contain package "
+            "example.com/ottl/contexts/ottlprofile\n",
+        )
+        selected = {"example.com/Filter": "v0.157.0", "example.com/ottl": "v0.161.0"}
+
+        def upgrades(_root, dependency, _current):
+            return ["v0.158.0", "v0.162.0"] if dependency == "example.com/Filter" else ["v0.162.0", "v1.5.0"]
+
+        # v0.158.0 still imports the dropped package, so the real check must
+        # reject it and the loop must land on v0.162.0, not step one minor.
+        downloaded = {}
+
+        def download(_command, _cwd, version=None, **_kwargs):
+            version = _command[-1].split("@", 1)[1]
+            directory = cache / f"module@{version}"
+            package_dir = directory / "filterottl"
+            package_dir.mkdir(parents=True, exist_ok=True)
+            importer = (
+                "example.com/ottl/contexts/ottlprofile"
+                if version == "v0.158.0"
+                else "example.com/ottl/contexts/xprofile/ottlprofile"
+            )
+            (package_dir / "filter.go").write_text(f'import "{importer}"\n', encoding="utf-8")
+            downloaded[version] = directory
+            return json.dumps({"Dir": str(directory)})
+
+        module.available_upgrades = upgrades
+        module.run_go = download
+        module.candidate_contains_packages = lambda *_args, **_kwargs: True
+        assert module.build_failure_updates(error, root, selected) == [("example.com/Filter", "v0.162.0")]
+    finally:
+        if previous_cache is None:
+            os.environ.pop("GOMODCACHE", None)
+        else:
+            os.environ["GOMODCACHE"] = previous_cache
+
+
 def test_build_failure_reconciliation_is_bounded_and_targeted(module, root: Path) -> None:
     dependency = "example.com/client"
     selected = {dependency: "v1.0.0", "example.com/unrelated": "v1.0.0"}
@@ -1607,6 +1665,10 @@ def main() -> None:
         root = Path(temporary)
         module = load_resolver(root)
         test_build_failure_targets_package_preserving_consumer(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
+        test_go_list_missing_package_moves_the_importer_module(module, root)
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         module = load_resolver(root)
