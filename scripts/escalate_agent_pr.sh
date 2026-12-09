@@ -27,10 +27,10 @@ done
 state=$(gh pr view "$pr" --repo "$repository" --json state --jq .state)
 [[ "$state" == OPEN ]] || exit 0
 
-body="The agent fixed this twice and the build still failed, so pull request #${pr} is closed and a person needs to take over #${issue}.
+body="The agent could not get this to build in two attempts, so pull request #${pr} is closed and a person needs to take over #${issue}.
 
-- Build that failed on the first commit: ${first}
-- Build that failed on the second commit: ${second}"
+- First failing run: ${first}
+- Second failing run: ${second}"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

@@ -330,7 +330,8 @@ jobs:
   report-failure:
     needs: agent
     if: >-
-      always() && needs.agent.result == 'failure' && github.event_name != 'workflow_run' && inputs.pr == '' &&
+      !cancelled() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled') &&
+      github.event_name != 'workflow_run' && inputs.pr == '' &&
       (github.event_name == 'issues' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
     timeout-minutes: 5
@@ -351,8 +352,9 @@ jobs:
   escalate-retry:
     needs: [gate, agent, publish]
     if: >-
-      always() && inputs.pr != '' && inputs.publish && needs.gate.result == 'success' &&
-      (needs.agent.result == 'failure' || needs.publish.result == 'failure')
+      !cancelled() && inputs.pr != '' && inputs.publish && needs.gate.result == 'success' &&
+      (needs.agent.result == 'failure' || needs.agent.result == 'cancelled' ||
+        needs.publish.result == 'failure' || needs.publish.result == 'cancelled')
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
