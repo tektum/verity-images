@@ -879,22 +879,40 @@ def test_go_list_missing_package_moves_the_importer_module(module, root: Path) -
     # cannot resolve its import. Raising pkg/ottl (which answers @latest with
     # v1.5.0, a version that dropped the package) never fixes it; the importer
     # module has to move to a release that imports the new path.
-    error = module.CommandError(
-        ["go", "list", "-deps", "-mod=mod", "."],
-        1,
-        "",
-        "/var/cache/melange/gomodcache/example.com/filter@v0.157.0/filterottl/filter.go:14:2: "
-        "module example.com/ottl@latest found (v1.5.0), but does not contain package "
-        "example.com/ottl/contexts/ottlprofile\n",
-    )
-    selected = {"example.com/filter": "v0.157.0", "example.com/ottl": "v0.161.0"}
-    module.available_upgrades = lambda _root, module, _current: (
-        ["v0.158.0", "v0.162.0"] if module == "example.com/filter" else ["v0.162.0", "v1.5.0"]
-    )
-    module.candidate_contains_packages = (
-        lambda _root, _module, version, packages: packages == ["example.com/filter/filterottl"] and version == "v0.162.0"
-    )
-    assert module.build_failure_updates(error, root, selected) == [("example.com/filter", "v0.162.0")]
+    #
+    # The fixture mirrors real output: go list prints finding lines before the
+    # error, the cache lives where GOMODCACHE says rather than a literal
+    # /gomodcache/, and uppercase module letters are stored escaped as "!x".
+    cache = root / "modcache"
+    previous_cache = os.environ.get("GOMODCACHE")
+    os.environ["GOMODCACHE"] = str(cache)
+    try:
+        error = module.CommandError(
+            ["go", "list", "-deps", "-mod=mod", "."],
+            1,
+            "",
+            "go: finding module for package example.com/ottl/contexts/ottlprofile\n"
+            "go: downloading example.com/ottl v1.5.0\n"
+            f"{cache}/example.com/!filter@v0.157.0/filterottl/filter.go:14:2: "
+            "module example.com/ottl@latest found (v1.5.0), but does not contain package "
+            "example.com/ottl/contexts/ottlprofile\n",
+        )
+        selected = {"example.com/Filter": "v0.157.0", "example.com/ottl": "v0.161.0"}
+
+        def upgrades(_root, dependency, _current):
+            return ["v0.158.0", "v0.162.0"] if dependency == "example.com/Filter" else ["v0.162.0", "v1.5.0"]
+
+        def keeps(_root, _dependency, version, packages):
+            return version == "v0.162.0" and packages == ["example.com/Filter/filterottl"]
+
+        module.available_upgrades = upgrades
+        module.candidate_contains_packages = keeps
+        assert module.build_failure_updates(error, root, selected) == [("example.com/Filter", "v0.162.0")]
+    finally:
+        if previous_cache is None:
+            os.environ.pop("GOMODCACHE", None)
+        else:
+            os.environ["GOMODCACHE"] = previous_cache
 
 
 def test_build_failure_reconciliation_is_bounded_and_targeted(module, root: Path) -> None:

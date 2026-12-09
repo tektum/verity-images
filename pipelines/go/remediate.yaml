@@ -505,9 +505,33 @@ pipeline:
           return True
 
 
+      def module_cache_root():
+          # GOMODCACHE holds every downloaded module; a go list error reports the
+          # importer's path under it. A workspace build is rare here and falls back
+          # to the GOPATH default.
+          configured = os.environ.get("GOMODCACHE")
+          if configured:
+              return configured.rstrip("/") + "/"
+          gopath = os.environ.get("GOPATH") or str(Path.home() / "go")
+          return gopath.rstrip("/") + "/pkg/mod/"
+
+
+      def unescape_module_path(value):
+          # A module cache stores an uppercase letter as "!x" (github.com/!azure),
+          # so the path on disk is not the module path the graph reports.
+          return re.sub(r"!(.)", lambda match: match.group(1).upper(), value)
+
+
+      def cached_module_path(file_path, cache_root):
+          if not file_path.startswith(cache_root):
+              return None
+          return unescape_module_path(file_path[len(cache_root):])
+
+
       NEEDS_PACKAGE = re.compile(
           r"^(?P<file>\S+?):\d+:\d+: module (?P<source>\S+) found \([^)]*\), "
-          r"but does not contain package (?P<package>\S+)$"
+          r"but does not contain package (?P<package>\S+)$",
+          re.MULTILINE,
       )
 
       def build_failure_updates(error, root, selected):
@@ -531,13 +555,11 @@ pipeline:
                   if owners:
                       affected.setdefault(max(owners, key=len), []).append(package)
           elif command == ("go", "list"):
+              cache_root = module_cache_root()
               for match in NEEDS_PACKAGE.finditer(error.output):
-                  file_path = match.group("file")
-                  marker = "/gomodcache/"
-                  position = file_path.find(marker)
-                  if position < 0:
+                  cached = cached_module_path(match.group("file"), cache_root)
+                  if cached is None:
                       continue
-                  cached = file_path[position + len(marker):]
                   module, separator, relative = cached.partition("@")
                   if not separator or module not in selected:
                       continue
