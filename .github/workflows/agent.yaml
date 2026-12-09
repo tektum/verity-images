@@ -20,12 +20,15 @@ name: Maintenance agent
 #   var    AGENT_PROVIDER      Freehand provider (default anthropic)
 #   var    AGENT_API_BASE      API base URL (default https://api.anthropic.com)
 #
-# It starts in three ways:
+# It starts in four ways:
 #   - a person opens or edits a labelled maintenance issue (the `issues` trigger);
 #   - main-failures.yaml and blocked-rechecks.yaml dispatch it for the issues they
 #     open or flag, because an issue written with GITHUB_TOKEN raises no event;
 #   - a manual dispatch, where `model` and `publish: false` allow a side-by-side
-#     comparison of models on one issue without publishing anything.
+#     comparison of models on one issue without publishing anything;
+#   - a failed build of an agent pull request (the `workflow_run` trigger): the
+#     route job dispatches one retry on that pull request, and a second failure
+#     goes to the escalate job, which closes the pull request for an owner.
 on:
   issues:
     types: [opened, edited]
@@ -44,12 +47,25 @@ on:
         required: false
         type: boolean
         default: true
-
+      pr:
+        description: Retry only; number of the agent pull request to revise
+        required: false
+        type: string
+      failed_run:
+        description: Retry only; id of the failed run on that pull request head
+        required: false
+        type: string
+  workflow_run:
+    workflows: [Build images, Lint, Build APK repository]
+    types: [completed]
+    branches: ['agent/issue-*']
 permissions: {}
 
 # One run per issue at a time; a newer event waits for the running one.
 concurrency:
-  group: maintenance-agent-${{ inputs.issue || github.event.issue.number }}
+  group: >-
+    maintenance-agent-${{ inputs.issue || github.event.issue.number ||
+    format('wr-{0}', github.event.workflow_run.id) }}
   cancel-in-progress: false
 
 env:
@@ -60,11 +76,15 @@ env:
 jobs:
   # Decides whether a run may start, before anything holds a secret.
   gate:
+    outputs:
+      pr_branch: ${{ steps.pr.outputs.pr_branch }}
+      pr_sha: ${{ steps.pr.outputs.pr_sha }}
     # An issue event counts only for a labelled issue that a maintainer or one of
     # the repository's own bots wrote, that is not waiting for an owner, and that
     # a person touched: the publish job's own edits arrive as a bot and are
     # skipped, so a run can never start the next one.
     if: >-
+      github.event_name != 'workflow_run' &&
       github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
       vars.AGENT_MODEL != '' &&
       (github.event_name == 'workflow_dispatch' ||
@@ -77,8 +97,10 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
+      actions: read
       contents: read
       issues: read
+      pull-requests: read
     steps:
       # A manual dispatch already needs write access. An issue edit does not, so
       # the person who made it must have write access too.
@@ -104,6 +126,34 @@ jobs:
             .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
           ' | grep -Fxq true
 
+      # A retry names a pull request and the failed run. Anyone with write access
+      # can dispatch, so both are checked here, not trusted.
+      - name: Validate the retry pull request and failed run
+        id: pr
+        if: inputs.pr != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR: ${{ inputs.pr }}
+          FAILED_RUN: ${{ inputs.failed_run }}
+        run: |
+          set -euo pipefail
+          [[ "$PR" =~ ^[1-9][0-9]*$ && "$FAILED_RUN" =~ ^[1-9][0-9]*$ ]]
+          IFS=$'\t' read -r state branch sha author repo < <(
+            gh api "repos/${REPOSITORY}/pulls/${PR}" \
+              --jq '[.state, .head.ref, .head.sha, .user.login, .head.repo.full_name] | @tsv')
+          [[ "$state" == open && "$author" == "tektum[bot]" && "$repo" == "$REPOSITORY" ]]
+          [[ "$branch" =~ ^agent/issue-${ISSUE}-[0-9]+$ ]]
+          [[ "$sha" =~ ^[0-9a-f]{40}$ ]]
+          run_sha=$(gh api "repos/${REPOSITORY}/actions/runs/${FAILED_RUN}" --jq .head_sha)
+          [[ "$run_sha" == "$sha" ]]
+          printf 'pr_branch=%s\npr_sha=%s\n' "$branch" "$sha" >> "$GITHUB_OUTPUT"
+          shas=$(gh api "repos/${REPOSITORY}/pulls/${PR}/commits" --paginate \
+            --jq '.[] | select((.parents | length) == 1 and
+              .commit.author.email == "tektum[bot]@users.noreply.github.com") | .sha')
+          # Exactly one agent commit: a second dispatched retry on the same pull request starts no model.
+          [[ -n "$shas" && "$shas" != *$'\n'* ]]
+
   agent:
     needs: gate
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
@@ -114,21 +164,38 @@ jobs:
       issues: read
       pull-requests: read
     steps:
+      # Always main: the prompt, skills and key proxy come from here, even on a retry.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
+      # On a retry the agent works on the pull request head, in a separate path
+      # that is copied for the agent user and never executed by the job user.
+      - name: Check out the pull request head
+        if: needs.gate.outputs.pr_sha != ''
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ needs.gate.outputs.pr_sha }}
+          path: pr
+          persist-credentials: false
+
       # The agent user owns a copy of the checkout and nothing else. It has no
       # sudo, is not in the docker group, and cannot read the job user's processes.
       - name: Prepare the agent sandbox
+        env:
+          PR_SHA: ${{ needs.gate.outputs.pr_sha }}
         run: |
           set -euo pipefail
           sudo useradd --create-home --shell /bin/bash agent
           sudo python3 -m venv /opt/freehand
           sudo /opt/freehand/bin/pip install --quiet "freehand-ai==${FREEHAND_VERSION}"
           sudo mkdir -p /home/agent/out /home/agent/freehand/skills
-          sudo cp -a "$GITHUB_WORKSPACE" /home/agent/repo
+          if [[ -n "$PR_SHA" ]]; then
+            sudo cp -a "$GITHUB_WORKSPACE/pr" /home/agent/repo
+          else
+            sudo cp -a "$GITHUB_WORKSPACE" /home/agent/repo
+          fi
           sudo cp -R .claude/skills/. /home/agent/freehand/skills/
           sudo chown -R agent:agent /home/agent
           if sudo -u agent sudo -n true 2>/dev/null; then
@@ -160,6 +227,8 @@ jobs:
           AGENT_MODEL: ${{ inputs.model || vars.AGENT_MODEL }}
           AGENT_PROVIDER: ${{ vars.AGENT_PROVIDER || 'anthropic' }}
           GH_TOKEN: ${{ github.token }}
+          PR: ${{ inputs.pr }}
+          FAILED_RUN: ${{ inputs.failed_run }}
         run: |
           set -euo pipefail
           # The path of the real base URL, such as /v1, is kept on the proxy URL.
@@ -171,7 +240,17 @@ jobs:
           fi
           printf '%s\n' '{"projects": {"/home/agent/repo": "trusted"}}' |
             sudo -u agent tee /home/agent/freehand/config.json > /dev/null
-          sed -e "s/{{ISSUE}}/${ISSUE}/g" -e 's|{{OUT}}|/home/agent/out|g' .github/agent/issue-prompt.md |
+          # Prompt and substituted values come from main and the validated gate; only numbers are inserted.
+          if [[ -n "$PR" ]]; then
+            [[ "$PR" =~ ^[1-9][0-9]*$ && "$FAILED_RUN" =~ ^[1-9][0-9]*$ ]]
+            run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${FAILED_RUN}"
+            prompt=.github/agent/retry-prompt.md
+          else
+            run_url=""
+            prompt=.github/agent/issue-prompt.md
+          fi
+          sed -e "s/{{ISSUE}}/${ISSUE}/g" -e "s/{{PR}}/${PR}/g" -e "s|{{RUN_URL}}|${run_url}|g" \
+            -e 's|{{OUT}}|/home/agent/out|g' "$prompt" |
             sudo -u agent -H env -i \
               PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/agent FREEHAND_HOME=/home/agent/freehand \
               GH_TOKEN="$GH_TOKEN" GH_REPO="$GITHUB_REPOSITORY" AGENT_PROXY_KEY=held-by-the-proxy \
@@ -180,13 +259,16 @@ jobs:
               --api-base "http://127.0.0.1:${PROXY_PORT}${base_path}"
 
       - name: Collect the proposed outcome
+        env:
+          # A retry revises the pull request head, so the patch is relative to it.
+          BASE_SHA: ${{ needs.gate.outputs.pr_sha || github.sha }}
         run: |
           set -euo pipefail
           mkdir outcome
           # The job user, not the agent user, writes the collected files.
           sudo -u agent head -c 200000 /home/agent/out/outcome.json | cat > outcome/outcome.json
           sudo -u agent git -C /home/agent/repo add -A
-          sudo -u agent git -C /home/agent/repo diff --cached --binary "$GITHUB_SHA" | cat > outcome/changes.patch
+          sudo -u agent git -C /home/agent/repo diff --cached --binary "$BASE_SHA" | cat > outcome/changes.patch
 
       - name: Upload the proposed outcome
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
@@ -196,9 +278,9 @@ jobs:
           if-no-files-found: error
 
   publish:
-    needs: agent
+    needs: [gate, agent]
     # A manual dispatch with publish off stops at the uploaded artifact.
-    if: github.event_name == 'issues' || inputs.publish
+    if: github.event_name != 'workflow_run' && (github.event_name == 'issues' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-publish/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
@@ -231,8 +313,15 @@ jobs:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
           RUN_ID: ${{ github.run_id }}
+          PR_NUMBER: ${{ inputs.pr }}
+          PR_BRANCH: ${{ needs.gate.outputs.pr_branch }}
+          PR_SHA: ${{ needs.gate.outputs.pr_sha }}
         run: |
           set -euo pipefail
+          # Retry mode is on only when a pull request number is set.
+          if [[ -z "$PR_NUMBER" ]]; then
+            unset PR_NUMBER PR_BRANCH PR_SHA
+          fi
           git config user.name "tektum[bot]"
           git config user.email "tektum[bot]@users.noreply.github.com"
           gh auth setup-git
@@ -241,7 +330,10 @@ jobs:
   # A run that dies before an outcome would otherwise leave no trace on the issue.
   report-failure:
     needs: agent
-    if: always() && needs.agent.result == 'failure' && (github.event_name == 'issues' || inputs.publish)
+    if: >-
+      !cancelled() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled') &&
+      github.event_name != 'workflow_run' && inputs.pr == '' &&
+      (github.event_name == 'issues' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
@@ -255,3 +347,127 @@ jobs:
         run: |
           gh issue comment "$ISSUE" --repo "$REPOSITORY" \
             --body "The maintenance agent stopped before reaching an outcome and changed nothing: ${RUN_URL}"
+
+  # A retry that ends without publishing is the second failure: no new run follows, so the pull
+  # request is closed for an owner here.
+  escalate-retry:
+    needs: [gate, agent, publish]
+    if: >-
+      !cancelled() && inputs.pr != '' && inputs.publish && needs.gate.result == 'success' &&
+      (needs.agent.result == 'failure' || needs.agent.result == 'cancelled' ||
+        needs.publish.result == 'failure' || needs.publish.result == 'cancelled')
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create publish token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Close the pull request and hand the issue to an owner
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          FIRST_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ inputs.failed_run }}
+          SECOND_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/escalate_agent_pr.sh
+
+  # The only job a workflow_run event starts. It holds nothing but GITHUB_TOKEN
+  # and checks out main, never the pull request. A failed build of an agent pull
+  # request is retried once by dispatching this workflow, then escalated.
+  route:
+    if: >-
+      github.event_name == 'workflow_run' && github.repository == 'tektum/verity-images' &&
+      vars.AGENT_MODEL != '' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion)
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-route/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: read
+      pull-requests: read
+    outputs:
+      action: ${{ steps.route.outputs.action }}
+      issue: ${{ steps.route.outputs.issue }}
+      pr: ${{ steps.route.outputs.pr }}
+      first_run_url: ${{ steps.route.outputs.first_run_url }}
+      second_run_url: ${{ steps.route.outputs.second_run_url }}
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Decide retry, escalate or skip
+        id: route
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_REPOSITORY: ${{ github.event.workflow_run.head_repository.full_name }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          RUN_EVENT: ${{ github.event.workflow_run.event }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+        run: scripts/route_agent_pr_failure.sh
+
+      - name: Start the retry
+        if: steps.route.outputs.action == 'retry'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ROUTE_ISSUE: ${{ steps.route.outputs.issue }}
+          ROUTE_PR: ${{ steps.route.outputs.pr }}
+          FAILED_RUN: ${{ github.event.workflow_run.id }}
+        run: |
+          gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
+            -f issue="$ROUTE_ISSUE" -f pr="$ROUTE_PR" -f failed_run="$FAILED_RUN"
+
+  # The second failure: no model runs. The pull request is closed and the issue
+  # goes to an owner.
+  escalate:
+    needs: route
+    if: needs.route.outputs.action == 'escalate'
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create publish token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Close the pull request and hand the issue to an owner
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          ISSUE: ${{ needs.route.outputs.issue }}
+          PR_NUMBER: ${{ needs.route.outputs.pr }}
+          FIRST_RUN_URL: ${{ needs.route.outputs.first_run_url }}
+          SECOND_RUN_URL: ${{ needs.route.outputs.second_run_url }}
+        run: scripts/escalate_agent_pr.sh
