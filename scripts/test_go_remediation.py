@@ -1634,6 +1634,10 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         module = load_resolver(root)
+        test_go_list_missing_package_moves_the_importer_module(module, root)
+    with tempfile.TemporaryDirectory() as temporary:
+        root = Path(temporary)
+        module = load_resolver(root)
         test_build_failure_reconciliation_is_bounded_and_targeted(module, root)
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)

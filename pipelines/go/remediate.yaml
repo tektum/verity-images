@@ -541,8 +541,11 @@ pipeline:
                   module, separator, relative = cached.partition("@")
                   if not separator or module not in selected:
                       continue
-                  directory = relative.split("/", 1)[1] if "/" in relative else ""
-                  importer = f"{module}/{directory}" if directory else module
+                  # relative is "v0.157.0/filterottl/filter.go": drop the version
+                  # and the file name, keeping the package directory.
+                  parts = relative.split("/")
+                  package_dir = "/".join(parts[1:-1])
+                  importer = f"{module}/{package_dir}" if package_dir else module
                   affected.setdefault(module, []).append(importer)
           updates = []
           for module, owned_packages in sorted(affected.items()):
