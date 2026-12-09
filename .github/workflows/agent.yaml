@@ -148,6 +148,10 @@ jobs:
           run_sha=$(gh api "repos/${REPOSITORY}/actions/runs/${FAILED_RUN}" --jq .head_sha)
           [[ "$run_sha" == "$sha" ]]
           printf 'pr_branch=%s\npr_sha=%s\n' "$branch" "$sha" >> "$GITHUB_OUTPUT"
+          shas=$(gh api "repos/${REPOSITORY}/pulls/${PR}/commits" --paginate \
+            --jq '.[] | select((.parents | length) == 1 and .author.login == "tektum[bot]") | .sha')
+          # Exactly one agent commit: a second dispatched retry on the same pull request starts no model.
+          [[ -n "$shas" && "$shas" != *$'\n'* ]]
 
   agent:
     needs: gate
@@ -310,11 +314,12 @@ jobs:
           RUN_ID: ${{ github.run_id }}
           PR_NUMBER: ${{ inputs.pr }}
           PR_BRANCH: ${{ needs.gate.outputs.pr_branch }}
+          PR_SHA: ${{ needs.gate.outputs.pr_sha }}
         run: |
           set -euo pipefail
           # Retry mode is on only when a pull request number is set.
           if [[ -z "$PR_NUMBER" ]]; then
-            unset PR_NUMBER PR_BRANCH
+            unset PR_NUMBER PR_BRANCH PR_SHA
           fi
           git config user.name "tektum[bot]"
           git config user.email "tektum[bot]@users.noreply.github.com"
@@ -325,7 +330,7 @@ jobs:
   report-failure:
     needs: agent
     if: >-
-      always() && needs.agent.result == 'failure' && github.event_name != 'workflow_run' &&
+      always() && needs.agent.result == 'failure' && github.event_name != 'workflow_run' && inputs.pr == '' &&
       (github.event_name == 'issues' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
     timeout-minutes: 5
@@ -341,11 +346,50 @@ jobs:
           gh issue comment "$ISSUE" --repo "$REPOSITORY" \
             --body "The maintenance agent stopped before reaching an outcome and changed nothing: ${RUN_URL}"
 
+  # A retry that ends without publishing is the second failure: no new run follows, so the pull
+  # request is closed for an owner here.
+  escalate-retry:
+    needs: [gate, agent, publish]
+    if: >-
+      always() && inputs.pr != '' && inputs.publish && needs.gate.result == 'success' &&
+      (needs.agent.result == 'failure' || needs.publish.result == 'failure')
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Create publish token
+        id: token
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-issues: write
+          permission-pull-requests: write
+
+      - name: Close the pull request and hand the issue to an owner
+        env:
+          GH_TOKEN: ${{ steps.token.outputs.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+          FIRST_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ inputs.failed_run }}
+          SECOND_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: scripts/escalate_agent_pr.sh
+
   # The only job a workflow_run event starts. It holds nothing but GITHUB_TOKEN
   # and checks out main, never the pull request. A failed build of an agent pull
   # request is retried once by dispatching this workflow, then escalated.
   route:
-    if: github.event_name == 'workflow_run' && github.repository == 'tektum/verity-images'
+    if: >-
+      github.event_name == 'workflow_run' && github.repository == 'tektum/verity-images' &&
+      vars.AGENT_MODEL != '' && github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-route/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
@@ -412,7 +456,6 @@ jobs:
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PEM }}
-          permission-contents: write
           permission-issues: write
           permission-pull-requests: write
 

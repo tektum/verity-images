@@ -15,6 +15,8 @@ filter=""
 for i in "${!args[@]}"; do
   if [[ "${args[i]}" == --jq ]]; then filter=${args[i + 1]}; fi
 done
+# GH_FAIL is a fragment of the command line whose gh call must fail.
+if [[ -n "${GH_FAIL:-}" && "$*" == *"$GH_FAIL"* ]]; then printf 'gh failed\n' >&2; exit 1; fi
 case "$1 $2" in
   "issue view") json=$GH_ISSUE ;;
   "api repos/owner/repo/pulls?head=owner:"*) json=$GH_PULLS ;;
@@ -36,8 +38,11 @@ reset() {
   export GH_PULLS='[{"number":9,"user":{"login":"tektum[bot]"},"head":{"sha":"bbb","repo":{"full_name":"owner/repo"}},"html_url":"https://github.com/owner/repo/pull/9"}]'
   export GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot}]"
   export GH_RUNS='{"workflow_runs":[
-    {"name":"Lint","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/1"},
-    {"name":"Build images","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/2"}]}'
+    {"name":"Build images","conclusion":"success","html_url":"https://github.com/owner/repo/actions/runs/3"},
+    {"name":"Lint","conclusion":"cancelled","html_url":"https://github.com/owner/repo/actions/runs/1"},
+    {"name":"Other","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/4"},
+    {"name":"Build APK repository","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/2"}]}'
+  export GH_FAIL=''
   export GH_JOBS='{"jobs":[{"id":11,"conclusion":"cancelled"},{"id":12,"conclusion":"failure"}]}'
   export GH_ANNOT='[{"message":"The job has exceeded the maximum execution time of 1h0m0s"}]'
 }
@@ -79,6 +84,16 @@ GH_RUNS='{"workflow_runs":[]}'
 route
 expect first_run_url=https://github.com/owner/repo/pull/9
 
+# The first link is the failed run of any watched workflow, a failure before a cancellation.
+reset
+GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"bbb\",\"parents\":[{}],$bot}]"
+route
+expect first_run_url=https://github.com/owner/repo/actions/runs/2
+GH_RUNS='{"workflow_runs":[
+  {"name":"Lint","conclusion":"cancelled","html_url":"https://github.com/owner/repo/actions/runs/1"}]}'
+route
+expect first_run_url=https://github.com/owner/repo/actions/runs/1
+
 # A cancelled run counts only with a job timeout annotation.
 reset
 CONCLUSION=cancelled
@@ -101,5 +116,21 @@ reset; GH_ISSUE='{"state":"OPEN","labels":[{"name":"main-failure"},{"name":"need
 reset; GH_ISSUE='{"state":"CLOSED","labels":[{"name":"main-failure"}]}'; skipped
 reset; GH_ISSUE='{"state":"OPEN","labels":[{"name":"bug"}]}'; skipped
 reset; GH_COMMITS='[]'; skipped
+
+# A gh read that fails fails the script and writes no action, instead of reading as a skip.
+route_fails() {
+  if route 2>/dev/null; then
+    printf 'routed although gh %s failed\n' "$GH_FAIL" >&2
+    exit 1
+  fi
+  [[ ! -s "$work/out" ]]
+}
+two='[{"sha":"aaa","parents":[{}],"user":{"login":"tektum[bot]"},"author":{"login":"tektum[bot]"}},{"sha":"bbb","parents":[{}],"author":{"login":"tektum[bot]"}}]'
+reset; GH_FAIL='/pulls?head='; route_fails
+reset; GH_FAIL='issue view'; route_fails
+reset; GH_FAIL='/commits'; route_fails
+reset; GH_FAIL='head_sha='; GH_COMMITS=$two; route_fails
+reset; CONCLUSION=cancelled; GH_FAIL='/jobs'; route_fails
+reset; CONCLUSION=cancelled; GH_FAIL='/annotations'; route_fails
 
 printf 'passed scripts/test_route_agent_pr_failure.sh\n'

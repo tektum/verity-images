@@ -23,6 +23,10 @@ for url in "$first" "$second"; do
   [[ "$url" =~ ^https://[^[:space:]]+$ ]] || fail "run links must be https URLs"
 done
 
+# Two failing workflows on one head both route here; the first one closes the pull request.
+state=$(gh pr view "$pr" --repo "$repository" --json state --jq .state)
+[[ "$state" == OPEN ]] || exit 0
+
 body="The agent fixed this twice and the build still failed, so pull request #${pr} is closed and a person needs to take over #${issue}.
 
 - Build that failed on the first commit: ${first}

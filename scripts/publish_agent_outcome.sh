@@ -8,7 +8,7 @@
 # onto that branch as a new commit (never a force-push); blocked and owner close
 # the pull request first; pending is refused.
 #
-# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M] \
+# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]] \
 #   publish_agent_outcome.sh OUTPUT_DIR
 set -euo pipefail
 
@@ -56,9 +56,14 @@ case "$outcome" in
     [[ "$title" != *$'\n'* && "$title" =~ ^(fix|feat|chore)\([a-z0-9./_-]+\):\ .{1,120}$ ]] ||
       fail "pr_title is not a one-line semantic commit subject"
     field pr_body > "$work/body.md"
-    [[ -s "$work/body.md" && -s "$out/changes.patch" ]] || fail "a fix needs pr_body and a non-empty changes.patch"
+    [[ -s "$out/changes.patch" ]] || fail "a fix needs a non-empty changes.patch"
+    # A retry adds a commit to an existing pull request, so it has no body to write.
+    [[ -n "$retry" || -n "$(field pr_body)" ]] || fail "a fix needs pr_body"
     if [[ -n "$retry" ]]; then
       git fetch -q origin "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH"
+      # PR_SHA is the head the agent worked on; a branch that moved since is not revised blind.
+      [[ -z "${PR_SHA:-}" || $(git rev-parse "origin/$PR_BRANCH") == "$PR_SHA" ]] ||
+        fail "origin/$PR_BRANCH is not at $PR_SHA any more"
       git checkout -q -B "$PR_BRANCH" "origin/$PR_BRANCH"
     fi
     git apply --index "$out/changes.patch"

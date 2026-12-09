@@ -96,6 +96,8 @@ jq -c '.pr_title = "fix(demo): a\nb"' <<<"$fix" > "$work/out/outcome.json"
 rejected "two-line title" "semantic commit subject"
 printf '%s\n' '{"outcome":"merge","comment":"x"}' > "$work/out/outcome.json"
 rejected "unknown outcome" "outcome fix, blocked, owner or pending"
+jq -c 'del(.pr_body)' <<<"$fix" > "$work/out/outcome.json"
+rejected "first-run fix without a body" "a fix needs pr_body"
 
 # A blocked outcome needs a recheck date, then opens one labelled issue.
 blocked='{"outcome":"blocked","comment":"Waits on upstream.","blocked_title":"Blocked upstream: demo needs foo 2","blocked_body":"cause\n<!-- recheck-after: 2026-12-20 -->"}'
@@ -149,13 +151,15 @@ retry_rejected() {
 calls() { [[ $(sed -n "$1p" "$GH_LOG") == "$2"* ]]; }
 
 # A retry fix is a second commit on the existing branch: a fast-forward, with no new pull request.
+# A retry fix carries only what the retry prompt asks for: no pr_body.
+retryfix='{"outcome":"fix","comment":"Bumped demo.","pr_title":"fix(demo): bump to 2"}'
 cp "$work/good.patch" "$work/out/changes.patch"
 printf '%s\n' "$fix" > "$work/out/outcome.json"
 publish
 old=$(git -C "$work/remote.git" rev-parse "$branch")
 PATCH_BASE=$branch patch retry sed -i 's/2/3/' images/demo/melange.yaml
 cp "$work/retry.patch" "$work/out/changes.patch"
-jq -c '.pr_title = "fix(demo): bump to 3"' <<<"$fix" > "$work/out/outcome.json"
+jq -c '.pr_title = "fix(demo): bump to 3"' <<<"$retryfix" > "$work/out/outcome.json"
 RUN_ID=1002 retry_env publish
 [[ $(git -C "$work/remote.git" rev-list --count "main..$branch") -eq 2 ]]
 git -C "$work/remote.git" merge-base --is-ancestor "$old" "$branch"
@@ -176,7 +180,15 @@ retry_rejected "patch from the wrong base" "error:"
 printf '%s\n' '{"outcome":"pending","comment":"Already fixed."}' > "$work/out/outcome.json"
 retry_rejected "retry pending" "pending is not allowed on a retry"
 cp "$work/retry.patch" "$work/out/changes.patch"
-jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$fix" > "$work/out/outcome.json"
+jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$retryfix" > "$work/out/outcome.json"
+
+# PR_SHA pins the head the agent worked on: a branch that moved since is refused with nothing written.
+PATCH_BASE=$branch patch pinned sed -i 's/3/4/' images/demo/melange.yaml
+cp "$work/pinned.patch" "$work/out/changes.patch"
+tip=$(git -C "$work/remote.git" rev-parse "$branch")
+PR_SHA=$(git -C "$work/remote.git" rev-parse main) retry_rejected "retry on a moved branch" "is not at"
+PR_SHA=$tip retry_env publish
+[[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$tip" ]]
 for bad in agent/issue-43-1001 main "agent/issue-42-1001;x" agent/issue-42-; do
   branch_before=$branch
   branch=$bad
