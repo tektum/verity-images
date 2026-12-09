@@ -37,10 +37,10 @@ git init -q "$work/seed"
   git push -q "$work/remote.git" HEAD:main
 )
 
-# patch NAME COMMAND...: record the diff COMMAND makes in a scratch clone.
+# patch NAME COMMAND...: record the diff COMMAND makes in a scratch clone of PATCH_BASE (default main).
 patch() {
   rm -rf "$work/edit"
-  git clone -q --branch main "$work/remote.git" "$work/edit" 2>/dev/null
+  git clone -q --branch "${PATCH_BASE:-main}" "$work/remote.git" "$work/edit" 2>/dev/null
   (cd "$work/edit" && "${@:2}" && git add -A && git diff --cached --binary) > "$work/$1.patch"
 }
 
@@ -127,5 +127,88 @@ printf '%s\n' '{"outcome":"pending","comment":"Already fixed by #7, in the merge
 publish
 [[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
 grep -Fxq 'Already fixed by #7, in the merge queue.' "$GH_COMMENT"
+
+# A retry revises the pull request in place. The branch below stands for the pull request, number 7.
+branch=agent/issue-42-1001
+retry_env() { PR_NUMBER=7 PR_BRANCH=$branch "$@"; }
+
+# retry_rejected MSG SUBSTR: a retry that fails must leave the branch where it was and write nothing.
+retry_rejected() {
+  local before
+  before=$(git -C "$work/remote.git" rev-parse "$branch")
+  if retry_env publish; then
+    printf 'accepted: %s\n' "$1" >&2
+    exit 1
+  fi
+  grep -Fq "$2" "$work/stderr"
+  [[ ! -s "$GH_LOG" ]]
+  [[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" ]]
+}
+
+# calls LINE PREFIX: the LINEth gh call starts with PREFIX.
+calls() { [[ $(sed -n "$1p" "$GH_LOG") == "$2"* ]]; }
+
+# A retry fix is a second commit on the existing branch: a fast-forward, with no new pull request.
+cp "$work/good.patch" "$work/out/changes.patch"
+printf '%s\n' "$fix" > "$work/out/outcome.json"
+publish
+old=$(git -C "$work/remote.git" rev-parse "$branch")
+PATCH_BASE=$branch patch retry sed -i 's/2/3/' images/demo/melange.yaml
+cp "$work/retry.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "fix(demo): bump to 3"' <<<"$fix" > "$work/out/outcome.json"
+RUN_ID=1002 retry_env publish
+[[ $(git -C "$work/remote.git" rev-list --count "main..$branch") -eq 2 ]]
+git -C "$work/remote.git" merge-base --is-ancestor "$old" "$branch"
+[[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$old" ]]
+[[ $(git -C "$work/remote.git" log -1 --format=%s "$branch") == "fix(demo): bump to 3" ]]
+[[ $(git -C "$work/remote.git" show "$branch:images/demo/melange.yaml") == "version: 3" ]]
+[[ $(git -C "$work/remote.git" branch --format='%(refname:short)' --list 'agent/*') == "$branch" ]]
+[[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
+grep -Fq 'revised' "$GH_COMMENT"
+
+# A retry is refused, with the branch untouched and nothing written, when the patch leaves the image
+# folders, does not apply to the branch tip, the outcome is pending, or the branch is not the issue's.
+PATCH_BASE=$branch patch retryshared sed -i 's/ok/pwned/' scripts/tool.sh
+cp "$work/retryshared.patch" "$work/out/changes.patch"
+retry_rejected "retry shared file" "outside images/, packages/ and patched/: scripts/tool.sh"
+cp "$work/good.patch" "$work/out/changes.patch"
+retry_rejected "patch from the wrong base" "error:"
+printf '%s\n' '{"outcome":"pending","comment":"Already fixed."}' > "$work/out/outcome.json"
+retry_rejected "retry pending" "pending is not allowed on a retry"
+cp "$work/retry.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$fix" > "$work/out/outcome.json"
+for bad in agent/issue-43-1001 main "agent/issue-42-1001;x" agent/issue-42-; do
+  branch_before=$branch
+  branch=$bad
+  if retry_env publish; then
+    printf 'accepted branch %s\n' "$bad" >&2
+    exit 1
+  fi
+  grep -Fq 'PR_BRANCH is not an agent branch of issue 42' "$work/stderr"
+  [[ ! -s "$GH_LOG" ]]
+  branch=$branch_before
+done
+if PR_NUMBER=0 PR_BRANCH=$branch publish; then
+  printf 'accepted pull request 0\n' >&2
+  exit 1
+fi
+[[ ! -s "$GH_LOG" ]]
+
+# A retry that gives up closes the pull request after validation and before it acts as usual.
+printf '%s\n' "$blocked" | jq -c '.blocked_body = "cause"' > "$work/out/outcome.json"
+retry_rejected "retry blocked without a date" "recheck-after"
+printf '%s\n' "$blocked" > "$work/out/outcome.json"
+retry_env publish
+calls 1 'pr close 7 --repo owner/repo --comment '
+calls 2 'issue create --repo owner/repo --label blocked-upstream'
+calls 3 'issue comment 42'
+[[ $(wc -l < "$GH_LOG") -eq 3 ]]
+printf '%s\n' '{"outcome":"owner","comment":"Needs a shared pipeline change."}' > "$work/out/outcome.json"
+retry_env publish
+calls 1 'pr close 7 --repo owner/repo --comment '
+calls 2 'issue edit 42 --repo owner/repo --add-label needs-owner'
+calls 3 'issue comment 42'
+[[ $(wc -l < "$GH_LOG") -eq 3 ]]
+git -C "$work/remote.git" branch -q -D "$branch"
 
 printf 'passed scripts/test_publish_agent_outcome.sh\n'

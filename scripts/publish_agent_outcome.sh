@@ -3,13 +3,20 @@
 # leaves an outcome.json and, for a fix, a changes.patch. This script, which runs
 # without any model in the loop, checks them and performs the one allowed action.
 #
-# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N publish_agent_outcome.sh OUTPUT_DIR
+# A retry revises a pull request the agent already opened. It is on when PR_NUMBER
+# is set, and PR_BRANCH must then be that pull request's agent branch. A fix goes
+# onto that branch as a new commit (never a force-push); blocked and owner close
+# the pull request first; pending is refused.
+#
+# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M] \
+#   publish_agent_outcome.sh OUTPUT_DIR
 set -euo pipefail
 
 repository=${REPOSITORY:?REPOSITORY is required}
 issue=${ISSUE:?ISSUE is required}
 run_id=${RUN_ID:?RUN_ID is required}
 out=${1:?usage: publish_agent_outcome.sh OUTPUT_DIR}
+retry=${PR_NUMBER:-}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -31,6 +38,18 @@ jq -e '
 outcome=$(field outcome)
 field comment > "$work/comment.md"
 
+if [[ -n "$retry" ]]; then
+  [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
+  [[ "${PR_BRANCH:-}" =~ ^agent/issue-"${issue}"-[0-9]+$ ]] || fail "PR_BRANCH is not an agent branch of issue ${issue}"
+  [[ "$outcome" != pending ]] || fail "pending is not allowed on a retry"
+fi
+
+# Close the pull request a retry gave up on. Called only after every check passed.
+close_pr() {
+  [[ -z "$retry" ]] ||
+    gh pr close "$retry" --repo "$repository" --comment "The agent revised this fix for #${issue} and chose ${outcome} instead. See the issue."
+}
+
 case "$outcome" in
   fix)
     title=$(field pr_title)
@@ -38,6 +57,10 @@ case "$outcome" in
       fail "pr_title is not a one-line semantic commit subject"
     field pr_body > "$work/body.md"
     [[ -s "$work/body.md" && -s "$out/changes.patch" ]] || fail "a fix needs pr_body and a non-empty changes.patch"
+    if [[ -n "$retry" ]]; then
+      git fetch -q origin "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH"
+      git checkout -q -B "$PR_BRANCH" "origin/$PR_BRANCH"
+    fi
     git apply --index "$out/changes.patch"
     # --no-renames lists both sides of a rename, so a file cannot leave or enter by one.
     outside=$(git diff --cached --name-only --no-renames | grep -Ev '^(images|packages|patched)/' || true)
@@ -45,13 +68,21 @@ case "$outcome" in
     if git diff --cached --no-renames --raw | grep -Eq '^:[0-7]+ 120000 '; then
       fail "the patch adds a symbolic link"
     fi
-    branch="agent/issue-${issue}-${run_id}"
-    git checkout -q -b "$branch"
+    if [[ -n "$retry" ]]; then
+      branch=$PR_BRANCH
+    else
+      branch="agent/issue-${issue}-${run_id}"
+      git checkout -q -b "$branch"
+    fi
     git commit -q -m "$title"
     git push -q origin "$branch"
-    url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
-    gh pr merge "$url" --auto
-    printf '\nPull request: %s\n' "$url" >> "$work/comment.md"
+    if [[ -n "$retry" ]]; then
+      printf '\nPull request #%s was revised with a new commit.\n' "$retry" >> "$work/comment.md"
+    else
+      url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
+      gh pr merge "$url" --auto
+      printf '\nPull request: %s\n' "$url" >> "$work/comment.md"
+    fi
     ;;
   blocked)
     field blocked_body > "$work/body.md"
@@ -63,17 +94,20 @@ case "$outcome" in
       gh issue view "$existing" --repo "$repository" --json state,labels --jq '
         .state == "OPEN" and any(.labels[]; .name == "blocked-upstream")
       ' | grep -Fxq true || fail "blocked_issue is not an open blocked-upstream issue"
+      close_pr
       # The new body carries a new date, so the issue can be flagged again later.
       gh issue edit "$existing" --repo "$repository" --body-file "$work/body.md" --remove-label recheck-due
       url="#${existing}"
     else
       title=$(field blocked_title)
       [[ "$title" != *$'\n'* && "$title" =~ ^.{10,150}$ ]] || fail "blocked_title must be one line of 10 to 150 characters"
+      close_pr
       url=$(gh issue create --repo "$repository" --label blocked-upstream --title "$title" --body-file "$work/body.md")
     fi
     printf '\nBlocked upstream: %s\n' "$url" >> "$work/comment.md"
     ;;
   owner)
+    close_pr
     gh issue edit "$issue" --repo "$repository" --add-label needs-owner
     ;;
   pending)
