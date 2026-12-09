@@ -375,7 +375,7 @@ pipeline:
           return completed.stdout if capture else ""
 
 
-      def available_upgrades(root, module, current):
+      def available_upgrades(root, module, current, packages=()):
           values = []
           with tempfile.TemporaryDirectory(prefix="go-remediate-query-") as query_root:
               Path(query_root, "go.mod").write_text("module go_remediation_query\n\ngo 1.21\n", encoding="utf-8")
@@ -410,6 +410,12 @@ pipeline:
               if compatible(module, value)
               and current_key < version_key(value)
               and not (stable and version_key(value)[3] == 0)
+              # A version that dropped one of the packages this module serves
+              # cannot repair the graph: its dependents import that package by
+              # path. The collector event modules moved pkg/ottl/contexts/ottlprofile
+              # to xprofile/ottlprofile in v0.162.0, so stepping minor by minor
+              # past v0.161.0 strands internal/filter; the cohort must move together.
+              and not (packages and not candidate_contains_packages(root, module, value, packages))
           }, key=version_key)
 
 
@@ -523,7 +529,7 @@ pipeline:
               current = selected[module]
               candidate = next(
                   (
-                      version for version in available_upgrades(root, module, current)
+                      version for version in available_upgrades(root, module, current, owned_packages)
                       if candidate_contains_packages(root, module, version, owned_packages)
                   ),
                   None,

@@ -873,6 +873,19 @@ def test_build_failure_targets_package_preserving_consumer(module, root: Path) -
     assert module.build_failure_updates(error, root, selected) == [("example.com/client", "v1.2.0")]
 
 
+def test_available_upgrades_skip_versions_that_drop_a_served_package(module, root: Path) -> None:
+    # The collector cohort: internal/filter v0.161.0 imports pkg/ottl/contexts/
+    # ottlprofile, which moved to xprofile/ottlprofile in v0.162.0. Stepping
+    # pkg/ottl past v0.161.0 strands its dependent, so the candidate must be
+    # skipped and the dependents raised to a release that uses the new path.
+    module.run_go = lambda *_args, **_kwargs: json.dumps({"Path": "example.com/ottl", "Versions": ["v0.160.0", "v0.161.0", "v0.162.0", "v0.163.0"]})
+    module.candidate_contains_packages = (
+        lambda _root, _module, version, packages: version <= "v0.161.0"
+        and packages == ["example.com/ottl/contexts/ottlprofile"]
+    )
+    assert module.available_upgrades(root, "example.com/ottl", "v0.160.0", ["example.com/ottl/contexts/ottlprofile"]) == ["v0.161.0"]
+
+
 def test_build_failure_reconciliation_is_bounded_and_targeted(module, root: Path) -> None:
     dependency = "example.com/client"
     selected = {dependency: "v1.0.0", "example.com/unrelated": "v1.0.0"}
