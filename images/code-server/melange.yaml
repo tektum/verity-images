@@ -1,7 +1,7 @@
 package:
   name: verity-code-server
   version: "4.145.2"  # renovate: datasource=npm depName=code-server
-  epoch: 1  # npm security floors (tar, ws, cross-spawn)
+  epoch: 2  # cross-spawn 7.1.1 floor
   description: code-server npm release with locked production dependencies and native modules built for Wolfi Node.js 24
   copyright:
     - license: MIT
@@ -32,7 +32,7 @@ vars:
   katex-version: "0.18.2"  # renovate: datasource=npm depName=katex
   basic-ftp-version: "6.2.4"  # renovate: datasource=npm depName=basic-ftp
   ws-version: "8.23.0"  # renovate: datasource=npm depName=ws
-  cross-spawn-version: "7.1.0"  # renovate: datasource=npm depName=cross-spawn
+  cross-spawn-version: "7.1.1"  # renovate: datasource=npm depName=cross-spawn
   tar-version: "8.0.2"  # renovate: datasource=npm depName=tar
 
 environment:
