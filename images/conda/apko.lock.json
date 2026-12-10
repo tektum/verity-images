@@ -370,6 +370,44 @@
         "checksum": "Q1w3lPNIRO2HgicFqZrR2d/a20ShU="
       },
       {
+        "name": "xz",
+        "url": "https://packages.wolfi.dev/os/x86_64/xz-5.8.5-r0.apk",
+        "version": "5.8.5-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-22060",
+          "checksum": "sha1-w/LDD7HBd7IuW3UE9aBoMVOmoHY="
+        },
+        "data": {
+          "range": "bytes=22061-421842",
+          "checksum": "sha256-qSsbJrKONmvkim4Ito5Eis37nnl21GzuST20MASS2gg="
+        },
+        "checksum": "Q1w/LDD7HBd7IuW3UE9aBoMVOmoHY="
+      },
+      {
+        "name": "wolfi-openssl-cbom",
+        "url": "https://packages.wolfi.dev/os/x86_64/wolfi-openssl-cbom-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1374",
+          "checksum": "sha1-E4Zw2alPpKZqEHDiyWb+QDzOBCA="
+        },
+        "data": {
+          "range": "bytes=1375-2646",
+          "checksum": "sha256-DgOMRtk3oKf0IDmrDSGImzCyKbBquGNP2/DBXZaBXUQ="
+        },
+        "checksum": "Q1E4Zw2alPpKZqEHDiyWb+QDzOBCA="
+      },
+      {
         "name": "openssl-provider-legacy-allowed",
         "url": "https://packages.wolfi.dev/os/x86_64/openssl-provider-legacy-allowed-4.1.1-r0.apk",
         "version": "4.1.1-r0",
@@ -447,8 +485,8 @@
       },
       {
         "name": "openssl-4.0-libcrypto",
-        "url": "https://packages.wolfi.dev/os/x86_64/openssl-4.0-libcrypto-4.0.4-r1.apk",
-        "version": "4.0.4-r1",
+        "url": "https://packages.wolfi.dev/os/x86_64/openssl-4.0-libcrypto-4.0.4-r2.apk",
+        "version": "4.0.4-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
@@ -456,51 +494,13 @@
         },
         "control": {
           "range": "bytes=0-38137",
-          "checksum": "sha1-yb+g0LCQBC/CPiZ2V2+RU3Z3FuE="
+          "checksum": "sha1-zLhS4ccuGwgbCTCzHVRK6ILiTak="
         },
         "data": {
-          "range": "bytes=38138-2422695",
-          "checksum": "sha256-bTQ0CTE5LSNFTuVG8swmjZTyk3+FgSRhkAfMMtfS8ZQ="
+          "range": "bytes=38138-2422699",
+          "checksum": "sha256-k3yT5qmox4WQOtX7gMh357V+p9AoJraYAlZ4INsrbKk="
         },
-        "checksum": "Q1yb+g0LCQBC/CPiZ2V2+RU3Z3FuE="
-      },
-      {
-        "name": "xz",
-        "url": "https://packages.wolfi.dev/os/x86_64/xz-5.8.5-r0.apk",
-        "version": "5.8.5-r0",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-22060",
-          "checksum": "sha1-w/LDD7HBd7IuW3UE9aBoMVOmoHY="
-        },
-        "data": {
-          "range": "bytes=22061-421842",
-          "checksum": "sha256-qSsbJrKONmvkim4Ito5Eis37nnl21GzuST20MASS2gg="
-        },
-        "checksum": "Q1w/LDD7HBd7IuW3UE9aBoMVOmoHY="
-      },
-      {
-        "name": "openssl-4.0-libssl",
-        "url": "https://packages.wolfi.dev/os/x86_64/openssl-4.0-libssl-4.0.4-r1.apk",
-        "version": "4.0.4-r1",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-38112",
-          "checksum": "sha1-VHpxfh54SyJGqATPsJCoUlFxRWE="
-        },
-        "data": {
-          "range": "bytes=38113-595231",
-          "checksum": "sha256-3iJino2VZkG+wCjcFjeJg33dKpAWDu8LEi0iPEiddWU="
-        },
-        "checksum": "Q1VHpxfh54SyJGqATPsJCoUlFxRWE="
+        "checksum": "Q1zLhS4ccuGwgbCTCzHVRK6ILiTak="
       },
       {
         "name": "libffi",
@@ -522,6 +522,25 @@
         "checksum": "Q1OlL0Dbxu/BMLFwqjK8p64oPHCTA="
       },
       {
+        "name": "openssl-4.0-libssl",
+        "url": "https://packages.wolfi.dev/os/x86_64/openssl-4.0-libssl-4.0.4-r2.apk",
+        "version": "4.0.4-r2",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-38118",
+          "checksum": "sha1-xEAEAKnd/Ju3N1MlG6e+qk12j7k="
+        },
+        "data": {
+          "range": "bytes=38119-595227",
+          "checksum": "sha256-ednUDtCGVNW/0liLnionN4iqHR/CEjxiLrcdkaUTxBY="
+        },
+        "checksum": "Q1xEAEAKnd/Ju3N1MlG6e+qk12j7k="
+      },
+      {
         "name": "sqlite-libs",
         "url": "https://packages.wolfi.dev/os/x86_64/sqlite-libs-3.55.0-r0.apk",
         "version": "3.55.0-r0",
@@ -541,25 +560,6 @@
         "checksum": "Q1+6G6OV3yVffVgMzfnQzNXGZcpKU="
       },
       {
-        "name": "zlib",
-        "url": "https://packages.wolfi.dev/os/x86_64/zlib-1.4-r0.apk",
-        "version": "1.4-r0",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-19892",
-          "checksum": "sha1-qVwTiCkkizmeQd8KP04a2CqR+38="
-        },
-        "data": {
-          "range": "bytes=19893-85156",
-          "checksum": "sha256-DsGwtKxJQ24yEPEQ5Y3MCevNNS7y1HfLimwD1a8vN+o="
-        },
-        "checksum": "Q1qVwTiCkkizmeQd8KP04a2CqR+38="
-      },
-      {
         "name": "libexpat1",
         "url": "https://packages.wolfi.dev/os/x86_64/libexpat1-2.11.0-r0.apk",
         "version": "2.11.0-r0",
@@ -577,6 +577,25 @@
           "checksum": "sha256-+3jE8ovgc/WDtsDO54al1nsWarWFxF18cSzV2AVKZLM="
         },
         "checksum": "Q1YR60Aw/s1ECvDNZYjbEjGjqKKzY="
+      },
+      {
+        "name": "zlib",
+        "url": "https://packages.wolfi.dev/os/x86_64/zlib-1.4-r1.apk",
+        "version": "1.4-r1",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-23559",
+          "checksum": "sha1-DLtqwoDyfSo16JEZfg3cc7WZobk="
+        },
+        "data": {
+          "range": "bytes=23560-88823",
+          "checksum": "sha256-8kn0JG9fY9JwVq7AUuw+fNjVB4Xh1ikfzvJ75vd3c64="
+        },
+        "checksum": "Q1DLtqwoDyfSo16JEZfg3cc7WZobk="
       },
       {
         "name": "libuuid",
@@ -599,41 +618,41 @@
       },
       {
         "name": "py3-pip-wheel",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3-pip-wheel-26.3-r0.apk",
-        "version": "26.3-r0",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3-pip-wheel-26.3.1-r0.apk",
+        "version": "26.3.1-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-46217",
-          "checksum": "sha1-b30Bqs7s/ZBftvN0p6rDNUuiPjQ="
+          "range": "bytes=0-58030",
+          "checksum": "sha1-7bbNr/RyYxtngJEXzsZlqNuLjM0="
         },
         "data": {
-          "range": "bytes=46218-1978972",
-          "checksum": "sha256-svB4r2HjMeYrrpTjjLY6DcCyqwrUbbFd6wZt4FFUpm8="
+          "range": "bytes=58031-1981958",
+          "checksum": "sha256-CnrHc72yxScSGWJKydK1iR6T6R1+H23qYMaNYWufQQU="
         },
-        "checksum": "Q1b30Bqs7s/ZBftvN0p6rDNUuiPjQ="
+        "checksum": "Q17bbNr/RyYxtngJEXzsZlqNuLjM0="
       },
       {
         "name": "python-3.12-base",
-        "url": "https://packages.wolfi.dev/os/x86_64/python-3.12-base-3.12.16_git20261116-r0.apk",
-        "version": "3.12.16_git20261116-r0",
+        "url": "https://packages.wolfi.dev/os/x86_64/python-3.12-base-3.12.16_git20261209-r0.apk",
+        "version": "3.12.16_git20261209-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-23442",
-          "checksum": "sha1-sJZbV8+/Fg8hk/WxSLqVTHdqluU="
+          "range": "bytes=0-27442",
+          "checksum": "sha1-vRnUPi7dEt7/k1rXNsNHiAQYx3g="
         },
         "data": {
-          "range": "bytes=23443-12419406",
-          "checksum": "sha256-zfQ4OBedhJUrBVa4D2yzXPojjxsvxMSHbE+zZfvd32o="
+          "range": "bytes=27443-12442685",
+          "checksum": "sha256-prCj8GAAyWgRHhscWi1e0nUpcD9NVG9EKZvsGPxGYgo="
         },
-        "checksum": "Q1sJZbV8+/Fg8hk/WxSLqVTHdqluU="
+        "checksum": "Q1vRnUPi7dEt7/k1rXNsNHiAQYx3g="
       },
       {
         "name": "py3.12-ruamel-yaml-clib",
@@ -693,6 +712,25 @@
         "checksum": "Q1ewwpqwFO0g4osRoRVMIrToByfAI="
       },
       {
+        "name": "py3.12-idna",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-idna-3.21-r0.apk",
+        "version": "3.21-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-19302",
+          "checksum": "sha1-TJhBc4HeS94oreuYm1ZM+4je7mI="
+        },
+        "data": {
+          "range": "bytes=19303-167833",
+          "checksum": "sha256-mGn1T0VIyGvIFU56NsiE61HpxtVszrpJCR5qUXJ7JHQ="
+        },
+        "checksum": "Q1TJhBc4HeS94oreuYm1ZM+4je7mI="
+      },
+      {
         "name": "py3.12-certifi",
         "url": "https://packages.wolfi.dev/os/x86_64/py3.12-certifi-2026.11.20-r0.apk",
         "version": "2026.11.20-r0",
@@ -729,25 +767,6 @@
           "checksum": "sha256-YeYaAhhNGdlfD0u9sY7ty3WG1ywLk+Kl7KxkYuk7J5U="
         },
         "checksum": "Q19v/eKl1dbujqT01zptRlsPCn/fo="
-      },
-      {
-        "name": "py3.12-idna",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-idna-3.21-r0.apk",
-        "version": "3.21-r0",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-19302",
-          "checksum": "sha1-TJhBc4HeS94oreuYm1ZM+4je7mI="
-        },
-        "data": {
-          "range": "bytes=19303-167833",
-          "checksum": "sha256-mGn1T0VIyGvIFU56NsiE61HpxtVszrpJCR5qUXJ7JHQ="
-        },
-        "checksum": "Q1TJhBc4HeS94oreuYm1ZM+4je7mI="
       },
       {
         "name": "py3.12-requests",
@@ -883,42 +902,42 @@
         "checksum": "Q14RPayfPCrBIzecEpNrQ1Me2+3iA="
       },
       {
-        "name": "py3.12-frozendict",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-frozendict-2.5.1-r2.apk",
-        "version": "2.5.1-r2",
+        "name": "py3.12-pyparsing",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pyparsing-3.3.3-r1.apk",
+        "version": "3.3.3-r1",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16566",
-          "checksum": "sha1-xt46+SHJLbV1NcM+3JJvGmLGI9I="
+          "range": "bytes=0-15444",
+          "checksum": "sha1-boz3w0LjbBNbou12dpk6mRje9QU="
         },
         "data": {
-          "range": "bytes=16567-48838",
-          "checksum": "sha256-g1YQQmdKIJKCN30emNXwK1JiKLyeQ6OV+0Pjp4I06lA="
+          "range": "bytes=15445-367747",
+          "checksum": "sha256-C82hCHnEjlORFdyyZO+aH1cOXxR4uF0tGS3vBKwp5zk="
         },
-        "checksum": "Q1xt46+SHJLbV1NcM+3JJvGmLGI9I="
+        "checksum": "Q1boz3w0LjbBNbou12dpk6mRje9QU="
       },
       {
-        "name": "py3.12-pluggy",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pluggy-1.7.0-r2.apk",
-        "version": "1.7.0-r2",
+        "name": "py3.12-packaging",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-packaging-26.4-r0.apk",
+        "version": "26.4-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15676",
-          "checksum": "sha1-Lpw9FNruIukllFcKN2OzfFEcwbw="
+          "range": "bytes=0-15441",
+          "checksum": "sha1-oj8MSLswSQemqVUB0sZvv9ahJ5M="
         },
         "data": {
-          "range": "bytes=15677-82194",
-          "checksum": "sha256-t811pg05+IHlMy9s4m4YdtnFpN+gtkmWXLMtU6A27is="
+          "range": "bytes=15442-378373",
+          "checksum": "sha256-mSGSlxx8TJP0rxSVZqBGYhhnkuhRvinjACUg6PMhKwM="
         },
-        "checksum": "Q1Lpw9FNruIukllFcKN2OzfFEcwbw="
+        "checksum": "Q1oj8MSLswSQemqVUB0sZvv9ahJ5M="
       },
       {
         "name": "py3.12-pycosat",
@@ -938,25 +957,6 @@
           "checksum": "sha256-fuTx+WPz4oBIA8QCuT2RBVeigswuRKG13t7O8jcJSe0="
         },
         "checksum": "Q1uSchunWgp+2jXt/Tea6VspA3T4E="
-      },
-      {
-        "name": "py3.12-archspec",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-archspec-0.2.9-r0.apk",
-        "version": "0.2.9-r0",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-21083",
-          "checksum": "sha1-ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
-        },
-        "data": {
-          "range": "bytes=21084-120734",
-          "checksum": "sha256-P2QeHzn5cTQhkK8KJ44lGNpf47//WiHz5g7nLjpxbi4="
-        },
-        "checksum": "Q1ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
       },
       {
         "name": "py3.12-boltons",
@@ -1416,22 +1416,22 @@
       },
       {
         "name": "libldap-2.7",
-        "url": "https://packages.wolfi.dev/os/x86_64/libldap-2.7-2.7.2-r1.apk",
-        "version": "2.7.2-r1",
+        "url": "https://packages.wolfi.dev/os/x86_64/libldap-2.7-2.7.2-r2.apk",
+        "version": "2.7.2-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-21741",
-          "checksum": "sha1-JYCyKsvjV0r2OBUqKDgD/7GXuP4="
+          "range": "bytes=0-24950",
+          "checksum": "sha1-5ArS5NqFQay23gPQLdishdUwf3o="
         },
         "data": {
-          "range": "bytes=21742-277601",
-          "checksum": "sha256-9RVg0XZpOJ78l4ec5o6CZATKaeh25UUkgnMuwTUysvU="
+          "range": "bytes=24951-280787",
+          "checksum": "sha256-4ICzcv/0VULp+ev5qcvf85+Ns6z4GZ2TJgSjlA30H0E="
         },
-        "checksum": "Q1JYCyKsvjV0r2OBUqKDgD/7GXuP4="
+        "checksum": "Q15ArS5NqFQay23gPQLdishdUwf3o="
       },
       {
         "name": "libpsl",
@@ -1586,42 +1586,61 @@
         "checksum": "Q15+xrpvlVUDhYdRR4vcI5sLHCyEg="
       },
       {
-        "name": "py3.12-pyparsing",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pyparsing-3.3.3-r1.apk",
-        "version": "3.3.3-r1",
+        "name": "py3.12-frozendict",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-frozendict-2.5.1-r2.apk",
+        "version": "2.5.1-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15444",
-          "checksum": "sha1-boz3w0LjbBNbou12dpk6mRje9QU="
+          "range": "bytes=0-16566",
+          "checksum": "sha1-xt46+SHJLbV1NcM+3JJvGmLGI9I="
         },
         "data": {
-          "range": "bytes=15445-367747",
-          "checksum": "sha256-C82hCHnEjlORFdyyZO+aH1cOXxR4uF0tGS3vBKwp5zk="
+          "range": "bytes=16567-48838",
+          "checksum": "sha256-g1YQQmdKIJKCN30emNXwK1JiKLyeQ6OV+0Pjp4I06lA="
         },
-        "checksum": "Q1boz3w0LjbBNbou12dpk6mRje9QU="
+        "checksum": "Q1xt46+SHJLbV1NcM+3JJvGmLGI9I="
       },
       {
-        "name": "py3.12-packaging",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-packaging-26.4-r0.apk",
-        "version": "26.4-r0",
+        "name": "py3.12-pluggy",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pluggy-1.7.0-r2.apk",
+        "version": "1.7.0-r2",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15441",
-          "checksum": "sha1-oj8MSLswSQemqVUB0sZvv9ahJ5M="
+          "range": "bytes=0-15676",
+          "checksum": "sha1-Lpw9FNruIukllFcKN2OzfFEcwbw="
         },
         "data": {
-          "range": "bytes=15442-378373",
-          "checksum": "sha256-mSGSlxx8TJP0rxSVZqBGYhhnkuhRvinjACUg6PMhKwM="
+          "range": "bytes=15677-82194",
+          "checksum": "sha256-t811pg05+IHlMy9s4m4YdtnFpN+gtkmWXLMtU6A27is="
         },
-        "checksum": "Q1oj8MSLswSQemqVUB0sZvv9ahJ5M="
+        "checksum": "Q1Lpw9FNruIukllFcKN2OzfFEcwbw="
+      },
+      {
+        "name": "py3.12-archspec",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-archspec-0.2.9-r0.apk",
+        "version": "0.2.9-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-21083",
+          "checksum": "sha1-ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
+        },
+        "data": {
+          "range": "bytes=21084-120734",
+          "checksum": "sha256-P2QeHzn5cTQhkK8KJ44lGNpf47//WiHz5g7nLjpxbi4="
+        },
+        "checksum": "Q1ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
       },
       {
         "name": "py3.12-colorama",
@@ -1701,22 +1720,22 @@
       },
       {
         "name": "python-3.12",
-        "url": "https://packages.wolfi.dev/os/x86_64/python-3.12-3.12.16_git20261116-r0.apk",
-        "version": "3.12.16_git20261116-r0",
+        "url": "https://packages.wolfi.dev/os/x86_64/python-3.12-3.12.16_git20261209-r0.apk",
+        "version": "3.12.16_git20261209-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-23248",
-          "checksum": "sha1-fHj47dNv+Zn1WEyWlsok9oOdD3Q="
+          "range": "bytes=0-27248",
+          "checksum": "sha1-ZCYCfIj5qI78AwI3XXUkBx/FgCU="
         },
         "data": {
-          "range": "bytes=23249-25002",
-          "checksum": "sha256-iuVBdsZXmGynrecMKcNUpx88KexSHtWZ44vQOoT52Rk="
+          "range": "bytes=27249-29000",
+          "checksum": "sha256-ey+HqA0GWppQ1Zu3ynK9DTGvw4S+af588rtmw9dOTFA="
         },
-        "checksum": "Q1fHj47dNv+Zn1WEyWlsok9oOdD3Q="
+        "checksum": "Q1ZCYCfIj5qI78AwI3XXUkBx/FgCU="
       },
       {
         "name": "py3.12-conda-bin",
@@ -2080,6 +2099,44 @@
         "checksum": "Q1BwblpbELTvGclK98dCqdLQrDhLM="
       },
       {
+        "name": "xz",
+        "url": "https://packages.wolfi.dev/os/aarch64/xz-5.8.5-r0.apk",
+        "version": "5.8.5-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-22088",
+          "checksum": "sha1-CM5dsrDC+CINR1n4gtrkNpPqA2w="
+        },
+        "data": {
+          "range": "bytes=22089-417774",
+          "checksum": "sha256-s8vBj+PeiC7X4qNUidmeGn3fXCViDo6Zl5jZXb60+9M="
+        },
+        "checksum": "Q1CM5dsrDC+CINR1n4gtrkNpPqA2w="
+      },
+      {
+        "name": "wolfi-openssl-cbom",
+        "url": "https://packages.wolfi.dev/os/aarch64/wolfi-openssl-cbom-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1399",
+          "checksum": "sha1-Yk0uNxobE5e8qe4IqKhPd+IroLU="
+        },
+        "data": {
+          "range": "bytes=1400-2669",
+          "checksum": "sha256-+hbXgxtgO0in3TlXoXs0EYMZEBnKGEL2gulw3jg7LSs="
+        },
+        "checksum": "Q1Yk0uNxobE5e8qe4IqKhPd+IroLU="
+      },
+      {
         "name": "openssl-provider-legacy-allowed",
         "url": "https://packages.wolfi.dev/os/aarch64/openssl-provider-legacy-allowed-4.1.1-r0.apk",
         "version": "4.1.1-r0",
@@ -2157,60 +2214,22 @@
       },
       {
         "name": "openssl-4.0-libcrypto",
-        "url": "https://packages.wolfi.dev/os/aarch64/openssl-4.0-libcrypto-4.0.4-r1.apk",
-        "version": "4.0.4-r1",
+        "url": "https://packages.wolfi.dev/os/aarch64/openssl-4.0-libcrypto-4.0.4-r2.apk",
+        "version": "4.0.4-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-38163",
-          "checksum": "sha1-WKE8JiqNDS651GDV+PAJn9y+Ph0="
+          "range": "bytes=0-38174",
+          "checksum": "sha1-v9dpKgSnbnaYcWhk34rnLGfFaZs="
         },
         "data": {
-          "range": "bytes=38164-2177535",
-          "checksum": "sha256-IPQc39HdFoupcrr5NxDAAWr01L5EussjF0UxLyMmRFQ="
+          "range": "bytes=38175-2177552",
+          "checksum": "sha256-4EbMZxOxoB91YT74EwGI9tNG15y4yV9vDwpCLS7/F6Q="
         },
-        "checksum": "Q1WKE8JiqNDS651GDV+PAJn9y+Ph0="
-      },
-      {
-        "name": "xz",
-        "url": "https://packages.wolfi.dev/os/aarch64/xz-5.8.5-r0.apk",
-        "version": "5.8.5-r0",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-22088",
-          "checksum": "sha1-CM5dsrDC+CINR1n4gtrkNpPqA2w="
-        },
-        "data": {
-          "range": "bytes=22089-417774",
-          "checksum": "sha256-s8vBj+PeiC7X4qNUidmeGn3fXCViDo6Zl5jZXb60+9M="
-        },
-        "checksum": "Q1CM5dsrDC+CINR1n4gtrkNpPqA2w="
-      },
-      {
-        "name": "openssl-4.0-libssl",
-        "url": "https://packages.wolfi.dev/os/aarch64/openssl-4.0-libssl-4.0.4-r1.apk",
-        "version": "4.0.4-r1",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-38143",
-          "checksum": "sha1-dqD8v3h4TtyiIwXwRgLoFvmvQ3Y="
-        },
-        "data": {
-          "range": "bytes=38144-555378",
-          "checksum": "sha256-4geeUOGG73il2vsim+S+ZPBa89mFQX2pWLzUCMy6nDQ="
-        },
-        "checksum": "Q1dqD8v3h4TtyiIwXwRgLoFvmvQ3Y="
+        "checksum": "Q1v9dpKgSnbnaYcWhk34rnLGfFaZs="
       },
       {
         "name": "libffi",
@@ -2232,6 +2251,25 @@
         "checksum": "Q1d9JtdTPsepxbEbv1UJyrH6cShNo="
       },
       {
+        "name": "openssl-4.0-libssl",
+        "url": "https://packages.wolfi.dev/os/aarch64/openssl-4.0-libssl-4.0.4-r2.apk",
+        "version": "4.0.4-r2",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-38148",
+          "checksum": "sha1-U/c34wxZlLMnNemGy697WxWLU9I="
+        },
+        "data": {
+          "range": "bytes=38149-555381",
+          "checksum": "sha256-19ERVP2BpgIKvU7V6xh6km+hT5G1/xQVHBClLOkk7RI="
+        },
+        "checksum": "Q1U/c34wxZlLMnNemGy697WxWLU9I="
+      },
+      {
         "name": "sqlite-libs",
         "url": "https://packages.wolfi.dev/os/aarch64/sqlite-libs-3.55.0-r0.apk",
         "version": "3.55.0-r0",
@@ -2251,25 +2289,6 @@
         "checksum": "Q1VFBGO2sRpPE20nUw0x1agBW2l7I="
       },
       {
-        "name": "zlib",
-        "url": "https://packages.wolfi.dev/os/aarch64/zlib-1.4-r0.apk",
-        "version": "1.4-r0",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-19927",
-          "checksum": "sha1-WpQ7drOHLheIjK3ZkGHXioNlrKg="
-        },
-        "data": {
-          "range": "bytes=19928-72332",
-          "checksum": "sha256-ph026KU97beGNu6TbLnkKq/0q21XopJz1SD9vMf/VVI="
-        },
-        "checksum": "Q1WpQ7drOHLheIjK3ZkGHXioNlrKg="
-      },
-      {
         "name": "libexpat1",
         "url": "https://packages.wolfi.dev/os/aarch64/libexpat1-2.11.0-r0.apk",
         "version": "2.11.0-r0",
@@ -2287,6 +2306,25 @@
           "checksum": "sha256-Z6eyKD/4x8JXvkheucfrqJlrQ5vfx01+RBKqVTYfKms="
         },
         "checksum": "Q1Tu92GsvCkbrBgVlhQtX2aw3TDkI="
+      },
+      {
+        "name": "zlib",
+        "url": "https://packages.wolfi.dev/os/aarch64/zlib-1.4-r1.apk",
+        "version": "1.4-r1",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-23599",
+          "checksum": "sha1-IYO5a7rTXI19q/SLBtsQUfZ8v/s="
+        },
+        "data": {
+          "range": "bytes=23600-76004",
+          "checksum": "sha256-UcCVhh22HxQEc0iiTuNHNqz57FcGlYDePGf8mWmLLHk="
+        },
+        "checksum": "Q1IYO5a7rTXI19q/SLBtsQUfZ8v/s="
       },
       {
         "name": "libuuid",
@@ -2309,41 +2347,41 @@
       },
       {
         "name": "py3-pip-wheel",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3-pip-wheel-26.3-r0.apk",
-        "version": "26.3-r0",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3-pip-wheel-26.3.1-r0.apk",
+        "version": "26.3.1-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-46295",
-          "checksum": "sha1-TkwLGAcrt3/y6lR3VP3Dv2qvL1Q="
+          "range": "bytes=0-58034",
+          "checksum": "sha1-tYR4xnOZ9HGOCqKTbY+CeUwJyok="
         },
         "data": {
-          "range": "bytes=46296-1979058",
-          "checksum": "sha256-IPSiffKMG7xdPPlIWkgk/hMCIm5hYRz8XnVr2Qa+hOE="
+          "range": "bytes=58035-1981965",
+          "checksum": "sha256-F6m99lqJ/35YjYiTA/SiRoC3O5kCDI4WujoJl1G7qWI="
         },
-        "checksum": "Q1TkwLGAcrt3/y6lR3VP3Dv2qvL1Q="
+        "checksum": "Q1tYR4xnOZ9HGOCqKTbY+CeUwJyok="
       },
       {
         "name": "python-3.12-base",
-        "url": "https://packages.wolfi.dev/os/aarch64/python-3.12-base-3.12.16_git20261116-r0.apk",
-        "version": "3.12.16_git20261116-r0",
+        "url": "https://packages.wolfi.dev/os/aarch64/python-3.12-base-3.12.16_git20261209-r0.apk",
+        "version": "3.12.16_git20261209-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-23475",
-          "checksum": "sha1-LRWxai6ltjoD9okD9FdYXMg2gpY="
+          "range": "bytes=0-27466",
+          "checksum": "sha1-Qmtc5PjazOGkYI4lPxlOAgqkBYg="
         },
         "data": {
-          "range": "bytes=23476-12157351",
-          "checksum": "sha256-/zuUTV10yx6eus2rpewzY0JHDN54QN4ZVC4uoBicvBI="
+          "range": "bytes=27467-12148590",
+          "checksum": "sha256-1l4dnZGz+l0Xh3RtYKv9fl4JTuYWJmmVashrvrrAg94="
         },
-        "checksum": "Q1LRWxai6ltjoD9okD9FdYXMg2gpY="
+        "checksum": "Q1Qmtc5PjazOGkYI4lPxlOAgqkBYg="
       },
       {
         "name": "py3.12-ruamel-yaml-clib",
@@ -2403,6 +2441,25 @@
         "checksum": "Q1z8nf7AuPc41TFFt+WHEmnEYyC5A="
       },
       {
+        "name": "py3.12-idna",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-idna-3.21-r0.apk",
+        "version": "3.21-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-19334",
+          "checksum": "sha1-K6em5WJKOs5KMolBE73fIFYsGHk="
+        },
+        "data": {
+          "range": "bytes=19335-167862",
+          "checksum": "sha256-j5RCLujzCceDeWdiGd4/3uhtRab2MWrEqgwvk9cttUY="
+        },
+        "checksum": "Q1K6em5WJKOs5KMolBE73fIFYsGHk="
+      },
+      {
         "name": "py3.12-certifi",
         "url": "https://packages.wolfi.dev/os/aarch64/py3.12-certifi-2026.11.20-r0.apk",
         "version": "2026.11.20-r0",
@@ -2439,25 +2496,6 @@
           "checksum": "sha256-/L7hk9j5mhY7lomgKkiUKiC4aZjk36k6dbSB2j1Qb+M="
         },
         "checksum": "Q1yIfzCWwINysTmegtwImTyqs60oY="
-      },
-      {
-        "name": "py3.12-idna",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-idna-3.21-r0.apk",
-        "version": "3.21-r0",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-19334",
-          "checksum": "sha1-K6em5WJKOs5KMolBE73fIFYsGHk="
-        },
-        "data": {
-          "range": "bytes=19335-167862",
-          "checksum": "sha256-j5RCLujzCceDeWdiGd4/3uhtRab2MWrEqgwvk9cttUY="
-        },
-        "checksum": "Q1K6em5WJKOs5KMolBE73fIFYsGHk="
       },
       {
         "name": "py3.12-requests",
@@ -2593,42 +2631,42 @@
         "checksum": "Q1qZsp6xeB7FD3LVAzBNtHsvXd57A="
       },
       {
-        "name": "py3.12-frozendict",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-frozendict-2.5.1-r2.apk",
-        "version": "2.5.1-r2",
+        "name": "py3.12-pyparsing",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pyparsing-3.3.3-r1.apk",
+        "version": "3.3.3-r1",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16586",
-          "checksum": "sha1-8OuI7OlGKKhLEMCfTipBiAz7n/4="
+          "range": "bytes=0-15474",
+          "checksum": "sha1-updikrH/TWDTfFVSONv6BlEXqSc="
         },
         "data": {
-          "range": "bytes=16587-48859",
-          "checksum": "sha256-YKKEYiBRAmDnTIOS9OfouFg9213Io4rREhW3o5pYs88="
+          "range": "bytes=15475-367777",
+          "checksum": "sha256-5gsPjuUbm1sVgtA7fElFHDC0uFfGbInq30ty5A07f5c="
         },
-        "checksum": "Q18OuI7OlGKKhLEMCfTipBiAz7n/4="
+        "checksum": "Q1updikrH/TWDTfFVSONv6BlEXqSc="
       },
       {
-        "name": "py3.12-pluggy",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pluggy-1.7.0-r2.apk",
-        "version": "1.7.0-r2",
+        "name": "py3.12-packaging",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-packaging-26.4-r0.apk",
+        "version": "26.4-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15711",
-          "checksum": "sha1-3JckUf+mxQgx1uz/ZaoOgpaJ1u0="
+          "range": "bytes=0-15474",
+          "checksum": "sha1-hMJIMrTd3SCnlnJG+pKTrN4EonM="
         },
         "data": {
-          "range": "bytes=15712-82225",
-          "checksum": "sha256-11j7SijJ6y9OIddGNCmSduJheywi3d7UlnZF3FZ3dUs="
+          "range": "bytes=15475-378400",
+          "checksum": "sha256-AiBZrS8i9FT7qz6AgDejnrqx7q5epa/XoUkNtcUeonI="
         },
-        "checksum": "Q13JckUf+mxQgx1uz/ZaoOgpaJ1u0="
+        "checksum": "Q1hMJIMrTd3SCnlnJG+pKTrN4EonM="
       },
       {
         "name": "py3.12-pycosat",
@@ -2648,25 +2686,6 @@
           "checksum": "sha256-N1qGuNckLvWsrBdkcMCrIZVB5NAcw0rV3XDHZKwi8EM="
         },
         "checksum": "Q1eKxJ/W6LQaV27nflDNP3svBb5hs="
-      },
-      {
-        "name": "py3.12-archspec",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-archspec-0.2.9-r0.apk",
-        "version": "0.2.9-r0",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-21118",
-          "checksum": "sha1-5QNbhqFoqpdyV7pBwJ2GKbs3SkM="
-        },
-        "data": {
-          "range": "bytes=21119-120767",
-          "checksum": "sha256-KpL5a/4eSBOIfKOdfL5/pmOprj93tVRWzZZFCrk7UUE="
-        },
-        "checksum": "Q15QNbhqFoqpdyV7pBwJ2GKbs3SkM="
       },
       {
         "name": "py3.12-boltons",
@@ -3126,22 +3145,22 @@
       },
       {
         "name": "libldap-2.7",
-        "url": "https://packages.wolfi.dev/os/aarch64/libldap-2.7-2.7.2-r1.apk",
-        "version": "2.7.2-r1",
+        "url": "https://packages.wolfi.dev/os/aarch64/libldap-2.7-2.7.2-r2.apk",
+        "version": "2.7.2-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-21785",
-          "checksum": "sha1-RB0sg+BPfUfW5vzeRBOb3xzZhLA="
+          "range": "bytes=0-24992",
+          "checksum": "sha1-QkrIPHuJz24LhYHkUgJjCMNV5q0="
         },
         "data": {
-          "range": "bytes=21786-256308",
-          "checksum": "sha256-pA1tl2wZC3bJvxdQsGiPSpuiAHdN7gdUd3gjJttZcIA="
+          "range": "bytes=24993-259495",
+          "checksum": "sha256-HJ3z80kMN2/zKHuhDHi3lbprnP2ISlfAGJTc+FJ5mU8="
         },
-        "checksum": "Q1RB0sg+BPfUfW5vzeRBOb3xzZhLA="
+        "checksum": "Q1QkrIPHuJz24LhYHkUgJjCMNV5q0="
       },
       {
         "name": "libpsl",
@@ -3296,42 +3315,61 @@
         "checksum": "Q139V9bY89Fp5/jXiyaWqhtNnOgTQ="
       },
       {
-        "name": "py3.12-pyparsing",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pyparsing-3.3.3-r1.apk",
-        "version": "3.3.3-r1",
+        "name": "py3.12-frozendict",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-frozendict-2.5.1-r2.apk",
+        "version": "2.5.1-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15474",
-          "checksum": "sha1-updikrH/TWDTfFVSONv6BlEXqSc="
+          "range": "bytes=0-16586",
+          "checksum": "sha1-8OuI7OlGKKhLEMCfTipBiAz7n/4="
         },
         "data": {
-          "range": "bytes=15475-367777",
-          "checksum": "sha256-5gsPjuUbm1sVgtA7fElFHDC0uFfGbInq30ty5A07f5c="
+          "range": "bytes=16587-48859",
+          "checksum": "sha256-YKKEYiBRAmDnTIOS9OfouFg9213Io4rREhW3o5pYs88="
         },
-        "checksum": "Q1updikrH/TWDTfFVSONv6BlEXqSc="
+        "checksum": "Q18OuI7OlGKKhLEMCfTipBiAz7n/4="
       },
       {
-        "name": "py3.12-packaging",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-packaging-26.4-r0.apk",
-        "version": "26.4-r0",
+        "name": "py3.12-pluggy",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pluggy-1.7.0-r2.apk",
+        "version": "1.7.0-r2",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15474",
-          "checksum": "sha1-hMJIMrTd3SCnlnJG+pKTrN4EonM="
+          "range": "bytes=0-15711",
+          "checksum": "sha1-3JckUf+mxQgx1uz/ZaoOgpaJ1u0="
         },
         "data": {
-          "range": "bytes=15475-378400",
-          "checksum": "sha256-AiBZrS8i9FT7qz6AgDejnrqx7q5epa/XoUkNtcUeonI="
+          "range": "bytes=15712-82225",
+          "checksum": "sha256-11j7SijJ6y9OIddGNCmSduJheywi3d7UlnZF3FZ3dUs="
         },
-        "checksum": "Q1hMJIMrTd3SCnlnJG+pKTrN4EonM="
+        "checksum": "Q13JckUf+mxQgx1uz/ZaoOgpaJ1u0="
+      },
+      {
+        "name": "py3.12-archspec",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-archspec-0.2.9-r0.apk",
+        "version": "0.2.9-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-21118",
+          "checksum": "sha1-5QNbhqFoqpdyV7pBwJ2GKbs3SkM="
+        },
+        "data": {
+          "range": "bytes=21119-120767",
+          "checksum": "sha256-KpL5a/4eSBOIfKOdfL5/pmOprj93tVRWzZZFCrk7UUE="
+        },
+        "checksum": "Q15QNbhqFoqpdyV7pBwJ2GKbs3SkM="
       },
       {
         "name": "py3.12-colorama",
@@ -3411,22 +3449,22 @@
       },
       {
         "name": "python-3.12",
-        "url": "https://packages.wolfi.dev/os/aarch64/python-3.12-3.12.16_git20261116-r0.apk",
-        "version": "3.12.16_git20261116-r0",
+        "url": "https://packages.wolfi.dev/os/aarch64/python-3.12-3.12.16_git20261209-r0.apk",
+        "version": "3.12.16_git20261209-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-23293",
-          "checksum": "sha1-e1NUR9yspM6ncqTfkYcFRlOkStY="
+          "range": "bytes=0-27278",
+          "checksum": "sha1-8cCRAGx/vw8iDoNvthctPjnaIhA="
         },
         "data": {
-          "range": "bytes=23294-25043",
-          "checksum": "sha256-c0J04BdfixVdWRz6JbfIzKqhSy2rmwJmXgLFuce49HU="
+          "range": "bytes=27279-29031",
+          "checksum": "sha256-seDw7XXYRR+bL8G3Z9PTPVz8LQ6U89y/2+dNPZOn3Is="
         },
-        "checksum": "Q1e1NUR9yspM6ncqTfkYcFRlOkStY="
+        "checksum": "Q18cCRAGx/vw8iDoNvthctPjnaIhA="
       },
       {
         "name": "py3.12-conda-bin",
