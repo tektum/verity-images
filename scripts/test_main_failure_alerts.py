@@ -130,10 +130,16 @@ def test_aborted_run_is_not_evidence() -> None:
     real_failure = publish("loki", "failure", when)
     real_failure["steps"] = [{"name": "build", "status": "completed"}]
     jobs = [zero_step, real_failure]
-    for run_conclusion in ("cancelled", "failure", "success"):
+    for run_conclusion in ("cancelled", "success"):
         outcomes = {item.image: item for item in alerts.run_outcomes(run(88, when, conclusion=run_conclusion), jobs)}
         assert "yamllint" not in outcomes, run_conclusion
         assert outcomes["loki"].succeeded is False
+    # A failed leg is evidence even with an empty step list: the conclusion is
+    # what the build reported. Dropping it would silence a real failure.
+    failed_empty = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, x)", "failure", when)
+    failed_empty["steps"] = []
+    failed = {item.image: item for item in alerts.run_outcomes(run(93, when, conclusion="failure"), [failed_empty])}
+    assert failed["yamllint"].succeeded is False
 
 
 def test_started_work_still_counts_when_cancelled() -> None:
@@ -175,12 +181,46 @@ def test_mixed_cancelled_run_closes_only_unstarted_image() -> None:
 
 def test_recovered_image_is_not_closed_as_aborted() -> None:
     # Finding: a None streak (the image recovered) was falsy, so a later
-    # close-aborted overwrote the normal recovery close. Membership in streaks
-    # is the test: any surviving outcome is handled by plan().
-    streaks = alerts.failure_streaks([outcome("maven", True, 10, 1)])
-    assert "maven" in streaks and streaks["maven"] is None
-    guarded = [image for image in ("maven",) if image not in streaks]
-    assert guarded == []
+    # close-aborted overwrote the normal recovery close. This drives main() so
+    # the production guard is what is tested, not a copy of it.
+    hours = lambda value: NOW - timedelta(hours=value)  # noqa: E731
+    runs = [{"workflow_runs": [
+        run(1, hours(6), conclusion="cancelled"),
+        run(2, hours(4)),
+    ]}]
+    aborted = job("publish / publish (maven, images/maven, x)", "cancelled", hours(6))
+    aborted["steps"] = []
+    recovered = publish("maven", "success", hours(4))
+    recovered["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = {1: [aborted], 2: [recovered]}
+    issues = [[issue(21, "maven")]]
+
+    def fake_api(*arguments: str) -> object:
+        path = arguments[-1]
+        if "/actions/workflows/build.yaml/runs?" in path:
+            return runs
+        if match := re.search(r"/actions/runs/(\d+)/jobs\?filter=latest", path):
+            return [{"jobs": jobs[int(match.group(1))]}]
+        if "/issues?labels=main-failure&state=all" in path:
+            return issues
+        raise AssertionError(path)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return NOW
+
+    with (
+        patch.dict(alerts.os.environ, {"REPOSITORY": REPOSITORY}),
+        patch.object(alerts, "datetime", FrozenDatetime),
+        patch.object(alerts, "api", fake_api),
+        patch.object(alerts, "apply") as applied,
+    ):
+        alerts.main()
+    actions = applied.call_args.args[0]
+    # The recovery close is the only action; a close-aborted here would duplicate
+    # the comment and overwrite state_reason=completed with not_planned.
+    assert [(action.kind, action.image) for action in actions] == [("close", "maven")]
 
 
 def test_close_unsupported_issue_closes_on_abort() -> None:
