@@ -1,0 +1,26 @@
+diff --git a/Cargo.toml b/Cargo.toml
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -349,7 +349,9 @@ webpki-roots = "1.0.10"
+ which = { version = "8.0.0", default-features = false }
+ yoke = { version = "0.7.4", features = ["derive"] }
+ zeromq = "0.6"
+-zip = { version = "2.4.1", default-features = false, features = ["flate2"] }
++zip.version = "9.0.5" # renovate: datasource=crate depName=zip versioning=semver
++zip.default-features = false
++zip.features = ["deflate-flate2"]
+ 
+ opentelemetry = "0.32.0"
+ opentelemetry-http = "0.32.0"
+diff --git a/cli/tools/desktop.rs b/cli/tools/desktop.rs
+--- a/cli/tools/desktop.rs
++++ b/cli/tools/desktop.rs
+@@ -2269,7 +2269,7 @@
+       // components. Anything that fails this check is a zip-slip attempt
+       // (or a legitimately weird archive we don't want to handle).
+       let Some(rel_path) = entry.enclosed_name() else {
+-        bail!("refusing zip entry with unsafe path: {}", entry.name());
++        bail!("refusing zip entry with unsafe path: {}", entry.name().unwrap_or_default());
+       };
+       // Defence in depth — re-check the components ourselves.
+       if rel_path.components().any(|c| {
