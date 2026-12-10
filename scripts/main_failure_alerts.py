@@ -108,13 +108,12 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
             continue
         if set(conclusions) == {"skipped"}:
             continue
-        # A leg that started no step says nothing about the image. A leg whose
-        # step list is present but empty was never attempted, whatever the run
-        # concluded; so was every leg of a cancelled run. A leg whose steps the
-        # API omitted keeps its conclusion, so a plain build failure still counts.
+        # A leg whose own conclusion is cancelled and whose step list is present
+        # but empty was stopped before it attempted the image, so it is not
+        # evidence. A failed or timed-out leg is evidence whatever its steps look
+        # like, and so is a cancelled leg whose steps the API omitted.
         steps_present = [job["steps"] for job in image_jobs if "steps" in job]
-        never_attempted = bool(steps_present) and not any(steps_present)
-        if never_attempted or (run.get("conclusion") == "cancelled" and not any(steps_present)):
+        if set(conclusions) == {"cancelled"} and steps_present and not any(steps_present):
             continue
         completed = max(timestamp(job.get("completed_at") or run["updated_at"]) for job in image_jobs)
         outcomes.append(
@@ -149,16 +148,6 @@ def aborted_image_jobs(run: dict, jobs: list[dict]) -> set[str]:
         image for image, image_jobs in by_image.items()
         if image_jobs and sum(len(job.get("steps") or []) for job in image_jobs) == 0
     }
-
-
-def aborted_job_images(jobs: list[dict]) -> set[str]:
-    """Images whose jobs appear in a run that never started any of their steps."""
-    images: set[str] = set()
-    for job in jobs:
-        match = IMAGE_JOB.match(job["name"])
-        if match:
-            images.add(match.group(1).strip())
-    return images
 
 
 def failure_streaks(outcomes: list[Outcome]) -> dict[str, list[Outcome] | None]:
