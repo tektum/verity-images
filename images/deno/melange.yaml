@@ -41,7 +41,7 @@ pipeline:
       expected-commit: 2dd4b99cebf52880ce1a8549fb4bdb2b5850335f
   - uses: patch
     with:
-      patches: rand-pin-bump.patch hickory-0.26.patch rustls-zip-bump.patch
+      patches: rand-pin-bump.patch hickory-0.26.patch zip-bump.patch
   - runs: |
       cargo update -p rand@0.8.5 --precise 0.8.6 # renovate: datasource=crate depName=rand versioning=semver
       cargo update -p quinn-proto --precise 0.11.18 # renovate: datasource=crate depName=quinn-proto versioning=semver
