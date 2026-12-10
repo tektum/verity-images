@@ -1,6 +1,6 @@
 package:
   name: verity-argocd
-  version: "3.5.10"  # renovate: datasource=github-releases depName=argoproj/argo-cd
+  version: "3.5.12"  # renovate: datasource=github-releases depName=argoproj/argo-cd
   epoch: 0
   description: Declarative GitOps continuous delivery controller.
   copyright:
@@ -51,7 +51,7 @@ pipeline:
     with:
       repository: https://github.com/argoproj/argo-cd
       tag: v${{package.version}}
-      expected-commit: 9f26424eebe5c2e719a1528b576bcd42a018e641
+      expected-commit: 525493d7d7e1851f47830221177c1b3a3f9a3404
 
   - uses: git-checkout
     with:
