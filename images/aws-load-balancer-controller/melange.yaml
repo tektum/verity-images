@@ -2,7 +2,10 @@ package:
   name: verity-aws-load-balancer-controller
   # yamllint disable-line rule:line-length
   version: "3.6.3"  # renovate: datasource=github-releases depName=kubernetes-sigs/aws-load-balancer-controller extractVersion=^v(?<version>.+)$
-  epoch: 0
+  # r1 republishes the unchanged 3.6.3 recipe: the 2026-11-25 main build passed the
+  # scan gate and both smoke tests, then failed only while persisting the build
+  # provenance attestation, so the catalog still points at the older digest.
+  epoch: 1
   description: AWS Load Balancer Controller for Kubernetes
   copyright:
     - license: Apache-2.0
