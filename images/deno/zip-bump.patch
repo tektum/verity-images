@@ -12,3 +12,15 @@ diff --git a/Cargo.toml b/Cargo.toml
  
  opentelemetry = "0.32.0"
  opentelemetry-http = "0.32.0"
+diff --git a/cli/tools/desktop.rs b/cli/tools/desktop.rs
+--- a/cli/tools/desktop.rs
++++ b/cli/tools/desktop.rs
+@@ -2269,7 +2269,7 @@
+       // components. Anything that fails this check is a zip-slip attempt
+       // (or a legitimately weird archive we don't want to handle).
+       let Some(rel_path) = entry.enclosed_name() else {
+-        bail!("refusing zip entry with unsafe path: {}", entry.name());
++        bail!("refusing zip entry with unsafe path: {}", entry.name().unwrap_or_default());
+       };
+       // Defence in depth — re-check the components ourselves.
+       if rel_path.components().any(|c| {
