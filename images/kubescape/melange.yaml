@@ -32,6 +32,11 @@ environment:
       - python3
   environment:
     CGO_ENABLED: "0"
+    # The main build failed on 2026-11-24 with sum.golang.org HTTP/2 stream
+    # INTERNAL_ERROR while go/remediate verified checksum tiles. Force the
+    # checksum and module fetches onto HTTP/1.1, as images/grafana does for the
+    # same failure; verification against the checksum database stays enabled.
+    GODEBUG: http2client=0
     GOTOOLCHAIN: local
 
 pipeline:
