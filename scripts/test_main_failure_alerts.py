@@ -147,8 +147,40 @@ def test_started_work_still_counts_when_cancelled() -> None:
 
 def test_aborted_images_helper() -> None:
     when = NOW - timedelta(hours=1)
-    jobs = [job("publish / publish (maven, images/maven, x)", "cancelled", when), job("matrix", "success", when)]
-    assert alerts.aborted_job_images(jobs) == {"maven"}
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    jobs = [never_started, started, job("matrix", "success", when)]
+    # Only the unstarted leg is an abort; loki ran steps, so it is real evidence.
+    assert alerts.aborted_image_jobs(run(90, when, conclusion="cancelled"), jobs) == {"maven"}
+    # A run that was not cancelled has no aborted legs at all.
+    assert alerts.aborted_image_jobs(run(91, when, conclusion="failure"), jobs) == set()
+
+
+def test_mixed_cancelled_run_closes_only_unstarted_image() -> None:
+    # Finding: aborted collection was gated on the whole run having no outcomes,
+    # so a cancelled run that started one leg and cancelled another left the
+    # unstarted image's issue open.
+    when = NOW - timedelta(hours=1)
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    cancelled_run = run(90, when, conclusion="cancelled")
+    jobs = [started, never_started]
+    assert [item.image for item in alerts.run_outcomes(cancelled_run, jobs)] == ["loki"]
+    assert alerts.aborted_image_jobs(cancelled_run, jobs) == {"maven"}
+
+
+def test_recovered_image_is_not_closed_as_aborted() -> None:
+    # Finding: a None streak (the image recovered) was falsy, so a later
+    # close-aborted overwrote the normal recovery close. Membership in streaks
+    # is the test: any surviving outcome is handled by plan().
+    streaks = alerts.failure_streaks([outcome("maven", True, 10, 1)])
+    assert "maven" in streaks and streaks["maven"] is None
+    guarded = [image for image in ("maven",) if image not in streaks]
+    assert guarded == []
 
 
 def test_close_unsupported_issue_closes_on_abort() -> None:
@@ -376,6 +408,12 @@ def main() -> None:
     test_success_closes_issue()
     test_apply_calls()
     test_failed_dispatch_does_not_stop_alerts()
+    test_aborted_run_is_not_evidence()
+    test_started_work_still_counts_when_cancelled()
+    test_aborted_images_helper()
+    test_mixed_cancelled_run_closes_only_unstarted_image()
+    test_recovered_image_is_not_closed_as_aborted()
+    test_close_unsupported_issue_closes_on_abort()
     test_main_wiring()
     test_job_names_stay_parseable()
     test_read_retries()

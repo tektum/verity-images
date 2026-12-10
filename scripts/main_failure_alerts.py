@@ -108,9 +108,13 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
             continue
         if set(conclusions) == {"skipped"}:
             continue
-        steps = sum(len(job.get("steps") or []) for job in image_jobs)
-        aborted = run.get("conclusion") == "cancelled" and steps == 0
-        if aborted:
+        # A leg that started no step says nothing about the image. A leg whose
+        # step list is present but empty was never attempted, whatever the run
+        # concluded; so was every leg of a cancelled run. A leg whose steps the
+        # API omitted keeps its conclusion, so a plain build failure still counts.
+        steps_present = [job["steps"] for job in image_jobs if "steps" in job]
+        never_attempted = bool(steps_present) and not any(steps_present)
+        if never_attempted or (run.get("conclusion") == "cancelled" and not any(steps_present)):
             continue
         completed = max(timestamp(job.get("completed_at") or run["updated_at"]) for job in image_jobs)
         outcomes.append(
@@ -125,6 +129,26 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
             )
         )
     return outcomes
+
+
+def aborted_image_jobs(run: dict, jobs: list[dict]) -> set[str]:
+    """Images a cancelled run listed but never started a step for.
+
+    Per image, not per run: a cancelled run can start some matrix legs and
+    cancel the rest, and only the unstarted ones are artefacts. A leg whose
+    jobs carry any steps is real evidence and stays with run_outcomes.
+    """
+    if run.get("conclusion") != "cancelled":
+        return set()
+    by_image: dict[str, list[dict]] = {}
+    for job in jobs:
+        match = IMAGE_JOB.match(job["name"])
+        if match:
+            by_image.setdefault(match.group(1).strip(), []).append(job)
+    return {
+        image for image, image_jobs in by_image.items()
+        if image_jobs and sum(len(job.get("steps") or []) for job in image_jobs) == 0
+    }
 
 
 def aborted_job_images(jobs: list[dict]) -> set[str]:
@@ -320,8 +344,7 @@ def main() -> None:
         jobs = read_pages(f"repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
         flat = [job for page in jobs for job in page["jobs"]]
         results = run_outcomes(run, flat)
-        if run.get("conclusion") == "cancelled" and not results:
-            aborted_images |= aborted_job_images(flat)
+        aborted_images |= aborted_image_jobs(run, flat)
         outcomes += results
     streaks = failure_streaks(outcomes)
     latest = {outcome.image: outcome for outcome in sorted(outcomes, key=lambda item: (item.completed_at, item.run_id))}
@@ -332,9 +355,11 @@ def main() -> None:
     # instead of leaving a red issue for a build that was not attempted.
     for image in sorted(aborted_images):
         issue = issues.get(image)
-        # streaks only holds images with surviving outcomes; a None streak means
-        # a later run succeeded, which the normal close path already handles.
-        if issue is None or issue["state"] != "open" or streaks.get(image):
+        # Any surviving outcome for the image is handled by plan(): a failure
+        # streak keeps the issue open, a success closes it with the recovery
+        # comment. streaks holds the image in both cases, so membership, not
+        # truthiness, is the test: streaks[image] is None when it recovered.
+        if issue is None or issue["state"] != "open" or image in streaks:
             continue
         actions.append(Action("close-aborted", image, issue["number"]))
     failing = sorted(image for image, streak in streaks.items() if streak)
