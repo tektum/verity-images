@@ -120,6 +120,115 @@ def test_job_level_outcomes() -> None:
     assert outcomes["loki"].run_id == 77 and outcomes["loki"].run_url.endswith("/77")
 
 
+def test_aborted_run_is_not_evidence() -> None:
+    when = NOW - timedelta(hours=1)
+    # The real shape of run 47543927885: the run was cancelled and these rows
+    # never started a step. They must not open or sustain an issue.
+    zero_step = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, A long descr...",
+                    "cancelled", when)
+    zero_step["steps"] = []
+    real_failure = publish("loki", "failure", when)
+    real_failure["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = [zero_step, real_failure]
+    for run_conclusion in ("cancelled", "success"):
+        outcomes = {item.image: item for item in alerts.run_outcomes(run(88, when, conclusion=run_conclusion), jobs)}
+        assert "yamllint" not in outcomes, run_conclusion
+        assert outcomes["loki"].succeeded is False
+    # A failed leg is evidence even with an empty step list: the conclusion is
+    # what the build reported. Dropping it would silence a real failure.
+    failed_empty = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, x)", "failure", when)
+    failed_empty["steps"] = []
+    failed = {item.image: item for item in alerts.run_outcomes(run(93, when, conclusion="failure"), [failed_empty])}
+    assert failed["yamllint"].succeeded is False
+
+
+def test_started_work_still_counts_when_cancelled() -> None:
+    when = NOW - timedelta(hours=1)
+    # A leg that ran steps and was then cancelled is a real failure, not an abort.
+    stopped = publish("yamllint", "cancelled", when)
+    stopped["steps"] = [{"name": "build", "status": "completed"}, {"name": "publish", "status": "cancelled"}]
+    outcomes = [item.image for item in alerts.run_outcomes(run(89, when, conclusion="cancelled"), [stopped])]
+    assert outcomes == ["yamllint"]
+
+
+def test_aborted_images_helper() -> None:
+    when = NOW - timedelta(hours=1)
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    jobs = [never_started, started, job("matrix", "success", when)]
+    # Only the unstarted leg is an abort; loki ran steps, so it is real evidence.
+    assert alerts.aborted_image_jobs(run(90, when, conclusion="cancelled"), jobs) == {"maven"}
+    # A run that was not cancelled has no aborted legs at all.
+    assert alerts.aborted_image_jobs(run(91, when, conclusion="failure"), jobs) == set()
+
+
+def test_mixed_cancelled_run_closes_only_unstarted_image() -> None:
+    # Finding: aborted collection was gated on the whole run having no outcomes,
+    # so a cancelled run that started one leg and cancelled another left the
+    # unstarted image's issue open.
+    when = NOW - timedelta(hours=1)
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    cancelled_run = run(90, when, conclusion="cancelled")
+    jobs = [started, never_started]
+    assert [item.image for item in alerts.run_outcomes(cancelled_run, jobs)] == ["loki"]
+    assert alerts.aborted_image_jobs(cancelled_run, jobs) == {"maven"}
+
+
+def test_recovered_image_is_not_closed_as_aborted() -> None:
+    # Finding: a None streak (the image recovered) was falsy, so a later
+    # close-aborted overwrote the normal recovery close. This drives main() so
+    # the production guard is what is tested, not a copy of it.
+    hours = lambda value: NOW - timedelta(hours=value)  # noqa: E731
+    runs = [{"workflow_runs": [
+        run(1, hours(6), conclusion="cancelled"),
+        run(2, hours(4)),
+    ]}]
+    aborted = job("publish / publish (maven, images/maven, x)", "cancelled", hours(6))
+    aborted["steps"] = []
+    recovered = publish("maven", "success", hours(4))
+    recovered["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = {1: [aborted], 2: [recovered]}
+    issues = [[issue(21, "maven")]]
+
+    def fake_api(*arguments: str) -> object:
+        path = arguments[-1]
+        if "/actions/workflows/build.yaml/runs?" in path:
+            return runs
+        if match := re.search(r"/actions/runs/(\d+)/jobs\?filter=latest", path):
+            return [{"jobs": jobs[int(match.group(1))]}]
+        if "/issues?labels=main-failure&state=all" in path:
+            return issues
+        raise AssertionError(path)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return NOW
+
+    with (
+        patch.dict(alerts.os.environ, {"REPOSITORY": REPOSITORY}),
+        patch.object(alerts, "datetime", FrozenDatetime),
+        patch.object(alerts, "api", fake_api),
+        patch.object(alerts, "apply") as applied,
+    ):
+        alerts.main()
+    actions = applied.call_args.args[0]
+    # The recovery close is the only action; a close-aborted here would duplicate
+    # the comment and overwrite state_reason=completed with not_planned.
+    assert [(action.kind, action.image) for action in actions] == [("close", "maven")]
+
+
+def test_close_unsupported_issue_closes_on_abort() -> None:
+    # No surviving outcome for maven (its only run was aborted) but an open issue.
+    streaks = alerts.failure_streaks([])
+    assert alerts.plan(streaks, {"maven": issue(21, "maven")}, NOW) == []
+
+
 def test_threshold_and_age() -> None:
     two = [outcome("temporal", False, 6, 1), outcome("temporal", False, 3, 2)]
     streaks = alerts.failure_streaks(two)
@@ -339,6 +448,12 @@ def main() -> None:
     test_success_closes_issue()
     test_apply_calls()
     test_failed_dispatch_does_not_stop_alerts()
+    test_aborted_run_is_not_evidence()
+    test_started_work_still_counts_when_cancelled()
+    test_aborted_images_helper()
+    test_mixed_cancelled_run_closes_only_unstarted_image()
+    test_recovered_image_is_not_closed_as_aborted()
+    test_close_unsupported_issue_closes_on_abort()
     test_main_wiring()
     test_job_names_stay_parseable()
     test_read_retries()
