@@ -1,6 +1,6 @@
 package:
   name: envoy-gateway-src
-  version: "1.10.0"  # renovate: datasource=github-releases depName=envoyproxy/gateway
+  version: "1.10.1"  # renovate: datasource=github-releases depName=envoyproxy/gateway
   epoch: 2
   description: Envoy Gateway controller and egctl
   copyright:
@@ -29,7 +29,7 @@ pipeline:
     with:
       repository: https://github.com/envoyproxy/gateway
       tag: v${{package.version}}
-      expected-commit: 02e9f89d1c1dc16b723de48fa3289dfa413a6e01
+      expected-commit: e2c83b25ec870dfaec99f116ef971ddc08c8b075
   - uses: go/remediate
     with:
       modroot: .
@@ -40,7 +40,7 @@ pipeline:
         go build -mod=readonly -trimpath \
           -ldflags="-s -w \
             -X ${vp}.envoyGatewayVersion=v${{package.version}} \
-            -X ${vp}.gitCommitID=02e9f89d1c1dc16b723de48fa3289dfa413a6e01" \
+            -X ${vp}.gitCommitID=e2c83b25ec870dfaec99f116ef971ddc08c8b075" \
           -o "${{targets.destdir}}/usr/local/bin/$cmd" ./cmd/$cmd
       done
       install -Dm644 LICENSE \
