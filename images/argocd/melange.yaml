@@ -1,7 +1,9 @@
 package:
   name: verity-argocd
   version: "3.5.12"  # renovate: datasource=github-releases depName=argoproj/argo-cd
-  epoch: 0
+  # r1 rebuilds the same upstream release with the go-1.27 toolchain, whose
+  # 1.27.5 standard library carries the fix for GO-2026-7038 (CVE-2026-97050).
+  epoch: 1
   description: Declarative GitOps continuous delivery controller.
   copyright:
     - license: Apache-2.0
@@ -35,7 +37,7 @@ environment:
       - busybox
       - ca-certificates-bundle
       - git
-      - go-1.26
+      - go-1.27
       - nodejs-23
       - python3
       - corepack
@@ -179,7 +181,7 @@ pipeline:
       "${{targets.destdir}}/usr/bin/helm" version | grep -F 'GitTreeState:"dirty"'
       "${{targets.destdir}}/usr/bin/git-lfs" version | grep -F 'git-lfs/3.7.1 ('
       git_lfs_build_info=$(go version -m "${{targets.destdir}}/usr/bin/git-lfs")
-      printf '%s\n' "$git_lfs_build_info" | grep -F 'go1.26.'
+      printf '%s\n' "$git_lfs_build_info" | grep -F 'go1.27.'
       for module_floor in \
         golang.org/x/net=${{vars.x-net-floor}} \
         golang.org/x/text=${{vars.x-text-floor}}; do
