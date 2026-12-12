@@ -1,7 +1,7 @@
 package:
   name: verity-frp
   # yamllint disable-line rule:line-length
-  version: "0.72.0"  # renovate: datasource=github-releases depName=fatedier/frp versioning=regex:^(?<major>0)\.(?<minor>72)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "0.72.1"  # renovate: datasource=github-releases depName=fatedier/frp versioning=regex:^(?<major>0)\.(?<minor>72)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Fast reverse proxy server and client for exposing services behind NAT
   copyright:
@@ -19,7 +19,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: bafec21abce5f91ae4a05b4bd19c55543c263128
+  source-commit: e5b06c767f624883bfde83313ff244100d73630b
 
 environment:
   contents:
