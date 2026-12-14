@@ -1,7 +1,7 @@
 package:
   name: verity-grafana-image-renderer
   # yamllint disable-line rule:line-length
-  version: "5.12.12"  # renovate: datasource=github-tags depName=grafana/grafana-image-renderer versioning=regex:^v?(?<major>5)\.(?<minor>12)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "5.12.15"  # renovate: datasource=github-tags depName=grafana/grafana-image-renderer versioning=regex:^v?(?<major>5)\.(?<minor>12)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Grafana image renderer service that drives a headless Chromium
   copyright:
@@ -17,7 +17,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: 0dc99f1b060b341a226d181eb53dfc238d2a0f13
+  source-commit: ea368053c877aa53bf371bb040421c40daae5d7f
 
 environment:
   contents:
