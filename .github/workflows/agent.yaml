@@ -11,8 +11,9 @@ name: Maintenance agent
 #            the blocked-upstream issue, the needs-owner label, or one rebuild
 #            of an unchanged stream with the app token.
 #
-# Nothing here approves or merges: branch protection, the merge queue and the
-# review bots stay the gate.
+# Nothing here approves or merges. bot-pr-approve.yaml, which has no model,
+# approves a small fix that stays inside one image; branch protection, the
+# required checks and the merge queue stay the gate.
 #
 # The model is configured without a code change:
 #   secret AGENT_API_KEY       key for the model API
