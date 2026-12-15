@@ -29,6 +29,17 @@ package:
 vars:
   # yamllint disable-line rule:line-length
   upstream-version: 11.0.1  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
+  # The SDK archive still ships System.Text.Json 10.0.10 in the net472 dotnet-format
+  # build host, which the Razor and StaticWebAssets net472 task directories symlink.
+  # Overlay the fixed net462 NuGet assembly and its binding redirect.
+  # yamllint disable-line rule:line-length
+  system-text-json-version: "10.0.16"  # renovate: datasource=nuget depName=System.Text.Json
+  # yamllint disable-line rule:line-length
+  system-text-encodings-web-version: "10.0.16"  # renovate: datasource=nuget depName=System.Text.Encodings.Web
+  # yamllint disable-line rule:line-length
+  system-io-pipelines-version: "10.0.16"  # renovate: datasource=nuget depName=System.IO.Pipelines
+  # yamllint disable-line rule:line-length
+  microsoft-bcl-asyncinterfaces-version: "10.0.16"  # renovate: datasource=nuget depName=Microsoft.Bcl.AsyncInterfaces
 
 environment:
   contents:
@@ -39,9 +50,34 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wget
 
 pipeline:
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://api.nuget.org/v3-flatcontainer/system.text.json/${{vars.system-text-json-version}}/system.text.json.${{vars.system-text-json-version}}.nupkg
+      expected-sha256: 017dfc648fb2acd4d3d0e9e650a43725fdbedf2cd3cef9ce07da4246a9eee5ed
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://api.nuget.org/v3-flatcontainer/system.text.encodings.web/${{vars.system-text-encodings-web-version}}/system.text.encodings.web.${{vars.system-text-encodings-web-version}}.nupkg
+      expected-sha256: fe42ab593dd56a97ccca21b9d9cf7d372387ffcab1eb790222d83ca95f62a553
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://api.nuget.org/v3-flatcontainer/system.io.pipelines/${{vars.system-io-pipelines-version}}/system.io.pipelines.${{vars.system-io-pipelines-version}}.nupkg
+      expected-sha256: 8dde2b09afda3d8f30f1dd5057109e9137f2cf575639d9c968ee3391a78237b3
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://api.nuget.org/v3-flatcontainer/microsoft.bcl.asyncinterfaces/${{vars.microsoft-bcl-asyncinterfaces-version}}/microsoft.bcl.asyncinterfaces.${{vars.microsoft-bcl-asyncinterfaces-version}}.nupkg
+      expected-sha256: bde6e975da89d97dbaa3d049219b63c2f64c5625ab91fb20f3dfaf9bcff75ff8
+      extract: false
   - runs: |
       # The sha512 values come from the official release metadata of this exact version:
       # https://builds.dotnet.microsoft.com/dotnet/release-metadata/11.0/releases.json
@@ -74,6 +110,18 @@ pipeline:
       # The optional LTTng tracing provider links liblttng-ust.so.0, which Wolfi does not ship. It only loads
       # when LTTng tracing is enabled explicitly, so it is dropped instead of pulling a tracing stack in.
       find "${{targets.destdir}}/usr/share/dotnet" -name libcoreclrtraceptprovider.so -delete
+      dotnet="${{targets.destdir}}/usr/share/dotnet"
+      buildhost="$dotnet/sdk/${{package.version}}/DotnetTools/dotnet-format/BuildHost-net472"
+      unzip -p "system.text.json.${{vars.system-text-json-version}}.nupkg" \
+        lib/net462/System.Text.Json.dll > "$buildhost/System.Text.Json.dll"
+      unzip -p "system.text.encodings.web.${{vars.system-text-encodings-web-version}}.nupkg" \
+        lib/net462/System.Text.Encodings.Web.dll > "$buildhost/System.Text.Encodings.Web.dll"
+      unzip -p "system.io.pipelines.${{vars.system-io-pipelines-version}}.nupkg" \
+        lib/net462/System.IO.Pipelines.dll > "$buildhost/System.IO.Pipelines.dll"
+      unzip -p "microsoft.bcl.asyncinterfaces.${{vars.microsoft-bcl-asyncinterfaces-version}}.nupkg" \
+        lib/net462/Microsoft.Bcl.AsyncInterfaces.dll > "$buildhost/Microsoft.Bcl.AsyncInterfaces.dll"
+      config="$buildhost/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.exe.config"
+      sed -i 's|10.0.0.10"|10.0.0.16"|g' "$config"
       ln -s ../share/dotnet/dotnet "${{targets.destdir}}/usr/bin/dotnet"
 
 test:
