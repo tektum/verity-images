@@ -29,6 +29,18 @@ package:
 vars:
   # yamllint disable-line rule:line-length
   upstream-version: 10.0.16  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  # Newer NuGet builds of the assemblies the SDK archive bundles at vulnerable
+  # versions. Each version is tracked independently by Renovate.
+  # yamllint disable-line rule:line-length
+  system-text-json-version: "10.0.16"  # renovate: datasource=nuget depName=System.Text.Json
+  # yamllint disable-line rule:line-length
+  system-text-encodings-web-version: "10.0.16"  # renovate: datasource=nuget depName=System.Text.Encodings.Web
+  # yamllint disable-line rule:line-length
+  system-io-pipelines-version: "10.0.16"  # renovate: datasource=nuget depName=System.IO.Pipelines
+  # yamllint disable-line rule:line-length
+  microsoft-bcl-asyncinterfaces-version: "10.0.16"  # renovate: datasource=nuget depName=Microsoft.Bcl.AsyncInterfaces
+  # yamllint disable-line rule:line-length
+  microsoft-bcl-cryptography-version: "10.0.16"  # renovate: datasource=nuget depName=Microsoft.Bcl.Cryptography
 
 environment:
   contents:
@@ -39,6 +51,7 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wget
 
 pipeline:
@@ -75,6 +88,95 @@ pipeline:
       # when LTTng tracing is enabled explicitly, so it is dropped instead of pulling a tracing stack in.
       find "${{targets.destdir}}/usr/share/dotnet" -name libcoreclrtraceptprovider.so -delete
       ln -s ../share/dotnet/dotnet "${{targets.destdir}}/usr/bin/dotnet"
+
+  - name: Replace vulnerable bundled NuGet assemblies
+    runs: |
+      # The SDK archive bundles dotnet-format's net472 BuildHost and dotnet-user-jwts with
+      # System.Text.Json and Microsoft.Bcl.Cryptography builds that predate the 2026-12-08
+      # fixes. Replace them with the fixed official NuGet packages, verifying each package's
+      # sha512 from nuget.org, and keep the BuildHost binding redirects and deps.json in step.
+      work=$(mktemp -d)
+      dotnet="${{targets.destdir}}/usr/share/dotnet"
+      build_host="$dotnet/sdk/${{package.version}}/DotnetTools/dotnet-format/BuildHost-net472"
+      test -d "$build_host"
+      jwts_any=$(
+        find "$dotnet/sdk/${{package.version}}/DotnetTools/dotnet-user-jwts" \
+          -type d -path '*/tools/net10.0/any' | head -n 1
+      )
+      test -n "$jwts_any"
+      wget -q --tries=3 --timeout=60 -O "$work/system.text.json.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/system.text.json/${{vars.system-text-json-version}}/system.text.json.${{vars.system-text-json-version}}.nupkg"
+      printf '%s  %s\n' \
+        9648350a4f8d20f5dd85deeeee47b4c75c0f90ebe08c4f1260574e93df5724f139f07e5ea583db867d7b56274698ab69e5788de60e3eb4321bac42984a6bcecf \
+        "$work/system.text.json.nupkg" | sha512sum -c -
+      wget -q --tries=3 --timeout=60 -O "$work/system.text.encodings.web.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/system.text.encodings.web/${{vars.system-text-encodings-web-version}}/system.text.encodings.web.${{vars.system-text-encodings-web-version}}.nupkg"
+      printf '%s  %s\n' \
+        af0168ee111646e351a208f6b45cee63bf74bb02ad284eed0996b4aa6ea15632ccd5ceea95c4aeaf1f45032bbe95b4c7081d0aa37ce3d2e36d2d76a4d4c230d6 \
+        "$work/system.text.encodings.web.nupkg" | sha512sum -c -
+      wget -q --tries=3 --timeout=60 -O "$work/system.io.pipelines.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/system.io.pipelines/${{vars.system-io-pipelines-version}}/system.io.pipelines.${{vars.system-io-pipelines-version}}.nupkg"
+      printf '%s  %s\n' \
+        5f656b1c30541f2db8d7d550768a2c690f87d797d3d2401a612e364424cd4ff735e23c98cd33a7cba3d720bc7dcde1b9b5b5ecc94f5f21bf52ff107771db92ac \
+        "$work/system.io.pipelines.nupkg" | sha512sum -c -
+      wget -q --tries=3 --timeout=60 -O "$work/microsoft.bcl.asyncinterfaces.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.asyncinterfaces/${{vars.microsoft-bcl-asyncinterfaces-version}}/microsoft.bcl.asyncinterfaces.${{vars.microsoft-bcl-asyncinterfaces-version}}.nupkg"
+      printf '%s  %s\n' \
+        79b629dd993befe48d07c85150ab7c456a9d5953f38f90c7ca1576af5fdffc913018fd700902b0cf2869faa64da2f686173fcbe6ccf6cae3f37b1050fd69fda3 \
+        "$work/microsoft.bcl.asyncinterfaces.nupkg" | sha512sum -c -
+      unzip -q -j -o "$work/system.text.json.nupkg" lib/net462/System.Text.Json.dll -d "$build_host"
+      unzip -q -j -o "$work/system.text.encodings.web.nupkg" lib/net462/System.Text.Encodings.Web.dll -d "$build_host"
+      unzip -q -j -o "$work/system.io.pipelines.nupkg" lib/net462/System.IO.Pipelines.dll -d "$build_host"
+      unzip -q -j -o "$work/microsoft.bcl.asyncinterfaces.nupkg" \
+        lib/net462/Microsoft.Bcl.AsyncInterfaces.dll -d "$build_host"
+      wget -q --tries=3 --timeout=60 -O "$work/microsoft.bcl.cryptography.nupkg" \
+        "https://api.nuget.org/v3-flatcontainer/microsoft.bcl.cryptography/${{vars.microsoft-bcl-cryptography-version}}/microsoft.bcl.cryptography.${{vars.microsoft-bcl-cryptography-version}}.nupkg"
+      printf '%s  %s\n' \
+        5063759ff00818efd431826b74353f5808893118d250602d27e6b76e59acfcf9306cf2c29f721f262b081a751be68b4f9904c8bdf9934833e9245b54d0a35a8a \
+        "$work/microsoft.bcl.cryptography.nupkg" | sha512sum -c -
+      unzip -q -j -o "$work/microsoft.bcl.cryptography.nupkg" lib/net10.0/Microsoft.Bcl.Cryptography.dll -d "$jwts_any"
+      old_hash='sha512-LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8Vee'
+      old_hash="$old_hash"'xFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw=='
+      new_hash='sha512-UGN1n/AIGO/UMYJrdDU/WAiJMRjSUGAtJ+a3blms/PkwbPLCn3If'
+      new_hash="$new_hash"'JisIGnUb5otPmQTIvfmTSDPpJFtU0KNaig=='
+      sed -i \
+        -e 's|Microsoft\.Bcl\.Cryptography/10\.0\.2|Microsoft.Bcl.Cryptography/10.0.16|g' \
+        -e 's|"Microsoft\.Bcl\.Cryptography": "10\.0\.2"|"Microsoft.Bcl.Cryptography": "10.0.16"|g' \
+        -e 's|"assemblyVersion": "10\.0\.0\.2"|"assemblyVersion": "10.0.0.16"|g' \
+        -e 's|"fileVersion": "10\.0\.225\.61305"|"fileVersion": "10.0.1626.57010"|g' \
+        -e "s|$old_hash|$new_hash|g" \
+        -e 's|microsoft\.bcl\.cryptography/10\.0\.2|microsoft.bcl.cryptography/10.0.16|g' \
+        -e 's|microsoft\.bcl\.cryptography\.10\.0\.2\.nupkg\.sha512|microsoft.bcl.cryptography.10.0.16.nupkg.sha512|g' \
+        "$jwts_any/dotnet-user-jwts.deps.json"
+      sed -i -e 's/10\.0\.0\.1"/10.0.0.16"/g' \
+        "$build_host/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.exe.config"
+      # The refreshed BuildHost assemblies carry 10.0.0.16, so redirect the older
+      # references from BuildHost.exe and Contracts.dll to those assemblies too.
+      config="$build_host/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.exe.config"
+      rewritten="$work/BuildHost.exe.config"
+      while IFS= read -r line || [ -n "$line" ]; do
+        case "$line" in
+          *"</runtime>"*)
+            cat >> "$rewritten" <<'EOF'
+          <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
+            <dependentAssembly>
+              <assemblyIdentity name="System.IO.Pipelines" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+              <bindingRedirect oldVersion="0.0.0.0-10.0.0.16" newVersion="10.0.0.16" />
+            </dependentAssembly>
+          </assemblyBinding>
+          <assemblyBinding xmlns="urn:schemas-microsoft-com:asm.v1">
+            <dependentAssembly>
+              <assemblyIdentity name="System.Text.Encodings.Web" publicKeyToken="cc7b13ffcd2ddd51" culture="neutral" />
+              <bindingRedirect oldVersion="0.0.0.0-10.0.0.16" newVersion="10.0.0.16" />
+            </dependentAssembly>
+          </assemblyBinding>
+      EOF
+            ;;
+        esac
+        printf '%s\n' "$line" >> "$rewritten"
+      done < "$config"
+      mv "$rewritten" "$config"
+      rm -rf "$work"
 
 test:
   pipeline:
