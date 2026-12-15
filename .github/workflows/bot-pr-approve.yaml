@@ -63,7 +63,8 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          PR_NUMBER=$(gh api "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&state=open" \
+          PR_NUMBER=$(gh api \
+            "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
             --jq '.[0].number')
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
