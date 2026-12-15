@@ -116,7 +116,9 @@ pipeline:
       # pnpm directly, so enable the Corepack shims first.
       corepack enable
       make build
-      rm -rf third_party/loki third_party/tempo
+      # nx leaves its .nx cache with permissions melange cannot read when it
+      # saves workspace xattrs, which fails the package after a good build.
+      rm -rf .nx third_party/loki third_party/tempo
   - name: Package
     runs: |
       install -d "${{targets.destdir}}/usr/bin"
