@@ -8,8 +8,8 @@ name: Maintenance agent
 #            holds the key. It leaves a patch and an outcome file.
 #   publish  has no model. It checks the outcome, refuses a patch that leaves
 #            images/, packages/ or patched/, and then opens the pull request,
-#            the blocked-upstream issue, or the needs-owner label with the app
-#            token.
+#            the blocked-upstream issue, the needs-owner label, or one rebuild
+#            of an unchanged stream with the app token.
 #
 # Nothing here approves or merges: branch protection, the merge queue and the
 # review bots stay the gate.
@@ -298,12 +298,14 @@ jobs:
           path: ${{ runner.temp }}/outcome
 
       # No workflows permission: a published patch cannot change workflow files.
+      # actions: write starts the rebuild of one stream from main.
       - name: Create publish token
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
         with:
           app-id: ${{ secrets.APP_ID }}
           private-key: ${{ secrets.APP_PEM }}
+          permission-actions: write
           permission-contents: write
           permission-issues: write
           permission-pull-requests: write

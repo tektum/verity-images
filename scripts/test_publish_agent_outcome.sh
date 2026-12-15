@@ -15,6 +15,7 @@ case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
+  "api --paginate") printf '%s\n' "${GH_COMMENTS:-}" ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
 EOF
@@ -96,7 +97,7 @@ rejected "free-form title" "semantic commit subject"
 jq -c '.pr_title = "fix(demo): a\nb"' <<<"$fix" > "$work/out/outcome.json"
 rejected "two-line title" "semantic commit subject"
 printf '%s\n' '{"outcome":"merge","comment":"x"}' > "$work/out/outcome.json"
-rejected "unknown outcome" "outcome fix, blocked, owner or pending"
+rejected "unknown outcome" "outcome fix, blocked, owner, pending or rebuild"
 jq -c 'del(.pr_body)' <<<"$fix" > "$work/out/outcome.json"
 rejected "first-run fix without a body" "a fix needs pr_body"
 
@@ -130,6 +131,23 @@ printf '%s\n' '{"outcome":"pending","comment":"Already fixed by #7, in the merge
 publish
 [[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
 grep -Fxq 'Already fixed by #7, in the merge queue.' "$GH_COMMENT"
+
+# A pipeline fault rebuilds the stream from main once; the second request goes to an owner.
+rebuild='{"outcome":"rebuild","comment":"The publish job never got a runner.","stream":"openjdk@25-jre"}'
+printf '%s\n' "$rebuild" > "$work/out/outcome.json"
+publish
+diff <(printf '%s\n' 'workflow run build.yaml --repo owner/repo --ref main -f image=openjdk@25-jre') \
+  <(grep -Ev '^(issue comment|api) ' "$GH_LOG")
+grep -Fxq '<!-- agent-rebuild -->' "$GH_COMMENT"
+GH_COMMENTS=$'earlier\n<!-- agent-rebuild -->' publish
+diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') \
+  <(grep -Ev '^(issue comment|api) ' "$GH_LOG")
+if grep -Fq '<!-- agent-rebuild -->' "$GH_COMMENT"; then
+  printf 'the owner hand-off repeated the rebuild marker\n' >&2
+  exit 1
+fi
+jq -c '.stream = "openjdk@25 -f ref=evil"' <<<"$rebuild" > "$work/out/outcome.json"
+rejected "stream with extra arguments" "stream is not NAME@VERSION"
 
 # A retry revises the pull request in place. The branch below stands for the pull request, number 7.
 branch=agent/issue-42-1001
@@ -180,6 +198,8 @@ cp "$work/good.patch" "$work/out/changes.patch"
 retry_rejected "patch from the wrong base" "error:"
 printf '%s\n' '{"outcome":"pending","comment":"Already fixed."}' > "$work/out/outcome.json"
 retry_rejected "retry pending" "pending is not allowed on a retry"
+printf '%s\n' "$rebuild" > "$work/out/outcome.json"
+retry_rejected "retry rebuild" "rebuild is not allowed on a retry"
 cp "$work/retry.patch" "$work/out/changes.patch"
 jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$retryfix" > "$work/out/outcome.json"
 

@@ -6,7 +6,7 @@
 # A retry revises a pull request the agent already opened. It is on when PR_NUMBER
 # is set, and PR_BRANCH must then be that pull request's agent branch. A fix goes
 # onto that branch as a new commit (never a force-push); blocked and owner close
-# the pull request first; pending is refused.
+# the pull request first; pending and rebuild are refused.
 #
 # usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]] \
 #   publish_agent_outcome.sh OUTPUT_DIR
@@ -31,9 +31,9 @@ field() {
 }
 
 jq -e '
-  (.outcome == "fix" or .outcome == "blocked" or .outcome == "owner" or .outcome == "pending") and
+  (.outcome | IN("fix", "blocked", "owner", "pending", "rebuild")) and
   (.comment | type == "string" and length > 0 and length < 60000)
-' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked, owner or pending and a comment"
+' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked, owner, pending or rebuild and a comment"
 
 outcome=$(field outcome)
 field comment > "$work/comment.md"
@@ -41,7 +41,7 @@ field comment > "$work/comment.md"
 if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
   [[ "${PR_BRANCH:-}" =~ ^agent/issue-"${issue}"-[0-9]+$ ]] || fail "PR_BRANCH is not an agent branch of issue ${issue}"
-  [[ "$outcome" != pending ]] || fail "pending is not allowed on a retry"
+  [[ "$outcome" != pending && "$outcome" != rebuild ]] || fail "$outcome is not allowed on a retry"
 fi
 
 # Close the pull request a retry gave up on. Called only after every check passed.
@@ -118,6 +118,20 @@ case "$outcome" in
     ;;
   pending)
     # An open pull request already carries the fix: comment only.
+    ;;
+  rebuild)
+    # A pipeline fault, not an image fault: rebuild the reviewed recipe from main,
+    # once per issue. A second request means the fault came back, so an owner gets it.
+    stream=$(field stream)
+    [[ "$stream" =~ ^[a-z0-9][a-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "stream is not NAME@VERSION"
+    comments=$(gh api --paginate "repos/${repository}/issues/${issue}/comments" --jq '.[].body')
+    if grep -Fq '<!-- agent-rebuild -->' <<<"$comments"; then
+      gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+      printf '\nA rebuild was already tried for this issue, so it goes to an owner.\n' >> "$work/comment.md"
+    else
+      gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}"
+      printf '\nRebuild of %s started from main.\n<!-- agent-rebuild -->\n' "$stream" >> "$work/comment.md"
+    fi
     ;;
 esac
 
