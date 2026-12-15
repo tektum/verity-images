@@ -1,7 +1,7 @@
 package:
   name: verity-code-server
   version: "4.145.2"  # renovate: datasource=npm depName=code-server
-  epoch: 2  # cross-spawn 7.1.1 floor
+  epoch: 3  # rebuild with Wolfi git-lfs 3.8.1-r5 (golang.org/x/net 0.64.0)
   description: code-server npm release with locked production dependencies and native modules built for Wolfi Node.js 24
   copyright:
     - license: MIT
