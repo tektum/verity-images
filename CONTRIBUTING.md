@@ -526,7 +526,8 @@ patches, such as `images/python/3.11`, keeps them.
 
 A roll needs an owner decision only when it does one of these. Label the issue
 or pull request `needs-owner`, state the options and a recommendation, and
-continue with other work:
+continue with other work. A `needs-owner` issue is assigned to the owner named
+in the `AUTOMATION_OWNER` repository variable, which is how they are notified:
 
 - it crosses a major version;
 - it removes something the image description or test promises;
