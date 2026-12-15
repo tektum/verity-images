@@ -27,6 +27,12 @@ fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 
+# apko expands every package it locks into its cache. A refresh of all images
+# outgrows the runner disk, so the cache lives in $work and is emptied before an
+# image whenever less than this much disk is free.
+cache="$work/cache"
+cache_min_free_kb=${APKO_CACHE_MIN_FREE_KB:-4194304}
+
 base_tree=$(gh api "repos/${repository}/git/commits/${base_sha}" --jq .tree.sha)
 entries="$work/entries.jsonl"
 summary="$work/summary.md"
@@ -95,6 +101,9 @@ for image in "${images[@]}"; do
       "$context" "$branch"
     exit 2
   fi
+  if (( $(df --output=avail -k "$work" | tail -n 1) < cache_min_free_kb )); then
+    rm -rf "$cache"
+  fi
   message="chore(deps): refresh apko lock for ${context}"
   : > "$entries"
   : > "$summary"
@@ -104,8 +113,8 @@ for image in "${images[@]}"; do
     config=$(jq -r .config <<<"$lock")
     lockfile=$(jq -r .lockfile <<<"$lock")
     candidate="$work/candidate.json"
-    if ! apko show-config "$config" >/dev/null || ! apko lock "$config" \
-      --arch "$architectures" --output "$candidate"; then
+    if ! XDG_CACHE_HOME="$cache" apko show-config "$config" >/dev/null ||
+      ! XDG_CACHE_HOME="$cache" apko lock "$config" --arch "$architectures" --output "$candidate"; then
       printf '::error title=Lock refresh failed::%s: apko could not lock %s.\n' "$context" "$config"
       locked=1
       break
