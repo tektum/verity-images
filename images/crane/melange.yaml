@@ -36,6 +36,12 @@ pipeline:
       repository: https://github.com/google/go-containerregistry
       tag: v${{package.version}}
       expected-commit: ${{vars.source-commit}}
+  # Upstream ships a vendor tree. go/remediate reconciles only the configured
+  # packages, while `go mod vendor` needs the complete main-module graph
+  # including main-module test imports, so regenerating the tree fails with
+  # "updates to go.mod needed". The build below is -mod=readonly and needs no
+  # vendor tree, so drop the stale copy instead of pinning remediation to it.
+  - runs: rm -rf vendor
   - uses: go/remediate
     with:
       modroot: .
