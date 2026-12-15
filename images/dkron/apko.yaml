@@ -11,28 +11,28 @@ contents:
     - ca-certificates-bundle
     - openssl
     - tzdata
-    - dkron=4.2.1-r6
+    - dkron=4.2.1-r8
     # The -compat packages link every binary into /usr/local/bin, the upstream
     # install path. dkron discovers plugins next to its resolved executable.
-    - dkron-compat=4.2.1-r6
-    - dkron-executor-gcppubsub=4.2.1-r6
-    - dkron-executor-gcppubsub-compat=4.2.1-r6
-    - dkron-executor-grpc=4.2.1-r6
-    - dkron-executor-grpc-compat=4.2.1-r6
-    - dkron-executor-kafka=4.2.1-r6
-    - dkron-executor-kafka-compat=4.2.1-r6
-    - dkron-executor-nats=4.2.1-r6
-    - dkron-executor-nats-compat=4.2.1-r6
-    - dkron-executor-rabbitmq=4.2.1-r6
-    - dkron-executor-rabbitmq-compat=4.2.1-r6
-    - dkron-processor-files=4.2.1-r6
-    - dkron-processor-files-compat=4.2.1-r6
-    - dkron-processor-fluent=4.2.1-r6
-    - dkron-processor-fluent-compat=4.2.1-r6
-    - dkron-processor-log=4.2.1-r6
-    - dkron-processor-log-compat=4.2.1-r6
-    - dkron-processor-syslog=4.2.1-r6
-    - dkron-processor-syslog-compat=4.2.1-r6
+    - dkron-compat=4.2.1-r8
+    - dkron-executor-gcppubsub=4.2.1-r8
+    - dkron-executor-gcppubsub-compat=4.2.1-r8
+    - dkron-executor-grpc=4.2.1-r8
+    - dkron-executor-grpc-compat=4.2.1-r8
+    - dkron-executor-kafka=4.2.1-r8
+    - dkron-executor-kafka-compat=4.2.1-r8
+    - dkron-executor-nats=4.2.1-r8
+    - dkron-executor-nats-compat=4.2.1-r8
+    - dkron-executor-rabbitmq=4.2.1-r8
+    - dkron-executor-rabbitmq-compat=4.2.1-r8
+    - dkron-processor-files=4.2.1-r8
+    - dkron-processor-files-compat=4.2.1-r8
+    - dkron-processor-fluent=4.2.1-r8
+    - dkron-processor-fluent-compat=4.2.1-r8
+    - dkron-processor-log=4.2.1-r8
+    - dkron-processor-log-compat=4.2.1-r8
+    - dkron-processor-syslog=4.2.1-r8
+    - dkron-processor-syslog-compat=4.2.1-r8
 
 accounts:
   groups:
