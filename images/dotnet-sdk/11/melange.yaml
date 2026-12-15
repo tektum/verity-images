@@ -74,6 +74,12 @@ pipeline:
       # The optional LTTng tracing provider links liblttng-ust.so.0, which Wolfi does not ship. It only loads
       # when LTTng tracing is enabled explicitly, so it is dropped instead of pulling a tracing stack in.
       find "${{targets.destdir}}/usr/share/dotnet" -name libcoreclrtraceptprovider.so -delete
+      # Drop the Windows/Mono-only .NET Framework build host of dotnet-format and the bundled dotnet-user-jwts
+      # tool. Both carry stale copies of System.Text.Json or Microsoft.Bcl.Cryptography (GHSA-jhxf-6qff-p2jg),
+      # neither is promised or used on this Linux image, and Roslyn falls back to the netcore build host here.
+      rm -rf \
+        "${{targets.destdir}}/usr/share/dotnet/sdk/${{package.version}}/DotnetTools/dotnet-format/BuildHost-net472" \
+        "${{targets.destdir}}/usr/share/dotnet/sdk/${{package.version}}/DotnetTools/dotnet-user-jwts"
       ln -s ../share/dotnet/dotnet "${{targets.destdir}}/usr/bin/dotnet"
 
 test:
