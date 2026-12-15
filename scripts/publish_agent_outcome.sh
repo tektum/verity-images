@@ -6,7 +6,7 @@
 # A retry revises a pull request the agent already opened. It is on when PR_NUMBER
 # is set, and PR_BRANCH must then be that pull request's agent branch. A fix goes
 # onto that branch as a new commit (never a force-push); blocked and owner close
-# the pull request first; pending is refused.
+# the pull request first; pending and rebuild are refused.
 #
 # usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]] \
 #   publish_agent_outcome.sh OUTPUT_DIR
@@ -31,9 +31,9 @@ field() {
 }
 
 jq -e '
-  (.outcome == "fix" or .outcome == "blocked" or .outcome == "owner" or .outcome == "pending") and
+  (.outcome | IN("fix", "blocked", "owner", "pending", "rebuild")) and
   (.comment | type == "string" and length > 0 and length < 60000)
-' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked, owner or pending and a comment"
+' "$out/outcome.json" >/dev/null || fail "outcome.json needs outcome fix, blocked, owner, pending or rebuild and a comment"
 
 outcome=$(field outcome)
 field comment > "$work/comment.md"
@@ -41,7 +41,7 @@ field comment > "$work/comment.md"
 if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
   [[ "${PR_BRANCH:-}" =~ ^agent/issue-"${issue}"-[0-9]+$ ]] || fail "PR_BRANCH is not an agent branch of issue ${issue}"
-  [[ "$outcome" != pending ]] || fail "pending is not allowed on a retry"
+  [[ "$outcome" != pending && "$outcome" != rebuild ]] || fail "$outcome is not allowed on a retry"
 fi
 
 # Close the pull request a retry gave up on. Called only after every check passed.
@@ -118,6 +118,40 @@ case "$outcome" in
     ;;
   pending)
     # An open pull request already carries the fix: comment only.
+    ;;
+  rebuild)
+    # A pipeline fault, not an image fault: rebuild the issue's own image from main,
+    # unchanged and once per issue. The model decides only whether: the streams come
+    # from the issue title and the build matrix, never from the outcome file.
+    title=$(gh api "repos/${repository}/issues/${issue}" --jq .title)
+    image=${title#Main build failing: }
+    [[ "$image" != "$title" ]] || fail "only a main-failure issue of one image can be rebuilt"
+    streams=$(python3 "$(dirname "$0")/gen_matrix.py" --all |
+      jq -r --arg image "$image" '.include[] | select(.build_name == $image) | "\(.name)@\(.tag_version)"')
+    [[ -n "$streams" ]] || fail "no enabled stream builds ${image}"
+    # Only the app's own comments count, so nobody else can spend or fake the one rebuild.
+    marked=$(gh api --paginate "repos/${repository}/issues/${issue}/comments" \
+      --jq '.[] | select(.user.login == "tektum[bot]") | .body')
+    if grep -Fq '<!-- agent-rebuild -->' <<<"$marked"; then
+      # A second request means the fault came back.
+      gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+      printf '\nA rebuild was already tried for this issue, so it goes to an owner.\n' >> "$work/comment.md"
+    else
+      # The marker is written first. A comment that fails stops here, and a dispatch
+      # that fails leaves the marker, so neither can lead to a second rebuild.
+      printf '\nRebuilding from main: %s\n<!-- agent-rebuild -->\n' "${streams//$'\n'/, }" >> "$work/comment.md"
+      gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+      unstarted=""
+      while IFS= read -r stream; do
+        gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}" || unstarted+=" ${stream}"
+      done <<<"$streams"
+      [[ -n "$unstarted" ]] || exit 0
+      # The one rebuild is spent, so a stream that did not start goes to an owner.
+      gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+      printf 'These rebuilds could not be started:%s\n' "$unstarted" > "$work/comment.md"
+      gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+      fail "could not start the rebuild of:${unstarted}"
+    fi
     ;;
 esac
 
