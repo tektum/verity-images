@@ -9,17 +9,30 @@ mkdir "$work/bin" "$work/out"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/bash
 set -euo pipefail
-printf '%s\n' "$*" >> "$GH_LOG"
+# Only writes are logged: `gh api` is used for reads alone.
+[[ "$1" == api ]] || printf '%s\n' "$*" >> "$GH_LOG"
 [[ "$1 $2" != "${GH_FAIL:-}" ]] || exit 1
 case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
   "api --paginate") printf '%s\n' "${GH_COMMENTS:-}" ;;
+  "api repos/"*) printf '%s\n' "${GH_TITLE:-Main build failing: demo-jre}" ;;
+  "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
 EOF
-chmod +x "$work/bin/gh"
+# The build matrix: one image with a flavor, and one image with two version directories.
+cat > "$work/bin/python3" <<'EOF'
+#!/bin/bash
+[[ "$1" == */gen_matrix.py && "$2" == --all ]] || exit 1
+printf '%s\n' '{"include":[
+  {"build_name":"demo","name":"demo","tag_version":"25"},
+  {"build_name":"demo-jre","name":"demo","tag_version":"25-jre"},
+  {"build_name":"multi","name":"multi","tag_version":"1"},
+  {"build_name":"multi","name":"multi","tag_version":"2"}]}'
+EOF
+chmod +x "$work/bin/gh" "$work/bin/python3"
 
 export GH_LOG="$work/gh.log" GH_COMMENT="$work/comment.md"
 export REPOSITORY=owner/repo ISSUE=42 RUN_ID=1001
@@ -132,22 +145,33 @@ publish
 [[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
 grep -Fxq 'Already fixed by #7, in the merge queue.' "$GH_COMMENT"
 
-# A pipeline fault rebuilds the stream from main once; the second request goes to an owner.
-rebuild='{"outcome":"rebuild","comment":"The publish job never got a runner.","stream":"openjdk@25-jre"}'
+# A pipeline fault rebuilds the issue's own image from main, whatever stream the outcome names.
+rebuild='{"outcome":"rebuild","comment":"The publish job never got a runner.","stream":"other@1"}'
 printf '%s\n' "$rebuild" > "$work/out/outcome.json"
 publish
-diff <(printf '%s\n' 'workflow run build.yaml --repo owner/repo --ref main -f image=openjdk@25-jre') \
-  <(grep -Ev '^(issue comment|api) ' "$GH_LOG")
+diff <(printf '%s\n' 'workflow run build.yaml --repo owner/repo --ref main -f image=demo@25-jre') \
+  <(grep -v '^issue comment ' "$GH_LOG")
 grep -Fxq '<!-- agent-rebuild -->' "$GH_COMMENT"
+# Every version directory of the image is rebuilt, and the marker is written before the first dispatch.
+GH_TITLE='Main build failing: multi' publish
+diff <(printf '%s\n' 'issue' 'workflow run build.yaml --repo owner/repo --ref main -f image=multi@1' \
+  'workflow run build.yaml --repo owner/repo --ref main -f image=multi@2') \
+  <(sed 's/^issue comment .*/issue/' "$GH_LOG")
+if GH_TITLE='Main build failing: multi' GH_FAIL_STREAM=multi@1 publish; then
+  printf 'a failed rebuild dispatch was accepted\n' >&2
+  exit 1
+fi
+grep -Fxq '<!-- agent-rebuild -->' "$GH_COMMENT"
+# The second request goes to an owner and starts nothing.
 GH_COMMENTS=$'earlier\n<!-- agent-rebuild -->' publish
 diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') \
-  <(grep -Ev '^(issue comment|api) ' "$GH_LOG")
+  <(grep -v '^issue comment ' "$GH_LOG")
 if grep -Fq '<!-- agent-rebuild -->' "$GH_COMMENT"; then
   printf 'the owner hand-off repeated the rebuild marker\n' >&2
   exit 1
 fi
-jq -c '.stream = "openjdk@25 -f ref=evil"' <<<"$rebuild" > "$work/out/outcome.json"
-rejected "stream with extra arguments" "stream is not NAME@VERSION"
+GH_TITLE='Blocked upstream: demo needs foo 2' rejected "rebuild of a blocked-upstream issue" "only a main-failure issue"
+GH_TITLE='Main build failing: gone' rejected "rebuild of an image with no stream" "no enabled stream builds gone"
 
 # A retry revises the pull request in place. The branch below stands for the pull request, number 7.
 branch=agent/issue-42-1001

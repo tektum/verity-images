@@ -120,17 +120,31 @@ case "$outcome" in
     # An open pull request already carries the fix: comment only.
     ;;
   rebuild)
-    # A pipeline fault, not an image fault: rebuild the reviewed recipe from main,
-    # once per issue. A second request means the fault came back, so an owner gets it.
-    stream=$(field stream)
-    [[ "$stream" =~ ^[a-z0-9][a-z0-9._-]*@[A-Za-z0-9][A-Za-z0-9._-]*$ ]] || fail "stream is not NAME@VERSION"
-    comments=$(gh api --paginate "repos/${repository}/issues/${issue}/comments" --jq '.[].body')
-    if grep -Fq '<!-- agent-rebuild -->' <<<"$comments"; then
+    # A pipeline fault, not an image fault: rebuild the issue's own image from main,
+    # unchanged and once per issue. The model decides only whether: the streams come
+    # from the issue title and the build matrix, never from the outcome file.
+    title=$(gh api "repos/${repository}/issues/${issue}" --jq .title)
+    image=${title#Main build failing: }
+    [[ "$image" != "$title" ]] || fail "only a main-failure issue of one image can be rebuilt"
+    streams=$(python3 "$(dirname "$0")/gen_matrix.py" --all |
+      jq -r --arg image "$image" '.include[] | select(.build_name == $image) | "\(.name)@\(.tag_version)"')
+    [[ -n "$streams" ]] || fail "no enabled stream builds ${image}"
+    # Only the app's own comments count, so nobody else can spend or fake the one rebuild.
+    marked=$(gh api --paginate "repos/${repository}/issues/${issue}/comments" \
+      --jq '.[] | select(.user.login == "tektum[bot]") | .body')
+    if grep -Fq '<!-- agent-rebuild -->' <<<"$marked"; then
+      # A second request means the fault came back.
       gh issue edit "$issue" --repo "$repository" --add-label needs-owner
       printf '\nA rebuild was already tried for this issue, so it goes to an owner.\n' >> "$work/comment.md"
     else
-      gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}"
-      printf '\nRebuild of %s started from main.\n<!-- agent-rebuild -->\n' "$stream" >> "$work/comment.md"
+      # The marker is written first. A comment that fails stops here, and a dispatch
+      # that fails leaves the marker, so neither can lead to a second rebuild.
+      printf '\nRebuilding from main: %s\n<!-- agent-rebuild -->\n' "${streams//$'\n'/, }" >> "$work/comment.md"
+      gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+      while IFS= read -r stream; do
+        gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}"
+      done <<<"$streams"
+      exit 0
     fi
     ;;
 esac
