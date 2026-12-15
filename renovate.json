@@ -209,7 +209,7 @@
       ]
     },
     {
-      "description": "Melange source version and commit pairs (docs/POLICY.md#update-cadence). One recipe per pull request, throttled for the runner pool, created off-peak, and never routed through the security-floor validator. Defaults to no automerge; the rules below opt in only updates that stay inside the published stream.",
+      "description": "Melange source version and commit pairs (docs/POLICY.md#update-cadence). One recipe per pull request, throttled for the runner pool, created off-peak, and never routed through the security-floor validator. Defaults to no automerge; the rules below opt in minor and patch updates, which stay inside one major version.",
       "matchDepTypes": [
         "source"
       ],
