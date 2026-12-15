@@ -524,6 +524,9 @@ not an owner decision. Do not ask first and do not start carrying backports to
 hold the old line. A stream whose description already promises security
 patches, such as `images/python/3.11`, keeps them.
 
+A `needs-owner` issue is assigned to the owner named in the `AUTOMATION_OWNER`
+repository variable, which is how they are notified.
+
 A roll needs an owner decision only when it does one of these. Label the issue
 or pull request `needs-owner`, state the options and a recommendation, and
 continue with other work:
