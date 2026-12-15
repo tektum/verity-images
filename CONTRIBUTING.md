@@ -390,8 +390,9 @@ dependencies (dependency type `source`) and smoke-test peer digests (dependency
 type `test-peer`, digest updates only). Renovate opens two kinds of pull
 requests for those paths: OSV vulnerability alerts on annotated security floors
 (Go, npm, crate, Maven, and similar pins), and source version bumps, one recipe
-per pull request. In-stream source bumps automerge after the required checks and
-review; stream-crossing and major bumps wait for a reviewer to merge them.
+per pull request. Minor and patch source bumps automerge after the required
+checks and review, even when they move the published stream; major bumps wait
+for a reviewer to merge them.
 Keep external sources in these layouts:
 
 - A patched image must declare adjacent `image:` and `digest:` lines in
@@ -480,16 +481,15 @@ package rules, which keep them off the security-floor path. The published stream
 is the width of `versions:` in `metadata.yaml`, and it decides what may
 automerge:
 
-- `versions: [X.Y]` (the default): patch bumps automerge; minor and major bumps
+- `versions: [X.Y]` (the default) or `versions: [X.Y.Z]`: patch and minor bumps
+  automerge, including the ones that move the published stream; major bumps
   open a pull request without automerge. Minor and patch are separate pull
   requests so a patch is never held behind a stream change.
 - `versions: [X]`: patch and minor bumps automerge; major bumps open a pull
   request without automerge. The recipe must be listed in the major-stream
-  rules of `renovate.json`.
-- `versions: [X.Y.Z]`, a literal or `vars.upstream-version` channel, or
-  `enabled: false`: no bump automerges, because each one moves the published
-  version or skips the build gate. The recipe must be excluded by name from the
-  in-stream patch rule.
+  rule of `renovate.json`.
+- A literal or `vars.upstream-version` channel, or `enabled: false`: no bump
+  automerges. The recipe must be excluded by name from the automerge rule.
 
 `scripts/test_melange_source_pins.py` derives both lists from `metadata.yaml`
 and fails lint when `renovate.json` disagrees, so a new image, a changed

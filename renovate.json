@@ -209,7 +209,7 @@
       ]
     },
     {
-      "description": "Melange source version and commit pairs (docs/POLICY.md#update-cadence). One recipe per pull request, throttled for the runner pool, created off-peak, and never routed through the security-floor validator. Defaults to no automerge; the rules below opt in only updates that stay inside the published stream.",
+      "description": "Melange source version and commit pairs (docs/POLICY.md#update-cadence). One recipe per pull request, throttled for the runner pool, created off-peak, and never routed through the security-floor validator. Defaults to no automerge; the rules below opt in minor and patch updates, which stay inside one major version.",
       "matchDepTypes": [
         "source"
       ],
@@ -262,81 +262,24 @@
       "separateMinorPatch": false
     },
     {
-      "description": "In-stream patch updates automerge through GitHub auto-merge (merge queue, required checks and review still apply). Excluded recipes publish their full version as the stream (metadata.yaml versions: [X.Y.Z]) or are disabled, so no source bump stays in their stream or passes the build gate.",
+      "description": "Minor and patch source updates automerge through GitHub auto-merge (merge queue, required checks and review still apply), whether or not they move the published stream. Major updates never do. Excluded recipes are disabled, or publish a literal or vars.upstream-version channel.",
       "matchDepTypes": [
         "source"
       ],
       "matchUpdateTypes": [
+        "minor",
         "patch"
       ],
       "matchFileNames": [
         "images/**",
-        "!images/caddy/melange.yaml",
-        "!images/clickhouse-operator-metrics-exporter/melange.yaml",
-        "!images/clickhouse-operator/melange.yaml",
         "!images/cortex/melange.yaml",
-        "!images/eck-operator/melange.yaml",
         "!images/grafana-image-renderer/melange.yaml",
         "!images/kaniko/melange.yaml",
-        "!images/ko/melange.yaml",
-        "!images/linkerd-web/melange.yaml",
-        "!images/logstash-exporter/melange.yaml",
-        "!images/metallb-controller/melange.yaml",
-        "!images/mysqld-exporter/melange.yaml",
-        "!images/nginx-prometheus-exporter/melange.yaml",
         "!images/parseable/melange.yaml",
-        "!images/postgres-exporter/melange.yaml",
-        "!images/postgres-operator/melange.yaml",
         "!images/qdrant/melange.yaml",
-        "!images/redis-exporter/melange.yaml",
-        "!images/secrets-store-csi-driver/melange.yaml",
-        "!images/statsd-exporter/melange.yaml",
-        "!images/traefik/melange.yaml",
         "!images/xeol/melange.yaml"
       ],
-      "automerge": true,
-      "labels": [
-        "source-update",
-        "in-stream",
-        "review-required"
-      ]
-    },
-    {
-      "description": "In-stream minor updates automerge only for major-version streams (metadata.yaml versions: [N]).",
-      "matchDepTypes": [
-        "source"
-      ],
-      "matchUpdateTypes": [
-        "minor"
-      ],
-      "matchFileNames": [
-        "images/apko/melange.yaml",
-        "images/azure-workload-identity-webhook/melange.yaml",
-        "images/chisel/melange.yaml",
-        "images/cosign/melange.yaml",
-        "images/deno/melange.yaml",
-        "images/docker-compose/melange.yaml",
-        "images/gh/melange.yaml",
-        "images/http-echo/melange.yaml",
-        "images/jaeger/melange.yaml",
-        "images/nifi-registry/melange.yaml",
-        "images/opa/melange.yaml",
-        "images/opensearch/2/melange.yaml",
-        "images/opensearch/3/melange.yaml",
-        "images/proxysql/melange.yaml",
-        "images/ratify/melange.yaml",
-        "images/ripgrep/melange.yaml",
-        "images/solr/melange.yaml",
-        "images/vitess/melange.yaml",
-        "images/x509-certificate-exporter/melange.yaml",
-        "images/yq/melange.yaml"
-      ],
-      "automerge": true,
-      "labels": [
-        "source-update",
-        "in-stream",
-        "review-required"
-      ]
+      "automerge": true
     },
     {
       "description": "Smoke-test peer image digests move within their pinned tag. Tag updates stay disabled by the images/** rule above, and a weekly schedule bounds the churn from daily Verity rebuilds. Review-only: a digest bump never automerges.",
