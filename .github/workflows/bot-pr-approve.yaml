@@ -6,37 +6,35 @@ name: Approve trusted bot pull requests
 # changed files; the required checks, resolved threads and the merge queue
 # still gate the merge.
 #
+# It runs only for a push or an open that tektum[bot] itself made (github.actor),
+# and approves only that event's head commit. A commit that anyone else pushes to
+# a bot branch, whatever author it claims, starts nothing here and has no approval.
+# There is no manual dispatch for the same reason: it could not tell who pushed.
+#
 # tektum[bot] cannot approve its own pull request, so the approval is written
 # with GITHUB_TOKEN. Auto-merge is enabled with the app token, because a merge
 # started with GITHUB_TOKEN would not start the main build.
 
 on:  # zizmor: ignore[dangerous-triggers]
   pull_request_target:
-    types: [opened, reopened, synchronize, ready_for_review]
+    types: [opened, synchronize]
     paths:
       - images/**
       - packages/**
       - patched/**
-  workflow_dispatch:
-    inputs:
-      pr-number:
-        description: Existing tektum[bot] pull request to validate.
-        required: true
-        type: string
 
 permissions: {}
 
 concurrency:
-  group: bot-pr-approve-${{ github.event.pull_request.number || inputs.pr-number }}
+  group: bot-pr-approve-${{ github.event.pull_request.number }}
   cancel-in-progress: true
 
 jobs:
   approve:
     if: >-
-      github.repository == 'tektum/verity-images' &&
-      (github.event_name == 'workflow_dispatch' ||
-        (github.event.pull_request.user.login == 'tektum[bot]' &&
-          (startsWith(github.head_ref, 'renovate-apk/') || startsWith(github.head_ref, 'agent/issue-'))))
+      github.repository == 'tektum/verity-images' && github.actor == 'tektum[bot]' &&
+      github.event.pull_request.user.login == 'tektum[bot]' &&
+      (startsWith(github.head_ref, 'renovate-apk/') || startsWith(github.head_ref, 'agent/issue-'))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
@@ -54,11 +52,11 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          EXPECTED_HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" | jq 'flatten' > commits.json
@@ -72,7 +70,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
@@ -95,6 +93,6 @@ jobs:
         env:
           GH_TOKEN: ${{ steps.squawk.outputs.token }}
           HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
           REPOSITORY: ${{ github.repository }}
         run: gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --match-head-commit "$HEAD_SHA"

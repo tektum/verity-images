@@ -70,8 +70,9 @@ Renovate never sees releases outside it.
 Two kinds of pull request from the repository's own bot get their approving
 review from a workflow, not a person: Renovate APK pin updates with their
 regenerated APKO locks, and maintenance agent fixes that stay inside one image,
-package or patched directory and change at most 200 lines. The workflow runs no
-model and reads only the author, branch, commits and changed files
+package or patched directory, change at most 200 lines and leave the image's
+tests alone. The workflow runs no model, runs only for a push the bot itself
+made, and reads only the author, branch, commits and changed files
 (`scripts/validate_bot_pr.sh`). The agent fix itself is written by a model, so
 the build, smoke test and zero-fixable scan are the only review of its content.
 Anything outside those limits waits for a reviewer.

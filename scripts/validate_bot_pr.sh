@@ -5,16 +5,22 @@
 # Two classes pass, both written by tektum[bot] on a branch of this repository:
 #   renovate-apk/*      exact Wolfi APK pins and their regenerated APKO locks
 #   agent/issue-N-RUN   a maintenance agent fix inside one image, package or
-#                       patched directory, at most 200 changed lines
+#                       patched directory, at most 200 changed lines, that
+#                       leaves the image's own tests alone
 # Everything else waits for a reviewer. This only decides who may approve: the
 # required checks, resolved threads and the merge queue still gate the merge.
 #
-# usage: REPOSITORY=owner/repo validate_bot_pr.sh pull.json commits.json files.json
+# A commit's author name and email prove nothing: anyone who can push can set
+# them. The caller must therefore run only for a push that tektum[bot] made, and
+# pass that push's head as EXPECTED_HEAD_SHA. A head that moved since is refused.
+#
+# usage: REPOSITORY=owner/repo EXPECTED_HEAD_SHA=sha validate_bot_pr.sh pull.json commits.json files.json
 set -euo pipefail
 
 repository=${REPOSITORY:?REPOSITORY is required}
+expected=${EXPECTED_HEAD_SHA:?EXPECTED_HEAD_SHA is required}
 
-jq -ner --arg repository "$repository" \
+jq -ner --arg repository "$repository" --arg expected "$expected" \
   --slurpfile pull "$1" --slurpfile commits "$2" --slurpfile files "$3" '
   def refuse(reason): "::error title=Not approved::\(reason)\n" | halt_error(1);
   $pull[0] as $p | $commits[0] as $c | $files[0] as $f |
@@ -24,6 +30,8 @@ jq -ner --arg repository "$repository" \
   elif $p.state != "open" or $p.draft or $p.base.ref != "main" or
       $p.head.repo.full_name != $repository then
     refuse("not an open, ready pull request to main from this repository")
+  elif $p.head.sha != $expected or $c[-1].sha != $expected then
+    refuse("the head is not \($expected) any more")
   elif ($c | length) == 0 or ($c | length) != $p.commits or
       any($c[]; (.parents | length) != 1 or
         (.author.login != "tektum[bot]" and
@@ -39,6 +47,9 @@ jq -ner --arg repository "$repository" \
     if ([$paths[] | capture("^(?<dir>(?:images|packages|patched)/[^/]+)/").dir] | unique | length) != 1 or
         any($paths[]; test("^(?:images|packages|patched)/[^/]+/") | not) then
       refuse("an agent fix must stay inside one image, package or patched directory")
+    elif any($paths[]; test("/tests/")) then
+      # The smoke test is what reviews an agent fix, and a change to tests alone builds nothing.
+      refuse("an agent fix that changes an image test needs a reviewer")
     elif $p.additions + $p.deletions > 200 then
       refuse("an agent fix over 200 changed lines needs a reviewer")
     else $p.head.sha end

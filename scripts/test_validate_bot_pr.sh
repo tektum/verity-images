@@ -4,7 +4,7 @@ set -euo pipefail
 root=$(cd "$(dirname "$0")/.." && pwd)
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-export REPOSITORY=owner/repo
+export REPOSITORY=owner/repo EXPECTED_HEAD_SHA=abc123
 
 # write <branch> <files json> [jq edit of the pull request] [jq edit of the commits]
 write() {
@@ -15,7 +15,7 @@ write() {
     base: {ref: "main"},
     head: {ref: $ref, sha: "abc123", repo: {full_name: "owner/repo"}}
   } | '"${3:-.}" > "$work/pull.json"
-  jq -n '[{parents: [{}], author: {login: "tektum[bot]"},
+  jq -n '[{sha: "abc123", parents: [{}], author: {login: "tektum[bot]"},
     commit: {author: {email: "1+tektum[bot]@users.noreply.github.com"}}}] | '"${4:-.}" > "$work/commits.json"
   jq '[.[] | {filename: .}]' <<<"$2" > "$work/files.json"
 }
@@ -37,7 +37,7 @@ refused() {
 }
 
 apk='["images/buf/apko.yaml","images/buf/apko.lock.json","images/openjdk/25/jre.apko.lock.json"]'
-agent='["images/crane/melange.yaml","images/crane/tests/smoke.sh"]'
+agent='["images/crane/melange.yaml","images/crane/pipelines/fetch.yaml"]'
 
 write renovate-apk/imagesbuf-apk "$apk"
 approved 'APK pins and locks'
@@ -58,6 +58,11 @@ write renovate-apk/imagesbuf-apk "$apk" . '.[0].parents = [{}, {}]'
 refused 'a merge commit' 'a commit is a merge'
 write renovate-apk/imagesbuf-apk "$apk" '.commits = 2'
 refused 'an incomplete commit list' 'a commit is a merge'
+# A push after the one that started the run is never approved on the strength of the earlier one.
+write renovate-apk/imagesbuf-apk "$apk" '.head.sha = "def456"'
+refused 'a head that moved' 'the head is not abc123 any more'
+write renovate-apk/imagesbuf-apk "$apk" . '.[0].sha = "def456"'
+refused 'a commit list of another head' 'the head is not abc123 any more'
 write renovate-apk/imagesbuf-apk "$apk" '.changed_files = 9'
 refused 'an incomplete file list' 'incomplete'
 write renovate-apk/imagesbuf-apk '["images/buf/apko.yaml","images/buf/melange.yaml"]'
@@ -69,6 +74,10 @@ write agent/issue-12-345 '["images/crane/melange.yaml","images/restic/melange.ya
 refused 'an agent fix across two images' 'inside one image'
 write agent/issue-12-345 '["images/crane/melange.yaml","scripts/build_candidate.sh"]'
 refused 'an agent fix that edits a shared script' 'inside one image'
+write agent/issue-12-345 '["images/crane/melange.yaml","images/crane/tests/smoke.sh"]'
+refused 'an agent fix that edits the smoke test' 'changes an image test'
+write agent/issue-12-345 '["images/crane/tests/smoke.sh"]'
+refused 'an agent fix of tests alone' 'changes an image test'
 write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 51'
 refused 'a large agent fix' 'over 200 changed lines'
 write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 50'
