@@ -48,6 +48,21 @@ def test_untracked_roots_open_one_issue_per_package() -> None:
     assert "openssl" not in body + actions[1].body
 
 
+def test_body_keeps_every_reason_and_stays_within_the_limit() -> None:
+    blocked = [finding("go@1", "openssl", "CVE-1", "not published") | {"requiredFixedVersion": "3.5.4-r0"},
+               finding("go@1", "openssl", "CVE-2", "not published") | {"requiredFixedVersion": "3.5.5-r0"}]
+    (action,) = tracker.plan(blocked, [], TODAY)
+    assert "| CVE-1, CVE-2 | not published; required `3.5.4-r0`; not published; required `3.5.5-r0` |" in action.body
+    many = [finding(f"image-{index}@1", "stdlib", f"GO-{index}", "x" * 200) for index in range(400)]
+    (action,) = tracker.plan(many, [], TODAY)
+    assert len(action.body) < tracker.BODY_LIMIT and action.body.count("<!-- blocked: ") == 400
+    assert tracker.plan(many, [own(1, "stdlib", action.body)], TODAY) == []
+    # An issue that would outgrow the limit by one more stream starts over from the current findings.
+    full = own(1, "stdlib", "x" * tracker.BODY_LIMIT + "\n<!-- blocked: image-0@1 stdlib -->")
+    (action,) = tracker.plan(many[:2], [full], TODAY)
+    assert action.kind == "append" and len(action.body) < 500 and action.body.count("<!-- blocked: ") == 2
+
+
 def test_who_may_track() -> None:
     blocked = [finding("node@22", "tar")]
     line = "<!-- blocked: node@22 tar -->"
@@ -87,19 +102,31 @@ def test_apply_calls() -> None:
     actions = [tracker.Action("create", "tar", body="new"), tracker.Action("append", "stdlib", 7, "more"),
                tracker.Action("close", "perl", 8)]
     with patch.object(tracker, "api", api), patch.object(tracker, "dispatch_agent") as dispatch:
-        tracker.apply(actions, "owner/repo")
+        tracker.apply(actions, "owner/repo", TODAY)
     assert calls[0] == ("repos/owner/repo/issues", "--method", "POST", "-f", "title=Blocked finding: tar",
                         "-f", "body=new", "-f", "labels[]=blocked-upstream")
     assert calls[1] == ("repos/owner/repo/issues/7", "--method", "PATCH", "-f", "body=more")
-    assert calls[3] == ("repos/owner/repo/issues/8", "--method", "PATCH", "-f", "state=closed",
+    # Closed before the comment, so a failed comment is not repeated by the next run.
+    assert calls[2] == ("repos/owner/repo/issues/8", "--method", "PATCH", "-f", "state=closed",
                         "-f", "state_reason=completed")
+    assert calls[3][0] == "repos/owner/repo/issues/8/comments" and len(calls) == 4
     # Only a new issue starts the agent; an added stream waits for the recheck date.
     dispatch.assert_called_once_with("owner/repo", 9)
+
+    # An agent that did not start is due for the daily recheck tomorrow, not in a week.
+    calls.clear()
+    create = tracker.plan([finding("node@22", "tar")], [], TODAY)
+    with patch.object(tracker, "api", api), patch.object(tracker, "dispatch_agent", return_value=False):
+        tracker.apply(create, "owner/repo", TODAY)
+    assert calls[0][6].startswith("body=<!-- recheck-after: 2026-12-22 -->\n")
+    assert calls[1][:3] == ("repos/owner/repo/issues/9", "--method", "PATCH")
+    assert calls[1][4].startswith("body=<!-- recheck-after: 2026-12-15 -->\n")
 
 
 def main() -> None:
     test_untracked_roots_open_one_issue_per_package()
     test_who_may_track()
+    test_body_keeps_every_reason_and_stays_within_the_limit()
     test_new_stream_is_added_to_the_issue_it_opened()
     test_closes_only_its_own_resolved_issues()
     test_apply_calls()
