@@ -29,6 +29,11 @@ package:
 vars:
   # yamllint disable-line rule:line-length
   upstream-version: 11.0.1  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
+  # The SDK archive's net472 tasks and dotnet-format build host still bundle the .NET 10
+  # System.Text.Json previously fixed in 10.0.16. Pin the fixed servicing assembly so the build can
+  # replace those stale copies.
+  # yamllint disable-line rule:line-length
+  system-text-json-version: 10.0.16  # renovate: datasource=nuget depName=System.Text.Json versioning=semver
 
 environment:
   contents:
@@ -39,6 +44,7 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wget
 
 pipeline:
@@ -67,6 +73,36 @@ pipeline:
         "${{targets.destdir}}/usr/share/licenses/verity-dotnet-sdk-11"
       tar -xzf "/tmp/$archive" -C "${{targets.destdir}}/usr/share/dotnet"
       rm -f "/tmp/$archive"
+      # The archive still carries System.Text.Json 10.0.10 in its net472 Razor, StaticWebAssets and
+      # dotnet-format build-host tasks. Replace those copies with the fixed 10.0.16 NuGet assembly,
+      # verifying the nupkg before extracting it, and point the build host binding redirect at it.
+      dotnet="${{targets.destdir}}/usr/share/dotnet"
+      stj_archive="system.text.json.${{vars.system-text-json-version}}.nupkg"
+      wget -q --tries=3 --timeout=60 -O "/tmp/$stj_archive" \
+        "https://api.nuget.org/v3-flatcontainer/system.text.json/${{vars.system-text-json-version}}/$stj_archive"
+      stj_sha512=9648350a4f8d20f5dd85deeeee47b4c75c0f90ebe08c4f1260574e93df5724f139f07e5ea583db867d7b56274698ab69e5788de60e3eb4321bac42984a6bcecf
+      printf '%s  /tmp/%s\n' "$stj_sha512" "$stj_archive" | sha512sum -c -
+      rm -rf /tmp/nuget-patch
+      install -d /tmp/nuget-patch
+      unzip -q "/tmp/$stj_archive" 'lib/net462/System.Text.Json.dll' -d /tmp/nuget-patch
+      rm -f "/tmp/$stj_archive"
+      stale=$(find "$dotnet/sdk" \
+        \( -path '*/Sdks/Microsoft.NET.Sdk.Razor/tasks/net472/System.Text.Json.dll' \
+        -o -path '*/Sdks/Microsoft.NET.Sdk.StaticWebAssets/tasks/net472/System.Text.Json.dll' \
+        -o -path '*/DotnetTools/dotnet-format/BuildHost-net472/System.Text.Json.dll' \) -print)
+      test "$(printf '%s\n' "$stale" | wc -l)" -eq 3
+      printf '%s\n' "$stale" | while IFS= read -r assembly; do
+        install -m 0644 /tmp/nuget-patch/lib/net462/System.Text.Json.dll "$assembly"
+      done
+      build_host_config=$(find "$dotnet/sdk" \
+        -path '*/DotnetTools/dotnet-format/BuildHost-net472/*.exe.config' -print -quit)
+      test -n "$build_host_config"
+      identity='<assemblyIdentity name="System.Text.Json"'
+      old_redirect='oldVersion="0.0.0.0-10.0.0.10" newVersion="10.0.0.10"'
+      new_redirect='oldVersion="0.0.0.0-10.0.0.16" newVersion="10.0.0.16"'
+      sed -i "/${identity}/,/<\\/dependentAssembly>/s#${old_redirect}#${new_redirect}#" "$build_host_config"
+      grep -q 'newVersion="10.0.0.16"' "$build_host_config"
+      rm -rf /tmp/nuget-patch
       mv \
         "${{targets.destdir}}/usr/share/dotnet/LICENSE.txt" \
         "${{targets.destdir}}/usr/share/dotnet/ThirdPartyNotices.txt" \

@@ -29,6 +29,12 @@ package:
 vars:
   # yamllint disable-line rule:line-length
   upstream-version: 10.0.16  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  # The SDK archive's net472 tooling and dotnet-user-jwts carry the runtime's NuGet libraries. Pin
+  # their fixed servicing versions so the build can replace the stale copies the archive still ships.
+  # yamllint disable-line rule:line-length
+  bcl-cryptography-version: 10.0.16  # renovate: datasource=nuget depName=Microsoft.Bcl.Cryptography versioning=semver
+  # yamllint disable-line rule:line-length
+  system-text-json-version: 10.0.16  # renovate: datasource=nuget depName=System.Text.Json versioning=semver
 
 environment:
   contents:
@@ -39,6 +45,7 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wget
 
 pipeline:
@@ -67,6 +74,57 @@ pipeline:
         "${{targets.destdir}}/usr/share/licenses/verity-dotnet-sdk-10"
       tar -xzf "/tmp/$archive" -C "${{targets.destdir}}/usr/share/dotnet"
       rm -f "/tmp/$archive"
+      # The archive bundles pre-servicing copies of Microsoft.Bcl.Cryptography (dotnet-user-jwts) and
+      # System.Text.Json (dotnet-format BuildHost-net472). Replace them with the 10.0.16 NuGet builds
+      # from the same servicing release, verifying each nupkg before extracting its assembly.
+      dotnet="${{targets.destdir}}/usr/share/dotnet"
+      nuget=https://api.nuget.org/v3-flatcontainer
+      bcl_archive="microsoft.bcl.cryptography.${{vars.bcl-cryptography-version}}.nupkg"
+      wget -q --tries=3 --timeout=60 -O "/tmp/$bcl_archive" \
+        "$nuget/microsoft.bcl.cryptography/${{vars.bcl-cryptography-version}}/$bcl_archive"
+      bcl_sha512=5063759ff00818efd431826b74353f5808893118d250602d27e6b76e59acfcf9306cf2c29f721f262b081a751be68b4f9904c8bdf9934833e9245b54d0a35a8a
+      printf '%s  /tmp/%s\n' "$bcl_sha512" "$bcl_archive" | sha512sum -c -
+      stj_archive="system.text.json.${{vars.system-text-json-version}}.nupkg"
+      wget -q --tries=3 --timeout=60 -O "/tmp/$stj_archive" \
+        "$nuget/system.text.json/${{vars.system-text-json-version}}/$stj_archive"
+      stj_sha512=9648350a4f8d20f5dd85deeeee47b4c75c0f90ebe08c4f1260574e93df5724f139f07e5ea583db867d7b56274698ab69e5788de60e3eb4321bac42984a6bcecf
+      printf '%s  /tmp/%s\n' "$stj_sha512" "$stj_archive" | sha512sum -c -
+      rm -rf /tmp/nuget-patch
+      install -d /tmp/nuget-patch/bcl /tmp/nuget-patch/stj
+      unzip -q "/tmp/$bcl_archive" 'lib/net10.0/Microsoft.Bcl.Cryptography.dll' -d /tmp/nuget-patch/bcl
+      unzip -q "/tmp/$stj_archive" 'lib/net462/System.Text.Json.dll' -d /tmp/nuget-patch/stj
+      rm -f "/tmp/$bcl_archive" "/tmp/$stj_archive"
+      jwts_bcl=$(find "$dotnet/sdk" \
+        -path '*/DotnetTools/dotnet-user-jwts/*/tools/net10.0/any/Microsoft.Bcl.Cryptography.dll' \
+        -print -quit)
+      test -n "$jwts_bcl"
+      install -m 0644 /tmp/nuget-patch/bcl/lib/net10.0/Microsoft.Bcl.Cryptography.dll "$jwts_bcl"
+      jwts_deps=$(dirname "$jwts_bcl")/dotnet-user-jwts.deps.json
+      old_sha=sha512-LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw==
+      new_sha=sha512-UGN1n/AIGO/UMYJrdDU/WAiJMRjSUGAtJ+a3blms/PkwbPLCn3IfJisIGnUb5otPmQTIvfmTSDPpJFtU0KNaig==
+      sed -i \
+        -e 's#Microsoft.Bcl.Cryptography/10.0.2#Microsoft.Bcl.Cryptography/10.0.16#g' \
+        -e 's#"Microsoft.Bcl.Cryptography": "10.0.2"#"Microsoft.Bcl.Cryptography": "10.0.16"#' \
+        -e 's#"assemblyVersion": "10.0.0.2"#"assemblyVersion": "10.0.0.16"#' \
+        -e 's#"fileVersion": "10.0.225.61305"#"fileVersion": "10.0.1626.57010"#' \
+        -e "s#${old_sha}#${new_sha}#" \
+        -e 's#microsoft.bcl.cryptography/10.0.2#microsoft.bcl.cryptography/10.0.16#' \
+        -e 's#microsoft.bcl.cryptography.10.0.2.nupkg.sha512#microsoft.bcl.cryptography.10.0.16.nupkg.sha512#' \
+        "$jwts_deps"
+      grep -q '"Microsoft.Bcl.Cryptography/10.0.16"' "$jwts_deps"
+      grep -q '"Microsoft.Bcl.Cryptography": "10.0.16"' "$jwts_deps"
+      ! grep -Eq 'Microsoft.Bcl.Cryptography/(10\.0\.2|[^0-9]|$)|Microsoft.Bcl.Cryptography": "10\.0\.2"' "$jwts_deps"
+      build_host_stj=$(find "$dotnet/sdk" \
+        -path '*/DotnetTools/dotnet-format/BuildHost-net472/System.Text.Json.dll' -print -quit)
+      test -n "$build_host_stj"
+      install -m 0644 /tmp/nuget-patch/stj/lib/net462/System.Text.Json.dll "$build_host_stj"
+      build_host_config=$(dirname "$build_host_stj")/Microsoft.CodeAnalysis.Workspaces.MSBuild.BuildHost.exe.config
+      identity='<assemblyIdentity name="System.Text.Json"'
+      old_redirect='oldVersion="0.0.0.0-10.0.0.1" newVersion="10.0.0.1"'
+      new_redirect='oldVersion="0.0.0.0-10.0.0.16" newVersion="10.0.0.16"'
+      sed -i "/${identity}/,/<\\/dependentAssembly>/s#${old_redirect}#${new_redirect}#" "$build_host_config"
+      grep -q 'newVersion="10.0.0.16"' "$build_host_config"
+      rm -rf /tmp/nuget-patch
       mv \
         "${{targets.destdir}}/usr/share/dotnet/LICENSE.txt" \
         "${{targets.destdir}}/usr/share/dotnet/ThirdPartyNotices.txt" \
