@@ -1,7 +1,7 @@
 package:
   name: verity-aspnet-runtime-11
   # yamllint disable-line rule:line-length
-  version: "11.0.0"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
+  version: "11.0.1"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
   epoch: 0
   description: ASP.NET Core 11 runtime and .NET 11 runtime from the pinned official Microsoft release archive.
   target-architecture:
@@ -42,11 +42,11 @@ pipeline:
       case "${{build.arch}}" in
         x86_64)
           rid=linux-x64
-          sha512=4f94d65a7c534b82d25153e1c740d1a87d9bcbc9187935d69fb14f9dde5fb284e69302bde3fe2818ff96e9ac0c62d4385aaa68d8f6f3cb6002aa39c859a252f3
+          sha512=dd0209247d4d0502e72a41a4bee8466eb78e0c2684d9fe247c1cb6403d9f6f01fb289169a66d7cb4ac26f0aca0b88b987204278b5bada62066439d5534b851e9
           ;;
         aarch64)
           rid=linux-arm64
-          sha512=11a625c5a16627cfb301795670f3ee21deb40b0d1f16aca401251b3b5ab10205cb5ef84cdaa2725a4e6a9a627ecb9ee582318b76081503975fedab884ef7ea48
+          sha512=6eb30320c2dfeed911f0421bdde6d33b9f6ae1b176f296bde78932316644fb09f3235f8b090910e96f943851a38089ff02beed7fb88f5be0bffaa17341dba54c
           ;;
         *) echo "unsupported architecture ${{build.arch}}" >&2; exit 1 ;;
       esac
