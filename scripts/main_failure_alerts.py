@@ -24,6 +24,7 @@ import json
 import os
 import re
 import subprocess
+import sys
 import time
 from dataclasses import dataclass
 from datetime import UTC, datetime, timedelta
@@ -234,14 +235,14 @@ def read_pages(path: str, attempts: int = 3) -> list:
     raise AssertionError("unreachable")
 
 
-def dispatch_agent(repository: str, issue: object) -> None:
+def dispatch_agent(repository: str, issue: object) -> bool:
     """Start the maintenance agent on an issue; an issue written with GITHUB_TOKEN raises no event.
 
     Best effort: a dispatch that fails, hangs, or cannot start is a warning, so the
-    remaining alert actions still run.
+    remaining alert actions still run. Returns whether the agent was started.
     """
     if not issue:
-        return
+        return False
     try:
         failed = subprocess.run(
             ["gh", "workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main", "-f", f"issue={issue}"],
@@ -251,7 +252,9 @@ def dispatch_agent(repository: str, issue: object) -> None:
     except (subprocess.TimeoutExpired, OSError):
         failed = True
     if failed:
-        print(f"::warning::could not dispatch the maintenance agent for #{issue}")
+        # stderr: a caller may send its stdout to the step summary, where a workflow command is lost.
+        print(f"::warning::could not dispatch the maintenance agent for #{issue}", file=sys.stderr)
+    return not failed
 
 
 def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) -> None:
