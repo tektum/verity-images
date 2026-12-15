@@ -2,6 +2,7 @@
 set -eu
 
 image=${1:?usage: test.sh IMAGE}
+here=$(CDPATH='' cd -- "$(dirname -- "$0")" && pwd)
 boot=verity-tailscale-boot-$$
 daemon=verity-tailscale-daemon-$$
 
@@ -35,10 +36,23 @@ wait_needs_login() {
 user=$(docker image inspect -f '{{.Config.User}}' "$image")
 test "$user" = 65532 || fail "image user is $user, want 65532"
 
+# The binary comes from the reviewed lock, so a lock refresh needs no test edit,
+# and the published tag is the metadata stream, so a lock that leaves it fails here.
+expected_version=$(jq -r '[.contents.packages[] | select(.name == "tailscale") | .version]
+  | unique | if length == 1 then .[0] | sub("-r[0-9]+$"; "") else empty end' \
+  "$here/../apko.lock.json")
+[ -n "$expected_version" ] || fail 'could not read the locked tailscale version'
+stream=$(sed -n 's/^versions:[[:space:]]*\[\([^]]*\)\][[:space:]]*$/\1/p' "$here/../metadata.yaml")
+[ -n "$stream" ] || fail 'could not read the metadata version stream'
+case "$expected_version" in
+  "$stream".*) ;;
+  *) fail "locked tailscale $expected_version is outside the published $stream stream" ;;
+esac
+
 version=$(docker run --rm --entrypoint /usr/bin/tailscale "$image" version)
 case "$version" in
-  1.106.*) ;;
-  *) fail "unexpected tailscale version output: $version" ;;
+  "$expected_version"*) ;;
+  *) fail "unexpected tailscale version output: $version, want $expected_version" ;;
 esac
 
 # Default entrypoint: containerboot starts tailscaled in userspace networking mode
