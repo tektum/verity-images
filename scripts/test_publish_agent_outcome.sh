@@ -16,7 +16,7 @@ case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
-  "api --paginate") printf '%s\n' "${GH_COMMENTS:-}" ;;
+  "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
   "api repos/"*) printf '%s\n' "${GH_TITLE:-Main build failing: demo-jre}" ;;
   "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
@@ -157,13 +157,19 @@ GH_TITLE='Main build failing: multi' publish
 diff <(printf '%s\n' 'issue' 'workflow run build.yaml --repo owner/repo --ref main -f image=multi@1' \
   'workflow run build.yaml --repo owner/repo --ref main -f image=multi@2') \
   <(sed 's/^issue comment .*/issue/' "$GH_LOG")
+# A stream that does not start does not hold back the next one, and goes to an owner.
 if GH_TITLE='Main build failing: multi' GH_FAIL_STREAM=multi@1 publish; then
   printf 'a failed rebuild dispatch was accepted\n' >&2
   exit 1
 fi
-grep -Fxq '<!-- agent-rebuild -->' "$GH_COMMENT"
+grep -Fxq 'workflow run build.yaml --repo owner/repo --ref main -f image=multi@2' "$GH_LOG"
+grep -Fxq 'issue edit 42 --repo owner/repo --add-label needs-owner' "$GH_LOG"
+grep -Fq 'could not start the rebuild of: multi@1' "$work/stderr"
+# A marker that somebody else wrote does not spend the one rebuild.
+GH_COMMENTS='[{"user":{"login":"visitor"},"body":"<!-- agent-rebuild -->"}]' publish
+grep -Fxq 'workflow run build.yaml --repo owner/repo --ref main -f image=demo@25-jre' "$GH_LOG"
 # The second request goes to an owner and starts nothing.
-GH_COMMENTS=$'earlier\n<!-- agent-rebuild -->' publish
+GH_COMMENTS='[{"user":{"login":"tektum[bot]"},"body":"earlier\n<!-- agent-rebuild -->"}]' publish
 diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') \
   <(grep -v '^issue comment ' "$GH_LOG")
 if grep -Fq '<!-- agent-rebuild -->' "$GH_COMMENT"; then

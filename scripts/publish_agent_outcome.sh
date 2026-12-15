@@ -141,10 +141,16 @@ case "$outcome" in
       # that fails leaves the marker, so neither can lead to a second rebuild.
       printf '\nRebuilding from main: %s\n<!-- agent-rebuild -->\n' "${streams//$'\n'/, }" >> "$work/comment.md"
       gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+      unstarted=""
       while IFS= read -r stream; do
-        gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}"
+        gh workflow run build.yaml --repo "$repository" --ref main -f "image=${stream}" || unstarted+=" ${stream}"
       done <<<"$streams"
-      exit 0
+      [[ -n "$unstarted" ]] || exit 0
+      # The one rebuild is spent, so a stream that did not start goes to an owner.
+      gh issue edit "$issue" --repo "$repository" --add-label needs-owner
+      printf 'These rebuilds could not be started:%s\n' "$unstarted" > "$work/comment.md"
+      gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md"
+      fail "could not start the rebuild of:${unstarted}"
     fi
     ;;
 esac
