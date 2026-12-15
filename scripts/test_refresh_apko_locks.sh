@@ -15,6 +15,8 @@ BASE_SHA=$(printf '%040d' 1)
 export BASE_SHA
 export GH_TOKEN=refresh-token
 export GITHUB_STEP_SUMMARY="$work/summary.md"
+# Never empty the apko cache because the test host is short of disk.
+export APKO_CACHE_MIN_FREE_KB=0
 
 cat >"$work/bin/apko" <<'EOF'
 #!/bin/bash
@@ -28,6 +30,9 @@ case "$1" in
     fi
     ;;
   lock)
+    # Like apko, leave something in the cache, and record how full it was.
+    printf 'cached %s\n' "$(find "$XDG_CACHE_HOME" -type f 2>/dev/null | wc -l)" >>"$APKO_LOG"
+    mkdir -p "$XDG_CACHE_HOME" && : >"$XDG_CACHE_HOME/$(basename "$(dirname "$config")")-$$"
     output=""
     while [[ $# -gt 0 ]]; do
       if [[ "$1" == --output ]]; then
@@ -173,6 +178,11 @@ grep -Fxq 'proposed 0 image lock refresh(es)' "$work/output.txt"
 grep -Fq 'lock images/alpha/apko.yaml --arch amd64,arm64 --output' "$APKO_LOG"
 grep -Fq 'show-config images/beta/fips.apko.yaml' "$APKO_LOG"
 [[ $(grep -c '^lock ' "$APKO_LOG") -eq 3 ]]
+# The cache is kept between images while the disk has room, and emptied before each image when it has not.
+diff <(printf 'cached %s\n' 0 1 2) <(grep '^cached ' "$APKO_LOG")
+reset
+APKO_CACHE_MIN_FREE_KB=99999999999999 refresh >"$work/output.txt"
+diff <(printf 'cached %s\n' 0 0 1) <(grep '^cached ' "$APKO_LOG")
 if mutated; then
   printf 'an unchanged lock still proposed a branch\n' >&2
   exit 1
