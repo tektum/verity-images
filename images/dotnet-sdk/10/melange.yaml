@@ -29,6 +29,11 @@ package:
 vars:
   # yamllint disable-line rule:line-length
   upstream-version: 10.0.16  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  # The SDK archive's dotnet-user-jwts tool bundles Microsoft.Bcl.Cryptography 10.0.2,
+  # below the patched 10.0.16 (GHSA-jhxf-6qff-p2jg). Replace that assembly from the
+  # official NuGet package for vars.upstream-version and update its deps.json.
+  # SHA-256 of Microsoft.Bcl.Cryptography 10.0.16 nupkg from api.nuget.org.
+  bcl-cryptography-sha256: 9402875f0eb9fb8c4a314b33f69e4046dd471fb163a6869a5948e5f9ac11d97b
 
 environment:
   contents:
@@ -39,6 +44,7 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wget
 
 pipeline:
@@ -71,6 +77,45 @@ pipeline:
         "${{targets.destdir}}/usr/share/dotnet/LICENSE.txt" \
         "${{targets.destdir}}/usr/share/dotnet/ThirdPartyNotices.txt" \
         "${{targets.destdir}}/usr/share/licenses/verity-dotnet-sdk-10/"
+      dotnet="${{targets.destdir}}/usr/share/dotnet"
+      # BuildHost-net472 is the Windows .NET Framework build host. Linux uses
+      # BuildHost-netcore, and the net472 folder carries System.Text.Json 10.0.1
+      # (GHSA-jhxf-6qff-p2jg, GHSA-mr7c-36pq-2g89), so it is not shipped.
+      rm -rf "$dotnet/sdk/${{package.version}}/DotnetTools/dotnet-format/BuildHost-net472"
+
+      # Replace the vulnerable Microsoft.Bcl.Cryptography assembly bundled in dotnet-user-jwts.
+      bcl="Microsoft.Bcl.Cryptography.${{vars.upstream-version}}.nupkg"
+      bcl_url="https://api.nuget.org/v3-flatcontainer/microsoft.bcl.cryptography"
+      wget -q --tries=3 --timeout=60 -O "/tmp/$bcl" \
+        "$bcl_url/${{vars.upstream-version}}/$bcl"
+      printf '%s  /tmp/%s\n' "${{vars.bcl-cryptography-sha256}}" "$bcl" | sha256sum -c -
+      jwt_dirs=$(find "$dotnet/sdk/${{package.version}}/DotnetTools/dotnet-user-jwts" \
+        -type d -path '*/tools/net10.0/any')
+      [ "$(printf '%s\n' "$jwt_dirs" | grep -c .)" = 1 ] ||
+        { echo "unexpected dotnet-user-jwts layout: $jwt_dirs" >&2; exit 1; }
+      jwt_dir=$jwt_dirs
+      unzip -p "/tmp/$bcl" lib/net10.0/Microsoft.Bcl.Cryptography.dll \
+        > "$jwt_dir/Microsoft.Bcl.Cryptography.dll"
+      rm -f "/tmp/$bcl"
+      deps="$jwt_dir/dotnet-user-jwts.deps.json"
+      test -f "$deps"
+      bcl_version=${{vars.upstream-version}}
+      bcl_key=Microsoft.Bcl.Cryptography
+      bcl_path=microsoft.bcl.cryptography/$bcl_version
+      bcl_dot=microsoft.bcl.cryptography
+      bcl_hashPath=$bcl_dot.$bcl_version.nupkg.sha512
+      old_sha=sha512-LG9Yll3B5aNpxv0+D47g6LiOiKBIlodhcHdQwcYzo8VeexFLGqx5ymetmA2aBRyo9cCcWsQWrFsdbsr8LvmWDw==
+      new_sha=sha512-UGN1n/AIGO/UMYJrdDU/WAiJMRjSUGAtJ+a3blms/PkwbPLCn3IfJisIGnUb5otPmQTIvfmTSDPpJFtU0KNaig==
+      sed -i \
+        -e "s#\"$bcl_key/[0-9][^\"]*\"#\"$bcl_key/$bcl_version\"#g" \
+        -e "s#\"$bcl_key\": \"[0-9][^\"]*\"#\"$bcl_key\": \"$bcl_version\"#g" \
+        -e 's#"assemblyVersion": "10\.0\.0\.2"#"assemblyVersion": "10.0.0.16"#' \
+        -e 's#"fileVersion": "10\.0\.225\.61305"#"fileVersion": "10.0.1626.57010"#' \
+        -e "s#\"sha512\": \"$old_sha\"#\"sha512\": \"$new_sha\"#" \
+        -e "s#\"path\": \"microsoft\.bcl\.cryptography/[^\"]*\"#\"path\": \"$bcl_path\"#" \
+        -e "s#\"hashPath\": \"$bcl_dot\.[^\"]*\"#\"hashPath\": \"$bcl_hashPath\"#" \
+        "$deps"
+      grep -Fq "\"Microsoft.Bcl.Cryptography/$bcl_version\"" "$deps"
       # The optional LTTng tracing provider links liblttng-ust.so.0, which Wolfi does not ship. It only loads
       # when LTTng tracing is enabled explicitly, so it is dropped instead of pulling a tracing stack in.
       find "${{targets.destdir}}/usr/share/dotnet" -name libcoreclrtraceptprovider.so -delete
@@ -84,3 +129,9 @@ test:
         dotnet --list-runtimes | grep -q '^Microsoft.NETCore.App ${{vars.upstream-version}} '
         dotnet --list-runtimes | grep -q '^Microsoft.AspNetCore.App ${{vars.upstream-version}} '
         test "$(readlink -f /usr/bin/dotnet)" = /usr/share/dotnet/dotnet
+        test ! -e "/usr/share/dotnet/sdk/${{package.version}}/DotnetTools/dotnet-format/BuildHost-net472"
+        jwt=$(echo /usr/share/dotnet/sdk/${{package.version}}/DotnetTools/dotnet-user-jwts/*/tools/net10.0/any)
+        bcl_sha=09ecb24ecbdb6c9a4cb27961661d2618e653b5f8324200c1b5b1067ec0af8ad8
+        printf '%s  %s\n' "$bcl_sha" "$jwt/Microsoft.Bcl.Cryptography.dll" | sha256sum -c -
+        grep -Fq '"Microsoft.Bcl.Cryptography/${{vars.upstream-version}}"' \
+          "$jwt/dotnet-user-jwts.deps.json"
