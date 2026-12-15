@@ -1,0 +1,100 @@
+name: Approve trusted bot pull requests
+
+# Approves the pull requests that tektum[bot] opens and nobody else reviews:
+# Renovate APK pin updates and maintenance agent fixes. No model runs here.
+# scripts/validate_bot_pr.sh decides from the author, branch, commits and
+# changed files; the required checks, resolved threads and the merge queue
+# still gate the merge.
+#
+# tektum[bot] cannot approve its own pull request, so the approval is written
+# with GITHUB_TOKEN. Auto-merge is enabled with the app token, because a merge
+# started with GITHUB_TOKEN would not start the main build.
+
+on:  # zizmor: ignore[dangerous-triggers]
+  pull_request_target:
+    types: [opened, reopened, synchronize, ready_for_review]
+    paths:
+      - images/**
+      - packages/**
+      - patched/**
+  workflow_dispatch:
+    inputs:
+      pr-number:
+        description: Existing tektum[bot] pull request to validate.
+        required: true
+        type: string
+
+permissions: {}
+
+concurrency:
+  group: bot-pr-approve-${{ github.event.pull_request.number || inputs.pr-number }}
+  cancel-in-progress: true
+
+jobs:
+  approve:
+    if: >-
+      github.repository == 'tektum/verity-images' &&
+      (github.event_name == 'workflow_dispatch' ||
+        (github.event.pull_request.user.login == 'tektum[bot]' &&
+          (startsWith(github.head_ref, 'renovate-apk/') || startsWith(github.head_ref, 'agent/issue-'))))
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Validate the bot pull request
+        id: validate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" | jq 'flatten' > commits.json
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" | jq 'flatten' > files.json
+          head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json)
+          printf 'head-sha=%s\n' "$head_sha" >> "$GITHUB_OUTPUT"
+
+      - name: Approve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            --field event=APPROVE \
+            --field commit_id="$HEAD_SHA" \
+            --field body='Trusted bot change inside its allowed files; required checks still gate merge.'
+
+      - name: Mint Squawk merge token
+        id: squawk
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Enable protected automerge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.squawk.outputs.token }}
+          HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
+          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --match-head-commit "$HEAD_SHA"

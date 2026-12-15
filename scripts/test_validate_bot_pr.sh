@@ -1,0 +1,82 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+export REPOSITORY=owner/repo
+
+# write <branch> <files json> [jq edit of the pull request] [jq edit of the commits]
+write() {
+  jq -n --arg ref "$1" --argjson files "$2" '{
+    state: "open", draft: false, commits: 1, additions: 3, deletions: 1,
+    changed_files: ($files | length),
+    user: {login: "tektum[bot]", type: "Bot"},
+    base: {ref: "main"},
+    head: {ref: $ref, sha: "abc123", repo: {full_name: "owner/repo"}}
+  } | '"${3:-.}" > "$work/pull.json"
+  jq -n '[{parents: [{}], author: {login: "tektum[bot]"},
+    commit: {author: {email: "1+tektum[bot]@users.noreply.github.com"}}}] | '"${4:-.}" > "$work/commits.json"
+  jq '[.[] | {filename: .}]' <<<"$2" > "$work/files.json"
+}
+
+validate() {
+  "$root/scripts/validate_bot_pr.sh" "$work/pull.json" "$work/commits.json" "$work/files.json"
+}
+
+approved() {
+  [[ "$(validate)" == abc123 ]] || { printf 'expected approval: %s\n' "$1" >&2; exit 1; }
+}
+
+refused() {
+  if validate > /dev/null 2> "$work/stderr"; then
+    printf 'expected refusal: %s\n' "$1" >&2
+    exit 1
+  fi
+  grep -Fq "$2" "$work/stderr" || { printf 'wrong reason for: %s\n' "$1" >&2; cat "$work/stderr" >&2; exit 1; }
+}
+
+apk='["images/buf/apko.yaml","images/buf/apko.lock.json","images/openjdk/25/jre.apko.lock.json"]'
+agent='["images/crane/melange.yaml","images/crane/tests/smoke.sh"]'
+
+write renovate-apk/imagesbuf-apk "$apk"
+approved 'APK pins and locks'
+write agent/issue-12-345 "$agent"
+approved 'agent fix inside one image'
+write agent/issue-12-345 "$agent" . '.[0].author = null | .[0].commit.author.email = "tektum[bot]@users.noreply.github.com"'
+approved 'agent commit known only by its email'
+
+write renovate-apk/imagesbuf-apk "$apk" '.user.login = "someone"'
+refused 'another author' 'author is not tektum[bot]'
+write renovate-apk/imagesbuf-apk "$apk" '.head.repo.full_name = "fork/repo"'
+refused 'a fork' 'from this repository'
+write renovate-apk/imagesbuf-apk "$apk" '.draft = true'
+refused 'a draft' 'ready pull request'
+write renovate-apk/imagesbuf-apk "$apk" . '.[0].author.login = "someone" | .[0].commit.author.email = "a@b.c"'
+refused 'a commit by a person' 'not written by tektum[bot]'
+write renovate-apk/imagesbuf-apk "$apk" . '.[0].parents = [{}, {}]'
+refused 'a merge commit' 'a commit is a merge'
+write renovate-apk/imagesbuf-apk "$apk" '.commits = 2'
+refused 'an incomplete commit list' 'a commit is a merge'
+write renovate-apk/imagesbuf-apk "$apk" '.changed_files = 9'
+refused 'an incomplete file list' 'incomplete'
+write renovate-apk/imagesbuf-apk '["images/buf/apko.yaml","images/buf/melange.yaml"]'
+refused 'an APK update that edits a recipe' 'only apko.yaml'
+write renovate-apk/imagesbuf-apk '["images/buf/apko.yaml",".github/workflows/build.yaml"]'
+refused 'an APK update that edits a workflow' 'only apko.yaml'
+
+write agent/issue-12-345 '["images/crane/melange.yaml","images/restic/melange.yaml"]'
+refused 'an agent fix across two images' 'inside one image'
+write agent/issue-12-345 '["images/crane/melange.yaml","scripts/build_candidate.sh"]'
+refused 'an agent fix that edits a shared script' 'inside one image'
+write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 51'
+refused 'a large agent fix' 'over 200 changed lines'
+write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 50'
+approved 'an agent fix at the size limit'
+
+write apko-lock/images-buf "$apk"
+refused 'a branch of another automation' 'not a trusted bot branch'
+write agent/issue-12 "$agent"
+refused 'a hand-made agent branch' 'not a trusted bot branch'
+
+printf 'passed scripts/test_validate_bot_pr.sh\n'

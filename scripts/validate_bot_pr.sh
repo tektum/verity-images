@@ -1,0 +1,47 @@
+#!/bin/bash
+# Decide whether a pull request from the repository's own bot may be approved
+# without a person. It prints the head commit to approve, or fails with the reason.
+#
+# Two classes pass, both written by tektum[bot] on a branch of this repository:
+#   renovate-apk/*      exact Wolfi APK pins and their regenerated APKO locks
+#   agent/issue-N-RUN   a maintenance agent fix inside one image, package or
+#                       patched directory, at most 200 changed lines
+# Everything else waits for a reviewer. This only decides who may approve: the
+# required checks, resolved threads and the merge queue still gate the merge.
+#
+# usage: REPOSITORY=owner/repo validate_bot_pr.sh pull.json commits.json files.json
+set -euo pipefail
+
+repository=${REPOSITORY:?REPOSITORY is required}
+
+jq -ner --arg repository "$repository" \
+  --slurpfile pull "$1" --slurpfile commits "$2" --slurpfile files "$3" '
+  def refuse(reason): "::error title=Not approved::\(reason)\n" | halt_error(1);
+  $pull[0] as $p | $commits[0] as $c | $files[0] as $f |
+  [$f[] | .filename, (.previous_filename // empty)] as $paths |
+  if $p.user.login != "tektum[bot]" or $p.user.type != "Bot" then
+    refuse("the author is not tektum[bot]")
+  elif $p.state != "open" or $p.draft or $p.base.ref != "main" or
+      $p.head.repo.full_name != $repository then
+    refuse("not an open, ready pull request to main from this repository")
+  elif ($c | length) == 0 or ($c | length) != $p.commits or
+      any($c[]; (.parents | length) != 1 or
+        (.author.login != "tektum[bot]" and
+          .commit.author.email != "tektum[bot]@users.noreply.github.com")) then
+    refuse("a commit is a merge or was not written by tektum[bot]")
+  elif ($f | length) == 0 or ($f | length) != $p.changed_files then
+    refuse("the file list is empty or incomplete")
+  elif $p.head.ref | startswith("renovate-apk/") then
+    if all($paths[]; test("^images/.+/(?:[a-z0-9-]+\\.)?apko\\.(?:yaml|lock\\.json)$"))
+    then $p.head.sha
+    else refuse("an APK update may change only apko.yaml and apko.lock.json files") end
+  elif $p.head.ref | test("^agent/issue-[0-9]+-[0-9]+$") then
+    if ([$paths[] | capture("^(?<dir>(?:images|packages|patched)/[^/]+)/").dir] | unique | length) != 1 or
+        any($paths[]; test("^(?:images|packages|patched)/[^/]+/") | not) then
+      refuse("an agent fix must stay inside one image, package or patched directory")
+    elif $p.additions + $p.deletions > 200 then
+      refuse("an agent fix over 200 changed lines needs a reviewer")
+    else $p.head.sha end
+  else
+    refuse("branch \($p.head.ref) is not a trusted bot branch")
+  end'
