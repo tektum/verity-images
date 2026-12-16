@@ -5,6 +5,5 @@ category: Kubernetes & Orchestration
 upstream: https://github.com/vmware-tanzu/velero
 versions: [1.18.2]
 owner: tektum
-# Quarantined: velero requires verity-restic-0.18 0.18.1-r11 (apk-repo-v0017), which the Pages APK
-# repository does not serve yet. Re-enable once Pages serves apk-repo-v0017 so velero ships the #4741 fixes.
-enabled: false
+# velero consumes verity-restic-0.18 0.18.1-r11 from Pages (apk-repo-v0017), which ships the #4741 fixes.
+enabled: true
