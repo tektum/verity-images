@@ -26,6 +26,7 @@ vars:
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
   postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
+  semver-version: "7.8.6"  # renovate: datasource=npm depName=semver
   # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
   # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
   # yamllint disable-line rule:line-length
@@ -112,6 +113,12 @@ pipeline:
 
   - uses: fetch
     with:
+      uri: https://registry.npmjs.org/semver/-/semver-${{vars.semver-version}}.tgz
+      expected-sha256: c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf
+      extract: false
+
+  - uses: fetch
+    with:
       uri: https://registry.npmjs.org/tar/-/tar-${{vars.tar-version}}.tgz
       expected-sha256: bcedf25a21daecd1a18fb5e19ab855b7d79ec8ef1da175e8ba85cfc0ed0069d1
       extract: false
@@ -185,6 +192,7 @@ pipeline:
         "undici ${{vars.undici-version}}" \
         "brace-expansion ${{vars.brace-expansion-version}}" \
         "postcss-selector-parser ${{vars.postcss-selector-parser-version}}" \
+        "semver ${{vars.semver-version}}" \
         "tar ${{vars.tar-version}}" \
         "glob ${{vars.glob-version}}" \
         "minimatch ${{vars.minimatch-version}}" \
