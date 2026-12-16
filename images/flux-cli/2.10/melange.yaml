@@ -1,6 +1,6 @@
 package:
   name: verity-flux-cli-2.10
-  version: "2.10.1"  # renovate: datasource=github-releases depName=fluxcd/flux2
+  version: "2.10.2"  # renovate: datasource=github-releases depName=fluxcd/flux2
   epoch: 1
   description: Flux CLI for the GitOps Toolkit.
   copyright:
@@ -36,7 +36,7 @@ pipeline:
     with:
       repository: https://github.com/fluxcd/flux2
       tag: v${{package.version}}
-      expected-commit: 23dcfe98fe672acdf44ecd9c60cbac41b57f5de8
+      expected-commit: efb8df68d7ecc2ad693d86f8472d27f6b65236ac
 
   - runs: |
       # bundle.sh fetches the pinned controller release manifests from GitHub, which
