@@ -295,22 +295,22 @@
       },
       {
         "name": "libabsl2608.0.0",
-        "url": "https://packages.wolfi.dev/os/x86_64/libabsl2608.0.0-20260817.0-r7.apk",
-        "version": "20260817.0-r7",
+        "url": "https://packages.wolfi.dev/os/x86_64/libabsl2608.0.0-20260817.0-r8.apk",
+        "version": "20260817.0-r8",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-17906",
-          "checksum": "sha1-prWx60E1AmVR1oZZNAlbVzu8nis="
+          "range": "bytes=0-21726",
+          "checksum": "sha1-lOIHs725Tp51pjQjaFpv9Mk3i3U="
         },
         "data": {
-          "range": "bytes=17907-832867",
-          "checksum": "sha256-173SQbzZ1mN++mUMQB553VC3lAhUHH2Kzur0zav71X4="
+          "range": "bytes=21727-836554",
+          "checksum": "sha256-Mq7g7DDenIOiRGvfKHtwygz2UqZUFCjPF9kNysGpgEE="
         },
-        "checksum": "Q1prWx60E1AmVR1oZZNAlbVzu8nis="
+        "checksum": "Q1lOIHs725Tp51pjQjaFpv9Mk3i3U="
       },
       {
         "name": "libprotoc37.0.0",
@@ -560,6 +560,25 @@
         "checksum": "Q1TjXrlH8YTdKnuKvnL/+kShimQHo="
       },
       {
+        "name": "utf8proc",
+        "url": "https://packages.wolfi.dev/os/x86_64/utf8proc-2.12.0-r1.apk",
+        "version": "2.12.0-r1",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13503",
+          "checksum": "sha1-rzKDHm0Frb3E9HXxHm27iYWZH38="
+        },
+        "data": {
+          "range": "bytes=13504-112169",
+          "checksum": "sha256-0nf2Fjz5Zn7QOQSB4CSCtTbq5UrXBGYYtD5qmFsd5kk="
+        },
+        "checksum": "Q1rzKDHm0Frb3E9HXxHm27iYWZH38="
+      },
+      {
         "name": "icu79-data-full",
         "url": "https://packages.wolfi.dev/os/x86_64/icu79-data-full-79.1-r3.apk",
         "version": "79.1-r3",
@@ -732,41 +751,22 @@
       },
       {
         "name": "grpc-1.86",
-        "url": "https://packages.wolfi.dev/os/x86_64/grpc-1.86-1.86.1-r0.apk",
-        "version": "1.86.1-r0",
+        "url": "https://packages.wolfi.dev/os/x86_64/grpc-1.86-1.86.1-r1.apk",
+        "version": "1.86.1-r1",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-27131",
-          "checksum": "sha1-nAs9BFQ7eB6jOBPTBa5DI47U+wQ="
+          "range": "bytes=0-27860",
+          "checksum": "sha1-l+s4xE32/c5Fd62BXA4l9XyYmzc="
         },
         "data": {
-          "range": "bytes=27132-49709250",
-          "checksum": "sha256-S0xuSAceeae/tKn5rr/sC8vx7iPObvPokRgt/u4Dh9s="
+          "range": "bytes=27861-49710008",
+          "checksum": "sha256-FIgYMhKpkSqW6Kpg13uEQdhx1CgloBIjX3XW7ZyWLQU="
         },
-        "checksum": "Q1nAs9BFQ7eB6jOBPTBa5DI47U+wQ="
-      },
-      {
-        "name": "utf8proc",
-        "url": "https://packages.wolfi.dev/os/x86_64/utf8proc-2.12.0-r1.apk",
-        "version": "2.12.0-r1",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-13503",
-          "checksum": "sha1-rzKDHm0Frb3E9HXxHm27iYWZH38="
-        },
-        "data": {
-          "range": "bytes=13504-112169",
-          "checksum": "sha256-0nf2Fjz5Zn7QOQSB4CSCtTbq5UrXBGYYtD5qmFsd5kk="
-        },
-        "checksum": "Q1rzKDHm0Frb3E9HXxHm27iYWZH38="
+        "checksum": "Q1l+s4xE32/c5Fd62BXA4l9XyYmzc="
       },
       {
         "name": "snappy",
@@ -1128,6 +1128,25 @@
           "checksum": "sha256-3azMbvWKuN+PVniJea3LkYSfSDEVmpDLKm4N7ZlxGBA="
         },
         "checksum": "Q1oUIxhcxokFoRbamjnXsQCjqXP8k="
+      },
+      {
+        "name": "giflib",
+        "url": "https://packages.wolfi.dev/os/x86_64/giflib-6.1.3-r5.apk",
+        "version": "6.1.3-r5",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-18493",
+          "checksum": "sha1-2o8Qlp7hLQviQxqU+ps9QdMhmAc="
+        },
+        "data": {
+          "range": "bytes=18494-75514",
+          "checksum": "sha256-LxWVLeg1WpPi6m76Ri6EuyNi96236ewzUcH/u/T38T0="
+        },
+        "checksum": "Q12o8Qlp7hLQviQxqU+ps9QdMhmAc="
       },
       {
         "name": "libjpeg-turbo",
@@ -1568,60 +1587,41 @@
       },
       {
         "name": "proj",
-        "url": "https://packages.wolfi.dev/os/x86_64/proj-9.9.0-r2.apk",
-        "version": "9.9.0-r2",
+        "url": "https://packages.wolfi.dev/os/x86_64/proj-9.9.1-r0.apk",
+        "version": "9.9.1-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15947",
-          "checksum": "sha1-vqSKG3PefSg0dc/OxjUVB6RoaUE="
+          "range": "bytes=0-18862",
+          "checksum": "sha1-FULKNNMW/hWgGXfkpCj729OxIi0="
         },
         "data": {
-          "range": "bytes=15948-4708907",
-          "checksum": "sha256-0sOimPdyQy72LeVP9dW+hZb6WLi7OPtY8mq2GCsLt+c="
+          "range": "bytes=18863-4919912",
+          "checksum": "sha256-0k9X2Xr6B87x2CJu5OuAgZmivHzKE6wCJbc6Hwlx2Ww="
         },
-        "checksum": "Q1vqSKG3PefSg0dc/OxjUVB6RoaUE="
-      },
-      {
-        "name": "giflib",
-        "url": "https://packages.wolfi.dev/os/x86_64/giflib-6.1.3-r5.apk",
-        "version": "6.1.3-r5",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-18493",
-          "checksum": "sha1-2o8Qlp7hLQviQxqU+ps9QdMhmAc="
-        },
-        "data": {
-          "range": "bytes=18494-75514",
-          "checksum": "sha256-LxWVLeg1WpPi6m76Ri6EuyNi96236ewzUcH/u/T38T0="
-        },
-        "checksum": "Q12o8Qlp7hLQviQxqU+ps9QdMhmAc="
+        "checksum": "Q1FULKNNMW/hWgGXfkpCj729OxIi0="
       },
       {
         "name": "libpcre2-8-0",
-        "url": "https://packages.wolfi.dev/os/x86_64/libpcre2-8-0-10.49-r4.apk",
-        "version": "10.49-r4",
+        "url": "https://packages.wolfi.dev/os/x86_64/libpcre2-8-0-10.50-r0.apk",
+        "version": "10.50-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-18998",
-          "checksum": "sha1-ds8ooI2rBCDqjisfO94TtHS778c="
+          "range": "bytes=0-22107",
+          "checksum": "sha1-ahVr86JNW+adHt2jFA2Kah79RPw="
         },
         "data": {
-          "range": "bytes=18999-326432",
-          "checksum": "sha256-acgF3ljj68Jjk6ArllqZU2EAKgA37iarsXYEcpJqz4Y="
+          "range": "bytes=22108-327519",
+          "checksum": "sha256-/4jZf9JRWmuGyG/NkJu7vO+mTnoBkgugvvwNkjJiqXI="
         },
-        "checksum": "Q1ds8ooI2rBCDqjisfO94TtHS778c="
+        "checksum": "Q1ahVr86JNW+adHt2jFA2Kah79RPw="
       },
       {
         "name": "libgfortran",
@@ -2157,22 +2157,22 @@
       },
       {
         "name": "libabsl2608.0.0",
-        "url": "https://packages.wolfi.dev/os/aarch64/libabsl2608.0.0-20260817.0-r7.apk",
-        "version": "20260817.0-r7",
+        "url": "https://packages.wolfi.dev/os/aarch64/libabsl2608.0.0-20260817.0-r8.apk",
+        "version": "20260817.0-r8",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-17929",
-          "checksum": "sha1-GqL3EMqb+mOzixdB2mm5aM0gngs="
+          "range": "bytes=0-21752",
+          "checksum": "sha1-/C1G7aJsgRdaY1UXmtVZZR41JB0="
         },
         "data": {
-          "range": "bytes=17930-1004247",
-          "checksum": "sha256-8l9hL3piOUjHm9uYFjJeCxpnSxCoWICHNwZMHUjSmUc="
+          "range": "bytes=21753-1007722",
+          "checksum": "sha256-3QT+nrNR6FGh1eQu+mvB8nDaw6/SPxASPM2DqAEDTuY="
         },
-        "checksum": "Q1GqL3EMqb+mOzixdB2mm5aM0gngs="
+        "checksum": "Q1/C1G7aJsgRdaY1UXmtVZZR41JB0="
       },
       {
         "name": "libprotoc37.0.0",
@@ -2422,6 +2422,25 @@
         "checksum": "Q17pokgtFYtq89LUsLnsh7aBqKWZA="
       },
       {
+        "name": "utf8proc",
+        "url": "https://packages.wolfi.dev/os/aarch64/utf8proc-2.12.0-r1.apk",
+        "version": "2.12.0-r1",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-13541",
+          "checksum": "sha1-1zQNhKM4IqvfVZHyj706VvYPh0c="
+        },
+        "data": {
+          "range": "bytes=13542-111892",
+          "checksum": "sha256-fN/rSEUkQBRl86FxD3WYP42sVaIOz1I6NV4ZOM00fM8="
+        },
+        "checksum": "Q11zQNhKM4IqvfVZHyj706VvYPh0c="
+      },
+      {
         "name": "icu79-data-full",
         "url": "https://packages.wolfi.dev/os/aarch64/icu79-data-full-79.1-r3.apk",
         "version": "79.1-r3",
@@ -2594,41 +2613,22 @@
       },
       {
         "name": "grpc-1.86",
-        "url": "https://packages.wolfi.dev/os/aarch64/grpc-1.86-1.86.1-r0.apk",
-        "version": "1.86.1-r0",
+        "url": "https://packages.wolfi.dev/os/aarch64/grpc-1.86-1.86.1-r1.apk",
+        "version": "1.86.1-r1",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-27148",
-          "checksum": "sha1-fPpttYClCgky0Z5Tj9IPtkfytgo="
+          "range": "bytes=0-27886",
+          "checksum": "sha1-Wv23CG4YS0GvcIHEgrbAjlTrc2A="
         },
         "data": {
-          "range": "bytes=27149-49324327",
-          "checksum": "sha256-qgPcQ3zChi+4TAnCeMLwCO0kbQEPRRuaizssftYmoWs="
+          "range": "bytes=27887-49325085",
+          "checksum": "sha256-uVK/kgIm2rRFCiyNf0laI5NjQ8UfVGb+NpXwveeJYBM="
         },
-        "checksum": "Q1fPpttYClCgky0Z5Tj9IPtkfytgo="
-      },
-      {
-        "name": "utf8proc",
-        "url": "https://packages.wolfi.dev/os/aarch64/utf8proc-2.12.0-r1.apk",
-        "version": "2.12.0-r1",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-13541",
-          "checksum": "sha1-1zQNhKM4IqvfVZHyj706VvYPh0c="
-        },
-        "data": {
-          "range": "bytes=13542-111892",
-          "checksum": "sha256-fN/rSEUkQBRl86FxD3WYP42sVaIOz1I6NV4ZOM00fM8="
-        },
-        "checksum": "Q11zQNhKM4IqvfVZHyj706VvYPh0c="
+        "checksum": "Q1Wv23CG4YS0GvcIHEgrbAjlTrc2A="
       },
       {
         "name": "snappy",
@@ -2990,6 +2990,25 @@
           "checksum": "sha256-jZlY+oli3RPAzO3gyvOUAvYS3O3hxl8YdOXgfTysBro="
         },
         "checksum": "Q1mOMAqMIlhbp0u11fb5Be4LFJfMc="
+      },
+      {
+        "name": "giflib",
+        "url": "https://packages.wolfi.dev/os/aarch64/giflib-6.1.3-r5.apk",
+        "version": "6.1.3-r5",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-18541",
+          "checksum": "sha1-BMkFS5aPoMXi/RepNz9UURNkhBQ="
+        },
+        "data": {
+          "range": "bytes=18542-74807",
+          "checksum": "sha256-xYD9dIzhOHqsJSiS1SKjS3Z2EmXK3TnQs1Rj0kspLyc="
+        },
+        "checksum": "Q1BMkFS5aPoMXi/RepNz9UURNkhBQ="
       },
       {
         "name": "libjpeg-turbo",
@@ -3430,60 +3449,41 @@
       },
       {
         "name": "proj",
-        "url": "https://packages.wolfi.dev/os/aarch64/proj-9.9.0-r2.apk",
-        "version": "9.9.0-r2",
+        "url": "https://packages.wolfi.dev/os/aarch64/proj-9.9.1-r0.apk",
+        "version": "9.9.1-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15984",
-          "checksum": "sha1-1bwEUWTQXbzlO23efYNCuMjArJg="
+          "range": "bytes=0-18901",
+          "checksum": "sha1-/pL40LG0Isx+uocBwzps2jIot04="
         },
         "data": {
-          "range": "bytes=15985-4413137",
-          "checksum": "sha256-ge3n+3iY8jABvKNdnJyX+1M4nLUEbcq2/eUyBTBLG2w="
+          "range": "bytes=18902-4612556",
+          "checksum": "sha256-fkSpOENVEDHvsmuEKHQPwZmLw4Z/TkOjRf30hG6eeJg="
         },
-        "checksum": "Q11bwEUWTQXbzlO23efYNCuMjArJg="
-      },
-      {
-        "name": "giflib",
-        "url": "https://packages.wolfi.dev/os/aarch64/giflib-6.1.3-r5.apk",
-        "version": "6.1.3-r5",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-18541",
-          "checksum": "sha1-BMkFS5aPoMXi/RepNz9UURNkhBQ="
-        },
-        "data": {
-          "range": "bytes=18542-74807",
-          "checksum": "sha256-xYD9dIzhOHqsJSiS1SKjS3Z2EmXK3TnQs1Rj0kspLyc="
-        },
-        "checksum": "Q1BMkFS5aPoMXi/RepNz9UURNkhBQ="
+        "checksum": "Q1/pL40LG0Isx+uocBwzps2jIot04="
       },
       {
         "name": "libpcre2-8-0",
-        "url": "https://packages.wolfi.dev/os/aarch64/libpcre2-8-0-10.49-r4.apk",
-        "version": "10.49-r4",
+        "url": "https://packages.wolfi.dev/os/aarch64/libpcre2-8-0-10.50-r0.apk",
+        "version": "10.50-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-19033",
-          "checksum": "sha1-Ed2JHz3wGDlUhujnu89nDuSkhQg="
+          "range": "bytes=0-22109",
+          "checksum": "sha1-SGMYtfzCreoP7f1g89JzXfzQYZo="
         },
         "data": {
-          "range": "bytes=19034-298151",
-          "checksum": "sha256-9U3I3sOcy8h4FKgVfMJzC4YlTbnirLeV5Wfs4tfY6Rg="
+          "range": "bytes=22110-298852",
+          "checksum": "sha256-LDTIrwL/fWF7IN9BGlrLSnnL58unVERNKOvu/u9Qp3k="
         },
-        "checksum": "Q1Ed2JHz3wGDlUhujnu89nDuSkhQg="
+        "checksum": "Q1SGMYtfzCreoP7f1g89JzXfzQYZo="
       },
       {
         "name": "libgfortran",
