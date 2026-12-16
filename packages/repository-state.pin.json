@@ -3,20 +3,20 @@
   "schemaVersion": 2,
   "repository": "tektum/verity-images",
   "release": {
-    "id": 451441982,
-    "tag": "apk-repo-v0016",
-    "targetCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+    "id": 485278510,
+    "tag": "apk-repo-v0017",
+    "targetCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
     "immutable": true
   },
   "asset": {
-    "id": 767955682,
+    "id": 891883080,
     "name": "verity-apk-repository.tar.zst",
-    "sha256": "sha256:cc2cad54c87cba278f2f18f1605aafb071524e685d4511d22337564d559aebd5"
+    "sha256": "sha256:ee323f2d10c7e7a5415cd462174b9144d014b47f2beb27181f5bbd2e452e6ac3"
   },
   "archive": {
     "root": "apk",
-    "sha256": "sha256:cc2cad54c87cba278f2f18f1605aafb071524e685d4511d22337564d559aebd5",
-    "manifestSha256": "93d3dfd58631fffa76714fb695c28d33b648e236e010067d2bf43cca6761fa4c",
+    "sha256": "sha256:ee323f2d10c7e7a5415cd462174b9144d014b47f2beb27181f5bbd2e452e6ac3",
+    "manifestSha256": "9307b9114e61b92acca35967bc7dc888b7e8e1dffb6ef79026219658f4804630",
     "manifest": {
       "architectures": [
         "aarch64",
@@ -104,45 +104,45 @@
         },
         {
           "architecture": "aarch64",
-          "epoch": 10,
+          "epoch": 11,
           "name": "verity-restic-0.18",
           "origin": {
-            "buildArtifactId": 14538522067,
-            "buildArtifactSha256": "sha256:4d3985e28a2af8221d9b68c72c5c1fbe575bbd3e83344db894eb38c95c61ac20",
-            "buildRunId": 44540538995,
+            "buildArtifactId": 17034538631,
+            "buildArtifactSha256": "sha256:297a9010e6ccebf665687c464cf9d88a127deadcc78fc5a618ea90ba47fc12e1",
+            "buildRunId": 49872257879,
             "buildWorkflowId": 325229076,
             "bundlePath": "bundles/verity-restic-0.18/aarch64.json",
-            "bundleSha256": "da4986cd5ea94c4eedaedb7190073e9d3a449bcaf7a8bcff116be750192f43da",
-            "signingRunId": 44540538995,
+            "bundleSha256": "38f9a00dd71e79986cf7e5bf4e619fdc5b1202fc8469d59fb2c28936f76b35d3",
+            "signingRunId": 49872257879,
             "signingWorkflowId": 325229076,
-            "sourceCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+            "sourceCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
             "type": "attested-build",
-            "unsignedSha256": "57bb33537d26522aec057743a672a2dd328a790d8a619a6c4880aeef12a0119f"
+            "unsignedSha256": "f69f495b90fedef92e0b9874501517718f004a73a2d67064ebb4c21f4ffcc1a4"
           },
-          "path": "aarch64/verity-restic-0.18-0.18.1-r10.apk",
-          "sha256": "84a9eaa644da989ef4fbf0fc554f9f72cc340b2f3ae5d9c33db309eb9f1cd7b3",
-          "version": "0.18.1-r10"
+          "path": "aarch64/verity-restic-0.18-0.18.1-r11.apk",
+          "sha256": "ac80928e87cfff8c88e8dacd75f32f5e23f0a6f0b3c86c692b93336564a5ff53",
+          "version": "0.18.1-r11"
         },
         {
           "architecture": "x86_64",
-          "epoch": 10,
+          "epoch": 11,
           "name": "verity-restic-0.18",
           "origin": {
-            "buildArtifactId": 14538437055,
-            "buildArtifactSha256": "sha256:00db5ba9f484ad7e707bf9d409b31c51a411017889061f10bf1768b3f7909279",
-            "buildRunId": 44540538995,
+            "buildArtifactId": 17036110228,
+            "buildArtifactSha256": "sha256:cc3c44676eb1505ab16c612df0452ac12b5c383e1e9c64459cb11c37ce703d57",
+            "buildRunId": 49872257879,
             "buildWorkflowId": 325229076,
             "bundlePath": "bundles/verity-restic-0.18/x86_64.json",
-            "bundleSha256": "7666b0cb1f070ad4ad768e3ec2647b8933139a359af83a0772930e4e0b0a4903",
-            "signingRunId": 44540538995,
+            "bundleSha256": "d995dd0b04fc8aa0f578c5252e80ca99828feee77ad0c9865e286b8f83c75e2f",
+            "signingRunId": 49872257879,
             "signingWorkflowId": 325229076,
-            "sourceCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+            "sourceCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
             "type": "attested-build",
-            "unsignedSha256": "8bec6ba53e39ba103a609c5748c91974a411280475fd5180b6e0b491c42d0137"
+            "unsignedSha256": "e756926647419b69a3b917c5be5a5a3c5a0a5a3cb55ef71ad2eb92a7a15733de"
           },
-          "path": "x86_64/verity-restic-0.18-0.18.1-r10.apk",
-          "sha256": "6cc76d7ff0bea2ba7c68e26229ab4cf014b38e861eed0e66eb9726b8592ba905",
-          "version": "0.18.1-r10"
+          "path": "x86_64/verity-restic-0.18-0.18.1-r11.apk",
+          "sha256": "7ddc23e675c6c5cd35bcb5e2a54eede4611c9662515693d46544e756262c26a6",
+          "version": "0.18.1-r11"
         }
       ],
       "schemaVersion": 2
@@ -233,45 +233,45 @@
     },
     {
       "architecture": "aarch64",
-      "epoch": 10,
+      "epoch": 11,
       "name": "verity-restic-0.18",
       "origin": {
-        "buildArtifactId": 14538522067,
-        "buildArtifactSha256": "sha256:4d3985e28a2af8221d9b68c72c5c1fbe575bbd3e83344db894eb38c95c61ac20",
-        "buildRunId": 44540538995,
+        "buildArtifactId": 17034538631,
+        "buildArtifactSha256": "sha256:297a9010e6ccebf665687c464cf9d88a127deadcc78fc5a618ea90ba47fc12e1",
+        "buildRunId": 49872257879,
         "buildWorkflowId": 325229076,
         "bundlePath": "bundles/verity-restic-0.18/aarch64.json",
-        "bundleSha256": "da4986cd5ea94c4eedaedb7190073e9d3a449bcaf7a8bcff116be750192f43da",
-        "signingRunId": 44540538995,
+        "bundleSha256": "38f9a00dd71e79986cf7e5bf4e619fdc5b1202fc8469d59fb2c28936f76b35d3",
+        "signingRunId": 49872257879,
         "signingWorkflowId": 325229076,
-        "sourceCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+        "sourceCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
         "type": "attested-build",
-        "unsignedSha256": "57bb33537d26522aec057743a672a2dd328a790d8a619a6c4880aeef12a0119f"
+        "unsignedSha256": "f69f495b90fedef92e0b9874501517718f004a73a2d67064ebb4c21f4ffcc1a4"
       },
-      "path": "aarch64/verity-restic-0.18-0.18.1-r10.apk",
-      "sha256": "84a9eaa644da989ef4fbf0fc554f9f72cc340b2f3ae5d9c33db309eb9f1cd7b3",
-      "version": "0.18.1-r10"
+      "path": "aarch64/verity-restic-0.18-0.18.1-r11.apk",
+      "sha256": "ac80928e87cfff8c88e8dacd75f32f5e23f0a6f0b3c86c692b93336564a5ff53",
+      "version": "0.18.1-r11"
     },
     {
       "architecture": "x86_64",
-      "epoch": 10,
+      "epoch": 11,
       "name": "verity-restic-0.18",
       "origin": {
-        "buildArtifactId": 14538437055,
-        "buildArtifactSha256": "sha256:00db5ba9f484ad7e707bf9d409b31c51a411017889061f10bf1768b3f7909279",
-        "buildRunId": 44540538995,
+        "buildArtifactId": 17036110228,
+        "buildArtifactSha256": "sha256:cc3c44676eb1505ab16c612df0452ac12b5c383e1e9c64459cb11c37ce703d57",
+        "buildRunId": 49872257879,
         "buildWorkflowId": 325229076,
         "bundlePath": "bundles/verity-restic-0.18/x86_64.json",
-        "bundleSha256": "7666b0cb1f070ad4ad768e3ec2647b8933139a359af83a0772930e4e0b0a4903",
-        "signingRunId": 44540538995,
+        "bundleSha256": "d995dd0b04fc8aa0f578c5252e80ca99828feee77ad0c9865e286b8f83c75e2f",
+        "signingRunId": 49872257879,
         "signingWorkflowId": 325229076,
-        "sourceCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+        "sourceCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
         "type": "attested-build",
-        "unsignedSha256": "8bec6ba53e39ba103a609c5748c91974a411280475fd5180b6e0b491c42d0137"
+        "unsignedSha256": "e756926647419b69a3b917c5be5a5a3c5a0a5a3cb55ef71ad2eb92a7a15733de"
       },
-      "path": "x86_64/verity-restic-0.18-0.18.1-r10.apk",
-      "sha256": "6cc76d7ff0bea2ba7c68e26229ab4cf014b38e861eed0e66eb9726b8592ba905",
-      "version": "0.18.1-r10"
+      "path": "x86_64/verity-restic-0.18-0.18.1-r11.apk",
+      "sha256": "7ddc23e675c6c5cd35bcb5e2a54eede4611c9662515693d46544e756262c26a6",
+      "version": "0.18.1-r11"
     }
   ]
 }
