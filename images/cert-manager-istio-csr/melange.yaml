@@ -21,7 +21,7 @@ vars:
   # one upstream pins (v0.0.0-20260528141032), and go/remediate cannot step a
   # pseudo-version. Raise it to the newest required snapshot before remediation.
   # yamllint disable-line rule:line-length
-  istio-floor: v0.0.0-20261203004201-f36614deb086  # renovate: datasource=go depName=istio.io/istio
+  istio-floor: v1.30.10  # renovate: datasource=go depName=istio.io/istio
 
 environment:
   contents:
