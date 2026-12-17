@@ -754,6 +754,62 @@ def test_workspace_transitive_candidate_uses_module_root(module, root: Path) -> 
     assert tuple(line for line in go_work.splitlines() if line.startswith(("go ", "toolchain "))) == original_workspace_directives
 
 
+def test_selected_modules_ignores_fork_version(module, root: Path) -> None:
+    proxy = root / "proxy"
+    add_proxy_module(proxy, "example.com/dependency", "v1.2.0")
+    add_proxy_module(proxy, "example.com/dependency", "v1.3.0")
+    add_proxy_module(proxy, "example.com/fork", "v1.3.0")
+    app = root / "app"
+    app.mkdir()
+    app.joinpath("go.mod").write_text(
+        "module example.com/app\n\ngo 1.25\n\nrequire example.com/dependency v1.2.0\n",
+        encoding="utf-8",
+    )
+    app.joinpath("main.go").write_text(
+        'package main\nimport "example.com/dependency"\nfunc main() { _ = dependency.Value() }\n',
+        encoding="utf-8",
+    )
+    environment = dict(
+        os.environ, GOPROXY=proxy.resolve().as_uri(), GOSUMDB="off",
+        GOMODCACHE=str(root / "cache"), GOTOOLCHAIN="local", GOWORK="off",
+    )
+    real_run_go = module.run_go
+    previous = os.environ.copy()
+    os.environ.update(environment)
+
+    def proxy_run_go(arguments, cwd, **kwargs):
+        return real_run_go(arguments, cwd, **kwargs)
+
+    module.run_go = proxy_run_go
+    try:
+        subprocess.run(["go", "mod", "tidy"], cwd=app, env=environment, check=True, capture_output=True)
+        subprocess.run(
+            ["go", "mod", "edit", "-replace=example.com/dependency=example.com/dependency@v1.3.0"],
+            cwd=app, env=environment, check=True, capture_output=True,
+        )
+        assert module.selected_modules(app)["example.com/dependency"] == "v1.3.0"
+
+        subprocess.run(
+            ["go", "mod", "edit", "-replace=example.com/dependency=example.com/fork@v1.3.0"],
+            cwd=app, env=environment, check=True, capture_output=True,
+        )
+        assert module.selected_modules(app)["example.com/dependency"] == "v1.2.0"
+
+        local = app / "local"
+        local.mkdir()
+        local.joinpath("go.mod").write_text("module example.com/dependency\n", encoding="utf-8")
+        local.joinpath("dependency.go").write_text("package dependency\n", encoding="utf-8")
+        subprocess.run(
+            ["go", "mod", "edit", "-replace=example.com/dependency=./local"],
+            cwd=app, env=environment, check=True, capture_output=True,
+        )
+        assert module.selected_modules(app)["example.com/dependency"] == "v1.2.0"
+    finally:
+        module.run_go = real_run_go
+        os.environ.clear()
+        os.environ.update(previous)
+
+
 def test_workspace_sync_preserves_all_language_directives(module, root: Path) -> None:
     workspace_root = root / "workspace-directives"
     app = workspace_root / "app"
@@ -1638,6 +1694,7 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         module = load_resolver(root)
+        test_selected_modules_ignores_fork_version(module, root)
         test_workspace_sync_preserves_all_language_directives(module, root)
         test_stale_workspace_language_version_rejected(module, root)
     with tempfile.TemporaryDirectory() as temporary:

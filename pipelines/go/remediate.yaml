@@ -781,12 +781,20 @@ pipeline:
       def selected_modules(root, workspace=None):
           workspace_root = workspace.parent if workspace else root
           snapshots = language_snapshot(workspace_root, root, workspace)
+          selected_version = (
+              "{{ if and .Replace (eq .Replace.Path .Path) }}"
+              "{{ .Replace.Version }}"
+              "{{ else }}"
+              "{{ .Version }}"
+              "{{ end }}"
+          )
+          template = "{{.Path}} " + selected_version
           try:
               if workspace:
                   run_go(["go", "work", "sync"], workspace_root, workspace=workspace)
-                  command = ["go", "list", "-mod=readonly", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=readonly", "-m", "-f", template, "all"]
               else:
-                  command = ["go", "list", "-mod=mod", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=mod", "-m", "-f", template, "all"]
               output = run_go(command, root, capture=True, workspace=workspace)
           finally:
               restore_language_snapshot(snapshots)
