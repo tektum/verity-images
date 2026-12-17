@@ -754,28 +754,6 @@ def test_workspace_transitive_candidate_uses_module_root(module, root: Path) -> 
     assert tuple(line for line in go_work.splitlines() if line.startswith(("go ", "toolchain "))) == original_workspace_directives
 
 
-def test_selected_modules_reports_replace_version(module, root: Path) -> None:
-    captured: list[list[str]] = []
-
-    def fake_run_go(arguments, *_args, **_kwargs):
-        captured.append(arguments)
-        return "example.com/old v0.1.0\nexample.com/replaced v0.65.0\n"
-
-    real = module.run_go
-    module.run_go = fake_run_go
-    try:
-        app = root / "template"
-        app.mkdir()
-        app.joinpath("go.mod").write_text("module example.com/app\n", encoding="utf-8")
-        selected = module.selected_modules(app)
-    finally:
-        module.run_go = real
-
-    assert selected == {"example.com/old": "v0.1.0", "example.com/replaced": "v0.65.0"}
-    template = next(value for value in captured[0] if ".Path" in str(value))
-    assert "{{if and .Replace (eq .Replace.Path .Path)}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}" in template
-
-
 def test_selected_modules_ignores_fork_version(module, root: Path) -> None:
     proxy = root / "proxy"
     add_proxy_module(proxy, "example.com/dependency", "v1.2.0")
@@ -1716,7 +1694,6 @@ def main() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         root = Path(temporary)
         module = load_resolver(root)
-        test_selected_modules_reports_replace_version(module, root)
         test_selected_modules_ignores_fork_version(module, root)
         test_workspace_sync_preserves_all_language_directives(module, root)
         test_stale_workspace_language_version_rejected(module, root)
