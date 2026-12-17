@@ -787,14 +787,14 @@ pipeline:
                   command = [
                       "go", "list", "-mod=readonly", "-m",
                       "-f",
-                      "{{.Path}} {{if and .Replace .Replace.Version}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}",
+                      "{{.Path}} {{if and .Replace (eq .Replace.Path .Path)}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}",
                       "all",
                   ]
               else:
                   command = [
                       "go", "list", "-mod=mod", "-m",
                       "-f",
-                      "{{.Path}} {{if and .Replace .Replace.Version}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}",
+                      "{{.Path}} {{if and .Replace (eq .Replace.Path .Path)}}{{.Replace.Version}}{{else}}{{.Version}}{{end}}",
                       "all",
                   ]
               output = run_go(command, root, capture=True, workspace=workspace)
