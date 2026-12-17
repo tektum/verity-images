@@ -1035,6 +1035,63 @@
         "checksum": "Q1uSchunWgp+2jXt/Tea6VspA3T4E="
       },
       {
+        "name": "py3.12-frozendict",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-frozendict-2.5.1-r2.apk",
+        "version": "2.5.1-r2",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-16566",
+          "checksum": "sha1-xt46+SHJLbV1NcM+3JJvGmLGI9I="
+        },
+        "data": {
+          "range": "bytes=16567-48838",
+          "checksum": "sha256-g1YQQmdKIJKCN30emNXwK1JiKLyeQ6OV+0Pjp4I06lA="
+        },
+        "checksum": "Q1xt46+SHJLbV1NcM+3JJvGmLGI9I="
+      },
+      {
+        "name": "py3.12-pluggy",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pluggy-1.7.0-r2.apk",
+        "version": "1.7.0-r2",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15676",
+          "checksum": "sha1-Lpw9FNruIukllFcKN2OzfFEcwbw="
+        },
+        "data": {
+          "range": "bytes=15677-82194",
+          "checksum": "sha256-t811pg05+IHlMy9s4m4YdtnFpN+gtkmWXLMtU6A27is="
+        },
+        "checksum": "Q1Lpw9FNruIukllFcKN2OzfFEcwbw="
+      },
+      {
+        "name": "py3.12-archspec",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-archspec-0.2.9-r0.apk",
+        "version": "0.2.9-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-21083",
+          "checksum": "sha1-ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
+        },
+        "data": {
+          "range": "bytes=21084-120734",
+          "checksum": "sha256-P2QeHzn5cTQhkK8KJ44lGNpf47//WiHz5g7nLjpxbi4="
+        },
+        "checksum": "Q1ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
+      },
+      {
         "name": "py3.12-boltons",
         "url": "https://packages.wolfi.dev/os/x86_64/py3.12-boltons-26.2.0-r2.apk",
         "version": "26.2.0-r2",
@@ -1644,79 +1701,22 @@
       },
       {
         "name": "py3.12-conda-libmamba-solver",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-conda-libmamba-solver-26.10.1-r1.apk",
-        "version": "26.10.1-r1",
+        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-conda-libmamba-solver-26.12.0-r0.apk",
+        "version": "26.12.0-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16042",
-          "checksum": "sha1-5+xrpvlVUDhYdRR4vcI5sLHCyEg="
+          "range": "bytes=0-18751",
+          "checksum": "sha1-4xSO8N3v5GEUFu0f1k4la6NBFVw="
         },
         "data": {
-          "range": "bytes=16043-138373",
-          "checksum": "sha256-kAKL2xeR+oIW7QZSArqVH0811v/6NIaFc7P03x3VC0U="
+          "range": "bytes=18752-142121",
+          "checksum": "sha256-WEpQvOB3RlnjAS+zBSrllT8FOnYk3J68mVW4rZ1/SMs="
         },
-        "checksum": "Q15+xrpvlVUDhYdRR4vcI5sLHCyEg="
-      },
-      {
-        "name": "py3.12-frozendict",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-frozendict-2.5.1-r2.apk",
-        "version": "2.5.1-r2",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-16566",
-          "checksum": "sha1-xt46+SHJLbV1NcM+3JJvGmLGI9I="
-        },
-        "data": {
-          "range": "bytes=16567-48838",
-          "checksum": "sha256-g1YQQmdKIJKCN30emNXwK1JiKLyeQ6OV+0Pjp4I06lA="
-        },
-        "checksum": "Q1xt46+SHJLbV1NcM+3JJvGmLGI9I="
-      },
-      {
-        "name": "py3.12-pluggy",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-pluggy-1.7.0-r2.apk",
-        "version": "1.7.0-r2",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15676",
-          "checksum": "sha1-Lpw9FNruIukllFcKN2OzfFEcwbw="
-        },
-        "data": {
-          "range": "bytes=15677-82194",
-          "checksum": "sha256-t811pg05+IHlMy9s4m4YdtnFpN+gtkmWXLMtU6A27is="
-        },
-        "checksum": "Q1Lpw9FNruIukllFcKN2OzfFEcwbw="
-      },
-      {
-        "name": "py3.12-archspec",
-        "url": "https://packages.wolfi.dev/os/x86_64/py3.12-archspec-0.2.9-r0.apk",
-        "version": "0.2.9-r0",
-        "architecture": "x86_64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-21083",
-          "checksum": "sha1-ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
-        },
-        "data": {
-          "range": "bytes=21084-120734",
-          "checksum": "sha256-P2QeHzn5cTQhkK8KJ44lGNpf47//WiHz5g7nLjpxbi4="
-        },
-        "checksum": "Q1ZFXCH1P+n12rCdjF7/nrHoaGDdQ="
+        "checksum": "Q14xSO8N3v5GEUFu0f1k4la6NBFVw="
       },
       {
         "name": "py3.12-colorama",
@@ -2840,6 +2840,63 @@
         "checksum": "Q1eKxJ/W6LQaV27nflDNP3svBb5hs="
       },
       {
+        "name": "py3.12-frozendict",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-frozendict-2.5.1-r2.apk",
+        "version": "2.5.1-r2",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-16586",
+          "checksum": "sha1-8OuI7OlGKKhLEMCfTipBiAz7n/4="
+        },
+        "data": {
+          "range": "bytes=16587-48859",
+          "checksum": "sha256-YKKEYiBRAmDnTIOS9OfouFg9213Io4rREhW3o5pYs88="
+        },
+        "checksum": "Q18OuI7OlGKKhLEMCfTipBiAz7n/4="
+      },
+      {
+        "name": "py3.12-pluggy",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pluggy-1.7.0-r2.apk",
+        "version": "1.7.0-r2",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-15711",
+          "checksum": "sha1-3JckUf+mxQgx1uz/ZaoOgpaJ1u0="
+        },
+        "data": {
+          "range": "bytes=15712-82225",
+          "checksum": "sha256-11j7SijJ6y9OIddGNCmSduJheywi3d7UlnZF3FZ3dUs="
+        },
+        "checksum": "Q13JckUf+mxQgx1uz/ZaoOgpaJ1u0="
+      },
+      {
+        "name": "py3.12-archspec",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-archspec-0.2.9-r0.apk",
+        "version": "0.2.9-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-21118",
+          "checksum": "sha1-5QNbhqFoqpdyV7pBwJ2GKbs3SkM="
+        },
+        "data": {
+          "range": "bytes=21119-120767",
+          "checksum": "sha256-KpL5a/4eSBOIfKOdfL5/pmOprj93tVRWzZZFCrk7UUE="
+        },
+        "checksum": "Q15QNbhqFoqpdyV7pBwJ2GKbs3SkM="
+      },
+      {
         "name": "py3.12-boltons",
         "url": "https://packages.wolfi.dev/os/aarch64/py3.12-boltons-26.2.0-r2.apk",
         "version": "26.2.0-r2",
@@ -3449,79 +3506,22 @@
       },
       {
         "name": "py3.12-conda-libmamba-solver",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-conda-libmamba-solver-26.10.1-r1.apk",
-        "version": "26.10.1-r1",
+        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-conda-libmamba-solver-26.12.0-r0.apk",
+        "version": "26.12.0-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16115",
-          "checksum": "sha1-39V9bY89Fp5/jXiyaWqhtNnOgTQ="
+          "range": "bytes=0-18782",
+          "checksum": "sha1-0oHz1tYR43WaalM6UGxiFwiBfZQ="
         },
         "data": {
-          "range": "bytes=16116-138443",
-          "checksum": "sha256-lRDHKaMmg1v3YUXQQwwqWm4CHXJ5P4W5oFNwk+Fveec="
+          "range": "bytes=18783-142148",
+          "checksum": "sha256-RLrxHdl3w8GkkrkGj9Fdob+fK4gJG7M/Q37ujTV9e5o="
         },
-        "checksum": "Q139V9bY89Fp5/jXiyaWqhtNnOgTQ="
-      },
-      {
-        "name": "py3.12-frozendict",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-frozendict-2.5.1-r2.apk",
-        "version": "2.5.1-r2",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-16586",
-          "checksum": "sha1-8OuI7OlGKKhLEMCfTipBiAz7n/4="
-        },
-        "data": {
-          "range": "bytes=16587-48859",
-          "checksum": "sha256-YKKEYiBRAmDnTIOS9OfouFg9213Io4rREhW3o5pYs88="
-        },
-        "checksum": "Q18OuI7OlGKKhLEMCfTipBiAz7n/4="
-      },
-      {
-        "name": "py3.12-pluggy",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-pluggy-1.7.0-r2.apk",
-        "version": "1.7.0-r2",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-15711",
-          "checksum": "sha1-3JckUf+mxQgx1uz/ZaoOgpaJ1u0="
-        },
-        "data": {
-          "range": "bytes=15712-82225",
-          "checksum": "sha256-11j7SijJ6y9OIddGNCmSduJheywi3d7UlnZF3FZ3dUs="
-        },
-        "checksum": "Q13JckUf+mxQgx1uz/ZaoOgpaJ1u0="
-      },
-      {
-        "name": "py3.12-archspec",
-        "url": "https://packages.wolfi.dev/os/aarch64/py3.12-archspec-0.2.9-r0.apk",
-        "version": "0.2.9-r0",
-        "architecture": "aarch64",
-        "signature": {
-          "range": "",
-          "checksum": ""
-        },
-        "control": {
-          "range": "bytes=0-21118",
-          "checksum": "sha1-5QNbhqFoqpdyV7pBwJ2GKbs3SkM="
-        },
-        "data": {
-          "range": "bytes=21119-120767",
-          "checksum": "sha256-KpL5a/4eSBOIfKOdfL5/pmOprj93tVRWzZZFCrk7UUE="
-        },
-        "checksum": "Q15QNbhqFoqpdyV7pBwJ2GKbs3SkM="
+        "checksum": "Q10oHz1tYR43WaalM6UGxiFwiBfZQ="
       },
       {
         "name": "py3.12-colorama",
