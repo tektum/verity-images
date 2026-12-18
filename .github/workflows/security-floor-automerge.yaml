@@ -59,23 +59,26 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          if [[ -z "$PR_NUMBER" ]]; then
-            PR_NUMBER=$(gh api \
-              "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
-              --jq '.[0].number')
-          fi
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
           # Renovate adds the security-floor labels in a call after it opens the
-          # PR, and no later Lint run follows a label change, so read again.
+          # PR, and no later Lint run follows a label change, so read again. A
+          # failed API call is retried the same way; every path still fails closed.
+          read_pull() {
+            if [[ -z "$PR_NUMBER" ]]; then
+              PR_NUMBER=$(gh api \
+                "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
+                --jq '.[0].number') || return 1
+            fi
+            [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+            gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json &&
+              head_sha=$(jq -er '.head.sha' pull.json) &&
+              gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json &&
+              gh api --paginate --slurp \
+                "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+                > file-pages.json &&
+              jq 'flatten' file-pages.json > files.json
+          }
           for attempt in 1 2 3 4; do
-            gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
-            head_sha=$(jq -er '.head.sha' pull.json)
-            gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json
-            gh api --paginate --slurp \
-              "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
-              > file-pages.json
-            jq 'flatten' file-pages.json > files.json
-            if python3 scripts/validate_security_floor_pr.py \
+            if read_pull && python3 scripts/validate_security_floor_pr.py \
               pull.json commit.json files.json "$GITHUB_OUTPUT"; then
               exit 0
             fi
