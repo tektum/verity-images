@@ -994,24 +994,28 @@ def main() -> None:
     )
     security_triggers = security_automerge.split("\npermissions: {}\n", maxsplit=1)[0]
     assert "on:  # zizmor: ignore[dangerous-triggers]\n" in security_triggers
-    assert "  pull_request_target:\n" in security_triggers
+    assert (
+        "  workflow_run:\n"
+        "    workflows: [Lint]\n"
+        "    types: [requested]\n"
+        "    branches: ['renovate/**']\n"
+    ) in security_triggers
     assert "  workflow_dispatch:\n" in security_triggers
-    assert "pull_request:" not in security_triggers
-    assert all(
-        path in security_triggers
-        for path in (
-            "images/**/*melange.yaml",
-            "packages/**/*melange.yaml",
-            "patched/**/*melange.yaml",
-        )
-    )
+    # GitHub blocks pull_request_target in public repositories without an event policy.
+    assert "  pull_request_target:\n" not in security_triggers
     security_policy = between(security_automerge, "permissions: {}\n", "\njobs:\n")
-    assert "security-floor-${{ github.event.pull_request.number || inputs.pr-number }}" in security_policy
+    assert "security-floor-${{ github.event.workflow_run.head_branch || inputs.pr-number }}" in security_policy
     assert "  cancel-in-progress: true\n" in security_policy
     security_job = security_automerge.split("\n  approve:\n", maxsplit=1)[1]
-    assert "github.actor == 'renovate[bot]'" in security_job
+    assert "github.event.workflow_run.actor.login == 'renovate[bot]'" in security_job
+    assert "github.event.workflow_run.triggering_actor.login == 'renovate[bot]'" in security_job
+    assert "github.event.workflow_run.event == 'pull_request'" in security_job
+    assert (
+        "github.event.workflow_run.head_repository.full_name == github.repository"
+        in security_job
+    )
     assert "github.actor == 'omercnet'" in security_job
-    assert "github.event_name == 'pull_request_target'" in security_job
+    assert "github.event_name == 'workflow_run'" in security_job
     assert "github.event_name == 'workflow_dispatch'" in security_job
     assert runner(security_job) == f"{RUNS_ON_PREFIX}approve/runner=1cpu-linux-x64"
     assert "\n    timeout-minutes: 10\n" in security_job

@@ -1,12 +1,18 @@
 name: Automerge Renovate security floors
 
+# Starts when the Lint run of a Renovate branch is requested, which happens on
+# every open and push. The trigger is workflow_run and not pull_request_target:
+# since 2026-12-02 GitHub blocks pull_request_target in public repositories that
+# have no Actions event policy allowing it, so every run ended in
+# startup_failure before any job started. The job reads the pull request from
+# the API and scripts/validate_security_floor_pr.py decides from the author,
+# signature, files and diff, so nothing here trusts the event payload.
+
 on:  # zizmor: ignore[dangerous-triggers]
-  pull_request_target:
-    types: [opened, reopened, synchronize, labeled, ready_for_review]
-    paths:
-      - images/**/*melange.yaml
-      - packages/**/*melange.yaml
-      - patched/**/*melange.yaml
+  workflow_run:
+    workflows: [Lint]
+    types: [requested]
+    branches: ['renovate/**']
   workflow_dispatch:
     inputs:
       pr-number:
@@ -18,14 +24,18 @@ permissions: {}
 
 concurrency:
   group: >-
-    security-floor-${{ github.event.pull_request.number || inputs.pr-number }}
+    security-floor-${{ github.event.workflow_run.head_branch || inputs.pr-number }}
   cancel-in-progress: true
 
 jobs:
   approve:
     if: >-
       github.repository == 'tektum/verity-images' &&
-      ((github.event_name == 'pull_request_target' && github.actor == 'renovate[bot]') ||
+      ((github.event_name == 'workflow_run' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == 'renovate[bot]' &&
+      github.event.workflow_run.triggering_actor.login == 'renovate[bot]') ||
       (github.event_name == 'workflow_dispatch' && github.actor == 'omercnet'))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
@@ -44,20 +54,39 @@ jobs:
         shell: bash
         env:
           GH_TOKEN: ${{ github.token }}
-          PR_NUMBER: ${{ github.event.pull_request.number || inputs.pr-number }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          PR_NUMBER: ${{ inputs.pr-number }}
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
-          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
-          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
-          head_sha=$(jq -er '.head.sha' pull.json)
-          gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json
-          gh api --paginate --slurp \
-            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
-            > file-pages.json
-          jq 'flatten' file-pages.json > files.json
-          python3 scripts/validate_security_floor_pr.py \
-            pull.json commit.json files.json "$GITHUB_OUTPUT"
+          # Renovate adds the security-floor labels in a call after it opens the
+          # PR, and no later Lint run follows a label change, so read again. A
+          # failed API call is retried the same way; every path still fails closed.
+          read_pull() {
+            if [[ -z "$PR_NUMBER" ]]; then
+              local found
+              found=$(gh api \
+                "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
+                --jq '.[0].number') || return 1
+              PR_NUMBER=$found
+            fi
+            [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
+            gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json &&
+              head_sha=$(jq -er '.head.sha' pull.json) &&
+              gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json &&
+              gh api --paginate --slurp \
+                "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+                > file-pages.json &&
+              jq 'flatten' file-pages.json > files.json
+          }
+          for attempt in 1 2 3 4; do
+            if read_pull && python3 scripts/validate_security_floor_pr.py \
+              pull.json commit.json files.json "$GITHUB_OUTPUT"; then
+              exit 0
+            fi
+            [[ "$attempt" -lt 4 ]] && sleep 20
+          done
+          exit 1
 
       - name: Mint Squawk approval token
         id: squawk
