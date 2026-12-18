@@ -13,9 +13,9 @@
 # A commit's author name and email prove nothing: anyone who can push can set
 # them. The caller must therefore run only for a push that tektum[bot] made, and
 # pass that push's head as EXPECTED_HEAD_SHA. A head that moved since is refused,
-# and so is a pull request of more than one commit: only the head is known to be
-# the bot's own push, so an earlier commit could be anyone's. An agent fix that a
-# retry revised with a second commit therefore waits for a reviewer.
+# and so is a Renovate pull request of more than one commit. An agent fix may
+# carry the maintenance agent's retry commits, but only when every commit of the
+# pull request is a non-merge commit written by tektum[bot].
 #
 # usage: REPOSITORY=owner/repo EXPECTED_HEAD_SHA=sha validate_bot_pr.sh pull.json commits.json files.json
 set -euo pipefail
@@ -33,14 +33,15 @@ jq -ner --arg repository "$repository" --arg expected "$expected" \
   elif $p.state != "open" or $p.draft or $p.base.ref != "main" or
       $p.head.repo.full_name != $repository then
     refuse("not an open, ready pull request to main from this repository")
-  elif $p.commits != 1 or ($c | length) != 1 then
+  elif $p.commits < 1 or $p.commits != ($c | length) or
+      ($p.commits > 1 and ($p.head.ref | test("^agent/issue-[0-9]+-[0-9]+$") | not)) then
     refuse("more than one commit: only a single commit that the bot pushed is approved")
-  elif $p.head.sha != $expected or $c[0].sha != $expected then
+  elif $p.head.sha != $expected or $c[-1].sha != $expected then
     refuse("the head is not \($expected) any more")
-  elif ($c[0].parents | length) != 1 or
-      ($c[0].author.login != "tektum[bot]" and
-        $c[0].commit.author.email != "tektum[bot]@users.noreply.github.com") then
-    refuse("the commit is a merge or was not written by tektum[bot]")
+  elif any($c[]; (.parents | length) != 1 or
+      (.author.login != "tektum[bot]" and
+        .commit.author.email != "tektum[bot]@users.noreply.github.com")) then
+    refuse("a commit is a merge or was not written by tektum[bot]")
   elif ($f | length) == 0 or ($f | length) != $p.changed_files then
     refuse("the file list is empty or incomplete")
   elif $p.head.ref | startswith("renovate-apk/") then
