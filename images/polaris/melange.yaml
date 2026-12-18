@@ -1,7 +1,7 @@
 package:
   name: verity-polaris
   # yamllint disable-line rule:line-length
-  version: "10.2.8"  # renovate: datasource=github-releases depName=FairwindsOps/polaris extractVersion=^v(?<version>.+)$
+  version: "10.2.9"  # renovate: datasource=github-releases depName=FairwindsOps/polaris extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Kubernetes best-practice auditor with a dashboard and an admission webhook
   copyright:
@@ -18,7 +18,7 @@ package:
 
 vars:
   # v10.2.6 is a lightweight tag on this commit.
-  source-commit: a2c6a033f475cf3a04ae17e0c4d40e6141e9c460
+  source-commit: ba14907c86a7b64fedc2483e9ccbd038cb9dd45c
 
 environment:
   contents:
