@@ -30,7 +30,8 @@ vars:
   # their locked majors. zod also replaces the 3.x copy under
   # @vscode/sandbox-runtime, whose schema calls are covered by the package test;
   # katex is a 0.x minor bump. tar 8 replaces the 7.x copy shared by VS Code
-  # and @vscode/sqlite3; no 7.x release is free of advisories.
+  # and @vscode/sqlite3; no 7.x release is free of advisories. semver stays
+  # in its locked 7.x line.
   undici-version: "7.30.1"  # renovate: datasource=npm depName=undici
   zod-version: "4.6.6"  # renovate: datasource=npm depName=zod
   katex-version: "0.18.2"  # renovate: datasource=npm depName=katex
@@ -38,6 +39,7 @@ vars:
   ws-version: "8.23.0"  # renovate: datasource=npm depName=ws
   cross-spawn-version: "7.1.1"  # renovate: datasource=npm depName=cross-spawn
   tar-version: "8.0.2"  # renovate: datasource=npm depName=tar
+  semver-version: "7.8.6"  # renovate: datasource=npm depName=semver
 
 environment:
   contents:
@@ -90,13 +92,15 @@ pipeline:
       done
       # npm requires an override of a direct dependency to equal its spec.
       npm pkg set "overrides.basic-ftp=${{vars.basic-ftp-version}}" \
-        "dependencies.ws=${{vars.ws-version}}" "overrides.cross-spawn=${{vars.cross-spawn-version}}"
+        "dependencies.ws=${{vars.ws-version}}" "overrides.cross-spawn=${{vars.cross-spawn-version}}" \
+        "dependencies.semver=${{vars.semver-version}}"
       (cd lib/vscode && npm pkg set \
         "overrides.undici=${{vars.undici-version}}" \
         "dependencies.zod=${{vars.zod-version}}" "overrides.zod=${{vars.zod-version}}" \
         "dependencies.katex=${{vars.katex-version}}" \
         "dependencies.ws=${{vars.ws-version}}" \
-        "dependencies.tar=${{vars.tar-version}}" "overrides.tar=${{vars.tar-version}}")
+        "dependencies.tar=${{vars.tar-version}}" "overrides.tar=${{vars.tar-version}}" \
+        "overrides.semver=${{vars.semver-version}}")
 
       npm install --omit=dev --ignore-scripts --no-audit --no-fund
       # argon2 hashes the session cookie. Its install script is not in an
@@ -114,7 +118,7 @@ pipeline:
       floors='undici=${{vars.undici-version}} zod=${{vars.zod-version}}'
       floors="$floors katex=${{vars.katex-version}} basic-ftp=${{vars.basic-ftp-version}}"
       floors="$floors ws=${{vars.ws-version}} cross-spawn=${{vars.cross-spawn-version}}"
-      floors="$floors tar=${{vars.tar-version}}"
+      floors="$floors tar=${{vars.tar-version}} semver=${{vars.semver-version}}"
       for tree in . lib/vscode lib/vscode/extensions; do
         (cd "$tree" && FLOORS="$floors" node -e '
           const fs = require("fs");
