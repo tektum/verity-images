@@ -191,6 +191,7 @@ def test_renovate_configuration() -> None:
         [
             r"/^images/argo-events/melange\.yaml$/",
             r"/^images/atlantis/melange\.yaml$/",
+            r"/^images/electric/melange\.yaml$/",
             r"/^images/emissary/melange\.yaml$/",
             r"/^images/flannel/melange\.yaml$/",
             r"/^images/gitlab-runner-helper/melange\.yaml$/",
