@@ -12,13 +12,16 @@ package:
       - busybox
       - ca-certificates-bundle
       # Upstream's Dockerfile builds on node:24-alpine.
-      - verity-nodejs-24
+      - verity-nodejs-24>=${{vars.node-version}}
       - wolfi-baselayout
   test-resources:
     cpu: "1"
     memory: 1Gi
 
 vars:
+  # The verity-nodejs-24 release this image ships; scan-identity versions the
+  # Node.js CPE from it, and the runtime dependency cannot fall below it.
+  node-version: "24.24.0"  # renovate: datasource=github-releases depName=nodejs/node
   source-commit: fb02665d62ca333ecbabba8e83ea42e0a5c9de21
   # Upstream's Dockerfile installs into this directory and its entrypoint
   # wrapper resolves configurable-http-proxy from its bin directory.

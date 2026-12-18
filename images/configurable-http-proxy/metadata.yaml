@@ -4,6 +4,6 @@ description: JupyterHub configurable-http-proxy, a Node.js reverse proxy with a 
 category: Web Servers & Proxies
 upstream: https://github.com/jupyterhub/configurable-http-proxy
 versions: [5.4]
-scan-identity: [pkg:npm/configurable-http-proxy]
+scan-identity: [pkg:npm/configurable-http-proxy, cpe:2.3:a:nodejs:node.js@vars.node-version]
 owner: tektum
 enabled: true
