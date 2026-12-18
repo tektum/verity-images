@@ -750,6 +750,17 @@ A Cargo image resolves fixable crate advisories with the shared
   gets one `main-failure` issue, reopened or updated instead of duplicated. The issue
   closes on that image's next successful `main` build. Pull request and merge queue
   runs never count, and a cancelled or timed out job is a failure.
+- `.github/workflows/bot-pr-failures.yaml` sweeps daily for red bot pull requests
+  (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that only
+  bots committed to and that failed `lint`, `build-gate` or `apk-gate` at least six
+  hours ago with no check pending. Each gets one `Bot pull request failing: #N`
+  issue labelled `bot-pr-failure` and one maintenance agent run; the agent fixes on
+  `main` or opens a replacement pull request, and never pushes to the bot branch.
+  The issue closes when the bot pull request closes, merges or turns green, and a
+  merged replacement closes the bot pull request as superseded. The same sweep
+  restarts the agent on open `main-failure` issues, and `blocked-upstream` issues
+  labelled `recheck-due`, that had no agent run in 24 hours. At most five agent
+  runs start per sweep.
 
 ## Recommended branch protection
 

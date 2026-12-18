@@ -6,7 +6,8 @@
 # A retry revises a pull request the agent already opened. It is on when PR_NUMBER
 # is set, and PR_BRANCH must then be that pull request's agent branch. A fix goes
 # onto that branch as a new commit (never a force-push); blocked and owner close
-# the pull request first; pending and rebuild are refused.
+# the pull request first; pending and rebuild are refused. A pull request closed while
+# the retry ran is left alone and nothing is published.
 #
 # usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]] \
 #   publish_agent_outcome.sh OUTPUT_DIR
@@ -42,6 +43,11 @@ if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
   [[ "${PR_BRANCH:-}" =~ ^agent/issue-"${issue}"-[0-9]+$ ]] || fail "PR_BRANCH is not an agent branch of issue ${issue}"
   [[ "$outcome" != pending && "$outcome" != rebuild ]] || fail "$outcome is not allowed on a retry"
+  pr_state=$(gh api "repos/${repository}/pulls/${retry}" --jq .state)
+  if [[ "$pr_state" != open ]]; then
+    printf 'pull request #%s is %s, so the retry publishes nothing\n' "$retry" "$pr_state"
+    exit 0
+  fi
 fi
 
 # Close the pull request a retry gave up on. Called only after every check passed.

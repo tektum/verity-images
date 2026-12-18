@@ -22,8 +22,7 @@ case "$1 $2" in
   "api repos/owner/repo/pulls?head=owner:"*) json=$GH_PULLS ;;
   "api repos/owner/repo/pulls/"*"/commits") json=$GH_COMMITS ;;
   "api repos/owner/repo/actions/runs?head_sha="*) json=$GH_RUNS ;;
-  "api repos/owner/repo/actions/runs/"*"/jobs") json=$GH_JOBS ;;
-  "api repos/owner/repo/check-runs/"*"/annotations") json=$GH_ANNOT ;;
+  "api repos/owner/repo/actions/workflows/42/runs?head_sha=bbb&per_page=100") json=$GH_WFRUNS ;;
   *) printf 'unexpected gh %s\n' "$*" >&2; exit 1 ;;
 esac
 printf '%s\n' "$json" | jq -r "$filter"
@@ -34,7 +33,7 @@ chmod +x "$work/bin/gh"
 bot='"author":null,"commit":{"author":{"email":"tektum[bot]@users.noreply.github.com"}}'
 reset() {
   export REPOSITORY=owner/repo HEAD_BRANCH=agent/issue-7-100 HEAD_SHA=bbb HEAD_REPOSITORY=owner/repo
-  export RUN_ID=555 RUN_EVENT=pull_request CONCLUSION=failure
+  export RUN_ID=555 RUN_EVENT=pull_request CONCLUSION=failure WORKFLOW_ID=42
   export GH_ISSUE='{"state":"OPEN","labels":[{"name":"main-failure"}]}'
   export GH_PULLS='[{"number":9,"user":{"login":"tektum[bot]"},"head":{"sha":"bbb","repo":{"full_name":"owner/repo"}},"html_url":"https://github.com/owner/repo/pull/9"}]'
   export GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot}]"
@@ -44,8 +43,7 @@ reset() {
     {"name":"Other","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/4"},
     {"name":"Build APK repository","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/2"}]}'
   export GH_FAIL=''
-  export GH_JOBS='{"jobs":[{"id":11,"conclusion":"cancelled"},{"id":12,"conclusion":"failure"}]}'
-  export GH_ANNOT='[{"message":"The job has exceeded the maximum execution time of 1h0m0s"}]'
+  export GH_WFRUNS='{"workflow_runs":[{"id":555},{"id":554}]}'
 }
 
 # route prints the outputs file; the case name is for failure messages.
@@ -95,13 +93,20 @@ GH_RUNS='{"workflow_runs":[
 route
 expect first_run_url=https://github.com/owner/repo/actions/runs/1
 
-# A cancelled run counts only with a job timeout annotation.
+# A cancelled run is a failure unless a newer run of the same workflow on the same head replaced it.
 reset
 CONCLUSION=cancelled
 route
 expect action=retry
-GH_ANNOT='[{"message":"Canceling since a higher priority waiting request exists"}]'
+GH_WFRUNS='{"workflow_runs":[{"id":556},{"id":555}]}'
 skipped
+reset; CONCLUSION=cancelled; WORKFLOW_ID=x; skipped
+
+# A bot-pr-failure issue is a maintenance issue too.
+reset
+GH_ISSUE='{"state":"OPEN","labels":[{"name":"bot-pr-failure"}]}'
+route
+expect action=retry
 
 # Everything else is skipped.
 reset; CONCLUSION=startup_failure; skipped
@@ -131,7 +136,6 @@ reset; GH_FAIL='/pulls?head='; route_fails
 reset; GH_FAIL='issue view'; route_fails
 reset; GH_FAIL='/commits'; route_fails
 reset; GH_FAIL='head_sha='; GH_COMMITS=$two; route_fails
-reset; CONCLUSION=cancelled; GH_FAIL='/jobs'; route_fails
-reset; CONCLUSION=cancelled; GH_FAIL='/annotations'; route_fails
+reset; CONCLUSION=cancelled; GH_FAIL='/workflows/'; route_fails
 
 printf 'passed scripts/test_route_agent_pr_failure.sh\n'

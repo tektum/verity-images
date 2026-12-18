@@ -1,0 +1,47 @@
+name: Bot pull request failures
+
+# Hands red bot pull requests (renovate, renovate-apk, apko-lock,
+# local-package-revision) to the maintenance agent: one bot-pr-failure issue and
+# one agent run per pull request that a bot alone wrote and that has failed lint,
+# build-gate or apk-gate for six hours. The issue closes when the pull request
+# closes, merges or turns green; a merged agent replacement closes the bot pull
+# request as superseded. The same sweep restarts the agent on main-failure and
+# due blocked-upstream issues it has not run on for 24 hours. No model runs here,
+# and at most five agent runs start per sweep.
+on:
+  schedule:
+    - cron: "17 8 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: bot-pr-failures
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: >-
+      github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
+      vars.AGENT_MODEL != ''
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-sweep/runner=1cpu-linux-x64
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      checks: read
+      contents: read
+      issues: write
+      # Closes a bot pull request that a merged agent pull request superseded.
+      pull-requests: write
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open, close and dispatch maintenance issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          MAX_DISPATCH: "5"
+        run: scripts/bot_pr_failure_alerts.sh

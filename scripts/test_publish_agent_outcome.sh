@@ -17,6 +17,7 @@ case "$1 $2" in
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
   "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
+  "api repos/owner/repo/pulls/"*) printf '%s\n' "${GH_PR_STATE:-open}" ;;
   "api repos/"*) printf '%s\n' "${GH_TITLE:-Main build failing: demo-jre}" ;;
   "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
@@ -232,6 +233,11 @@ printf '%s\n' "$rebuild" > "$work/out/outcome.json"
 retry_rejected "retry rebuild" "rebuild is not allowed on a retry"
 cp "$work/retry.patch" "$work/out/changes.patch"
 jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$retryfix" > "$work/out/outcome.json"
+
+# A pull request closed while the retry ran is not revised: the branch stays and nothing is written.
+before=$(git -C "$work/remote.git" rev-parse "$branch")
+GH_PR_STATE=closed retry_env publish | grep -Fq 'pull request #7 is closed'
+[[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" && ! -s "$GH_LOG" ]]
 
 # PR_SHA pins the head the agent worked on: a branch that moved since is refused with nothing written.
 PATCH_BASE=$branch patch pinned sed -i 's/3/4/' images/demo/melange.yaml

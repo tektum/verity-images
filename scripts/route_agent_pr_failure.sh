@@ -1,6 +1,6 @@
 #!/bin/bash
 # Usage: REPOSITORY=owner/repo HEAD_BRANCH=... HEAD_SHA=... HEAD_REPOSITORY=... RUN_ID=... RUN_EVENT=...
-#        CONCLUSION=... GITHUB_OUTPUT=file scripts/route_agent_pr_failure.sh
+#        CONCLUSION=... WORKFLOW_ID=... GITHUB_OUTPUT=file scripts/route_agent_pr_failure.sh
 #
 # Decides what a finished build of an agent pull request means. Read-only: it
 # only calls gh to read. Writes `action` (skip, retry or escalate) to
@@ -10,7 +10,7 @@
 set -euo pipefail
 
 : "${REPOSITORY:?}" "${HEAD_BRANCH:?}" "${HEAD_SHA:?}" "${HEAD_REPOSITORY:?}"
-: "${RUN_ID:?}" "${RUN_EVENT:?}" "${CONCLUSION:?}" "${GITHUB_OUTPUT:?}"
+: "${RUN_ID:?}" "${RUN_EVENT:?}" "${CONCLUSION:?}" "${WORKFLOW_ID:?}" "${GITHUB_OUTPUT:?}"
 
 skip() {
   printf 'action=skip\n' >> "$GITHUB_OUTPUT"
@@ -30,19 +30,13 @@ issue=${BASH_REMATCH[1]}
 case "$CONCLUSION" in
   failure) ;;
   cancelled)
-    # A job timeout concludes the whole run as cancelled, as does a newer push; only the
-    # timeout is a failure worth a retry.
-    jobs=$(gh api "repos/${REPOSITORY}/actions/runs/${RUN_ID}/jobs" --paginate \
-      --jq '.jobs[] | select(.conclusion == "cancelled") | .id')
-    timed_out=no
-    while read -r job; do
-      [[ -n "$job" ]] || continue
-      annotations=$(gh api "repos/${REPOSITORY}/check-runs/${job}/annotations" --jq '.[].message')
-      if [[ "$annotations" == *'exceeded the maximum execution time'* ]]; then
-        timed_out=yes
-      fi
-    done <<< "$jobs"
-    [[ "$timed_out" == yes ]] || skip "run was cancelled without a job timeout"
+    # A cancelled run is a failure (a timeout, a stalled or lost job) unless a newer run of the
+    # same workflow on the same head replaced it: that run routes itself. A newer push is caught
+    # below, where the pull request head no longer matches.
+    [[ "$WORKFLOW_ID" =~ ^[1-9][0-9]*$ ]] || skip "workflow id is not a number"
+    newer=$(gh api "repos/${REPOSITORY}/actions/workflows/${WORKFLOW_ID}/runs?head_sha=${HEAD_SHA}&per_page=100" \
+      --jq "[.workflow_runs[] | select(.id > ${RUN_ID})] | length")
+    [[ "$newer" == 0 ]] || skip "a newer run on $HEAD_SHA replaced the cancelled run"
     ;;
   *) skip "conclusion $CONCLUSION is not a failure" ;;
 esac
@@ -57,7 +51,7 @@ IFS=$'\t' read -r pr author pr_sha pr_repo pr_url <<< "$pulls" || true
 [[ "$pr_sha" == "$HEAD_SHA" ]] || skip "run is for $HEAD_SHA but the pull request head is $pr_sha"
 
 issue_ok=$(gh issue view "$issue" --repo "$REPOSITORY" --json state,labels --jq '
-  .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream") and
+  .state == "OPEN" and any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure")) and
   all(.labels[]; .name != "needs-owner")
 ')
 [[ "$issue_ok" == true ]] || skip "issue #$issue is closed, not a maintenance issue, or already needs an owner"
