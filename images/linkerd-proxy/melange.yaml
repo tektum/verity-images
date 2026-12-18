@@ -30,7 +30,7 @@ vars:
   # yamllint disable-line rule:line-length
   await-version: "0.3.3"  # renovate: datasource=github-tags depName=linkerd/linkerd-await extractVersion=^release/v(?<version>.+)$
   await-commit: 5e0d767a105e7862ff412febc51cf58d9d5d0916
-  x-sys-floor: v0.49.0  # renovate: datasource=go depName=golang.org/x/sys
+  x-sys-floor: v0.50.0  # renovate: datasource=go depName=golang.org/x/sys
 
 environment:
   contents:
