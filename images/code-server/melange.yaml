@@ -11,7 +11,7 @@ package:
       - dumb-init
       # The npm release requires Node.js 24 (engines and postinstall check).
       # Wolfi stopped publishing nodejs-24 after 24.22.3 (#4806).
-      - verity-nodejs-24
+      - verity-nodejs-24>=${{vars.node-version}}
   resources:
     cpu: "8"
     memory: 16Gi
@@ -21,6 +21,9 @@ package:
 
 vars:
   prefix: /usr/lib/code-server
+  # The verity-nodejs-24 release this image ships; scan-identity versions the
+  # Node.js CPE from it, and the runtime dependency cannot fall below it.
+  node-version: "24.24.0"  # renovate: datasource=github-releases depName=nodejs/node
   # npm security floors on top of the shipped lockfiles. Each one raises a locked
   # version to the release that fixes advisories in it; everything else installs
   # exactly as upstream locks it. undici, basic-ftp, ws and cross-spawn stay in
