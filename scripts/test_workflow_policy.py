@@ -192,6 +192,7 @@ def check_lock_refresh_policy(build: str) -> None:
     proposal_step = job.split("\n      - name: Propose one lock refresh per changed image\n", maxsplit=1)[1]
     assert "          AUTOMERGE_WORKFLOW: apko-lock-automerge.yaml\n" in proposal_step
     assert "          GH_TOKEN: ${{ github.token }}\n" in proposal_step
+    assert "          CLOSE_RECOVERED_ISSUES: ${{ inputs.targets == '' }}\n" in proposal_step
     assert "actions/create-github-app-token" not in job
     assert "APKO_LOCK_REFRESH_TOKEN" not in refresh
     assert ".github/workflows/apko-lock-refresh.yaml" not in gen_matrix.GLOBAL_PATHS

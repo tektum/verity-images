@@ -639,7 +639,7 @@ Each controller run processes image contexts serially.
 - An image whose lock cannot be resolved, such as a pin Wolfi no longer publishes, gets
   one `main-failure` issue titled `Lock refresh failing: <image>`, opened or updated with
   the apko error and dispatched to the maintenance agent. It is reopened if the failure
-  returns, and closed when that image next locks successfully. The title differs from
+  returns, and closed when a full refresh (no `targets` input) next locks it successfully. The title differs from
   `Main build failing:`, so the daily build-failure job leaves these issues alone.
 - The workflow mints a short-lived GitHub App token with `contents: write` and
   `pull-requests: write`. The default workflow token is refused because a pull request

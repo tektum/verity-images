@@ -16,6 +16,9 @@ base_branch=${BASE_BRANCH:-main}
 architectures=${APKO_ARCHITECTURES:-amd64,arm64}
 run_url=${RUN_URL:-}
 automerge_workflow=${AUTOMERGE_WORKFLOW:-}
+# Only a run that refreshes every lock of every image may close a failure issue, because a
+# partial run can lock one flavor of an image whose other flavor still fails.
+close_recovered=${CLOSE_RECOVERED_ISSUES:-false}
 
 if [[ ! "$base_sha" =~ ^[0-9a-f]{40}$ ]]; then
   printf '::error title=Lock refresh refused::BASE_SHA "%s" is not a full commit SHA.\n' "$base_sha"
@@ -70,25 +73,24 @@ open_pull_requests() {
 
 issue_label=main-failure
 issues_file="$work/issues.tsv"
-issues_loaded=0
 
 issue_title() {
   printf 'Lock refresh failing: %s' "${1#images/}"
 }
 
-# Prints "NUMBER STATE" of the issue with this title, an open one before a closed one.
+# Prints "NUMBER STATE" of every issue with this title, open ones first, newest first.
 # Issue tracking never blocks a proposal, and a failing lock already fails the run, so a
 # caller turns a failed lookup or write into a warning. Every command here returns on
 # failure explicitly because the caller's `||` disables errexit inside the function.
 tracked_issue() {
-  if [[ "$issues_loaded" -eq 0 ]]; then
+  # The file is the cache, written whole so a failed listing is retried by the next image.
+  if [[ ! -f "$issues_file" ]]; then
     gh api --paginate "repos/${repository}/issues?labels=${issue_label}&state=all&per_page=100" \
       --jq '.[] | select(.pull_request | not) | [.number, .state, .title] | @tsv' \
-      > "$issues_file" || return 1
-    issues_loaded=1
+      > "$issues_file.tmp" || return 1
+    mv "$issues_file.tmp" "$issues_file" || return 1
   fi
-  awk -F'\t' -v title="$1" '$3 == title { print $1, $2 }' "$issues_file" |
-    sort -k2,2r -k1,1nr | head -n 1
+  awk -F'\t' -v title="$1" '$3 == title { print $1, $2 }' "$issues_file" | sort -k2,2r -k1,1nr
 }
 
 # An issue written with the workflow token raises no event, so the agent is dispatched.
@@ -98,11 +100,11 @@ dispatch_agent() {
 }
 
 report_failure() {
-  local context=$1 detail=$2 title found number state body="$work/issue-body.md" url
+  local context=$1 detail=$2 title found number state duplicate duplicate_state body="$work/issue-body.md" url
   title=$(issue_title "$context")
   found=$(tracked_issue "$title") || return 1
-  read -r number state <<<"$found"
-  cat > "$body" <<EOF
+  read -r number state <<<"$(head -n 1 <<<"$found")"
+  cat > "$body" <<EOF || return 1
 <!-- verity-lock-refresh:${context} -->
 The scheduled APKO lock refresh cannot lock \`${context}\`, so its committed lock is stale and
 no refresh pull request is proposed.
@@ -126,6 +128,11 @@ EOF
     return 0
   fi
   gh issue edit "$number" --repo "$repository" --body-file "$body" || return 1
+  # One issue per image: a later open issue with the same title is a duplicate.
+  while read -r duplicate duplicate_state; do
+    [[ "$duplicate_state" != open ]] || gh issue close "$duplicate" --repo "$repository" --reason "not planned" \
+      --comment "Duplicate of #${number}." || return 1
+  done < <(tail -n +2 <<<"$found")
   # A daily update of a still-failing image does not start another run; the bot pull request
   # sweep restarts the agent on an open main-failure issue it has not run on for 24 hours.
   if [[ "$state" != open ]]; then
@@ -136,12 +143,13 @@ EOF
 
 report_recovery() {
   local context=$1 found number state
+  [[ "$close_recovered" == true ]] || return 0
   found=$(tracked_issue "$(issue_title "$context")") || return 1
-  read -r number state <<<"$found"
-  if [[ "$state" == open ]]; then
-    gh issue close "$number" --repo "$repository" --reason completed \
-      --comment "Recovered: the lock refresh locked \`${context}\` again${run_url:+ ($run_url)}. Closing."
-  fi
+  while read -r number state; do
+    [[ "$state" != open ]] || gh issue close "$number" --repo "$repository" --reason completed \
+      --comment "Recovered: the lock refresh locked \`${context}\` again${run_url:+ ($run_url)}. Closing." ||
+      return 1
+  done <<<"$found"
 }
 
 queue_automerge() {

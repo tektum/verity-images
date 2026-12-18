@@ -17,6 +17,7 @@ export GH_TOKEN=refresh-token
 export GITHUB_STEP_SUMMARY="$work/summary.md"
 # Never empty the apko cache because the test host is short of disk.
 export APKO_CACHE_MIN_FREE_KB=0
+export CLOSE_RECOVERED_ISSUES=true
 
 cat >"$work/bin/apko" <<'EOF'
 #!/bin/bash
@@ -104,13 +105,23 @@ case "$*" in
     [[ ! -f "$STATE/issues.tsv" ]] || cat "$STATE/issues.tsv"
     ;;
   "issue create "*)
+    title=
     while [[ $# -gt 0 ]]; do
       if [[ "$1" == --body-file ]]; then
         cat "$2" >>"$STATE/issue-bodies.md"
+      elif [[ "$1" == --title ]]; then
+        title=$2
       fi
       shift
     done
+    printf '9\topen\t%s\n' "$title" >>"$STATE/issues.tsv"
     printf 'https://github.com/owner/repo/issues/9\n'
+    ;;
+  "issue close "*)
+    [[ ! -f "$STATE/issues.tsv" ]] || sed -i "s/^$3\topen/$3\tclosed/" "$STATE/issues.tsv"
+    ;;
+  "issue reopen "*)
+    sed -i "s/^$3\tclosed/$3\topen/" "$STATE/issues.tsv"
     ;;
   "pr create "*)
     while [[ $# -gt 0 ]]; do
@@ -365,6 +376,49 @@ printf '3\topen\tMain build failing: beta\n7\topen\tLock refresh failing: alpha\
 refresh >"$work/output.txt"
 grep -Fq 'issue close 7 --repo owner/repo --reason completed' "$GH_LOG"
 [[ $(grep -c 'issue close' "$GH_LOG") -eq 1 ]]
+
+# The issue lists are read once per run, not once per image, and duplicates of one image are
+# closed together: one open duplicate stays open on a failure and none on recovery.
+reset
+printf '7\topen\tLock refresh failing: alpha\n8\topen\tLock refresh failing: alpha\n' >"$STATE/issues.tsv"
+refresh >"$work/output.txt"
+grep -Fq 'issue close 7 ' "$GH_LOG"
+grep -Fq 'issue close 8 ' "$GH_LOG"
+[[ $(grep -c -- 'api --paginate' "$GH_LOG") -eq 1 ]]
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+printf '7\topen\tLock refresh failing: alpha\n8\topen\tLock refresh failing: alpha\n' >"$STATE/issues.tsv"
+refuses 1
+grep -Fq 'issue edit 8 ' "$GH_LOG"
+grep -Fq 'issue close 7 --repo owner/repo --reason not planned --comment Duplicate of #8.' "$GH_LOG"
+
+# One issue follows an image through fail, recover, fail: it is opened once, closed on recovery,
+# and reopened (not duplicated) when the failure returns.
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+refuses 1
+rm "$work/repo/images/alpha/apko.yaml.fail"
+rm -f "$STATE"/issues.tsv.tmp
+refresh >"$work/output.txt"
+grep -Fq 'issue close 9 ' "$GH_LOG"
+: >"$work/repo/images/alpha/apko.yaml.fail"
+: >"$GH_LOG"
+refuses 1
+grep -Fq 'issue reopen 9 ' "$GH_LOG"
+grep -Fq 'workflow run agent.yaml --repo owner/repo --ref main -f issue=9' "$GH_LOG"
+if grep -q 'issue create' "$GH_LOG"; then
+  printf 'a recurring failure opened a second issue\n' >&2
+  exit 1
+fi
+
+# A partial refresh may lock one flavor while another still fails, so it never closes an issue.
+reset
+printf '7\topen\tLock refresh failing: alpha\n' >"$STATE/issues.tsv"
+CLOSE_RECOVERED_ISSUES=false refresh >"$work/output.txt"
+if grep -q 'issue close' "$GH_LOG"; then
+  printf 'a partial refresh closed a failure issue\n' >&2
+  exit 1
+fi
 
 # Tracking is best effort: a failed issue lookup warns, never hides the lock failure, and does
 # not stop another image from being proposed.
