@@ -79,7 +79,7 @@ pipeline:
       cd packages/sync-service
       sed -i 's/include_executables_for: \[:unix\]/&, include_erts: false/' mix.exs
       grep -qF 'include_erts: false' mix.exs
-      mix deps.get --only prod
+      mix deps.get --only prod --check-locked
       mix deps.compile
       mix compile
       mix sentry.package_source_code
