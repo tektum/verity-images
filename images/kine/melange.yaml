@@ -1,7 +1,7 @@
 package:
   name: verity-kine
   # yamllint disable-line rule:line-length
-  version: "0.17.5"  # renovate: datasource=github-releases depName=k3s-io/kine extractVersion=^v(?<version>.+)$
+  version: "0.17.10"  # renovate: datasource=github-releases depName=k3s-io/kine extractVersion=^v(?<version>.+)$
   epoch: 0
   description: etcd API shim backed by SQLite, PostgreSQL, MySQL, or NATS
   copyright:
@@ -14,7 +14,7 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: f82bd25164a393b333815f41746ef89de0d5ae20
+  source-commit: 9c416c2bceaaa8a36157ef52e9a267d432f4cacc
 
 environment:
   contents:
