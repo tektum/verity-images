@@ -65,8 +65,10 @@ export DATA="$work/data" GH_LOG="$work/gh.log" REPOSITORY=owner/repo
 export NOW=1797595200
 old=2026-12-18T05:00:00Z
 fresh=2026-12-18T09:00:00Z
-bot='"author":{"login":"github-actions[bot]","type":"Bot"},"commit":{"author":{"email":"41898282+github-actions[bot]@users.noreply.github.com"}}'
-person='"author":{"login":"someone","type":"User"},"commit":{"author":{"email":"someone@example.test"}}'
+bot='"author":{"login":"github-actions[bot]"},"committer":{"login":"web-flow"},"commit":{"verification":{"verified":true}}'
+person='"author":{"login":"someone"},"committer":{"login":"someone"},"commit":{"verification":{"verified":false}}'
+# A person can set a bot's author email, which links the commit to the bot, but cannot get GitHub to sign it.
+spoofed='"author":{"login":"github-actions[bot]"},"committer":{"login":"someone"},"commit":{"verification":{"verified":false}}'
 
 # pull NUMBER BRANCH [AUTHOR]: one open pull request from this repository.
 pull() {
@@ -118,11 +120,26 @@ grep -Fxq 'workflow run agent.yaml --repo owner/repo --ref main -f issue=101' "$
 diff "$DATA/body.md" <(printf '%s\n' '- Pull request: #7' '- Branch: apko-lock/images-demo' '- Head: sha7' \
   '- Failing runs:' '  - https://github.com/owner/repo/actions/runs/5build-gate') || fail "issue body"
 
-# A second sweep sees the open issue: no new issue, no new dispatch.
+# A second sweep sees the open issue and its run: no new issue, no new dispatch.
 printf '{"state":"open","merged_at":null,"head":{"sha":"sha7","ref":"apko-lock/images-demo"}}\n' > "$DATA/pr-7.json"
 printf '[]\n' > "$DATA/comments-101.json"
+printf '{"workflow_runs":[{"display_title":"Maintenance agent: #101","conclusion":"success"}]}\n' > "$DATA/runs.json"
 sweep
 [[ $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 && $(dispatches) -eq 0 ]] || fail "second sweep duplicated"
+
+# An issue with no run in 24 hours and no answer from the agent (a failed dispatch, a run that died)
+# is dispatched again; an answered one or one waiting for an owner is not.
+printf '{"workflow_runs":[]}\n' > "$DATA/runs.json"
+sweep
+diff <(grep '^workflow run' "$GH_LOG") <(printf 'workflow run agent.yaml --repo owner/repo --ref main -f issue=101\n') ||
+  fail "unanswered issue not dispatched again"
+printf '[{"user":{"login":"tektum[bot]"},"body":"Blocked upstream: #9"}]\n' > "$DATA/comments-101.json"
+sweep
+[[ $(dispatches) -eq 0 ]] || fail "answered issue dispatched again"
+printf '[]\n' > "$DATA/comments-101.json"
+jq 'map(.labels += [{name: "needs-owner"}])' "$DATA/issues.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/issues.json"
+sweep
+[[ $(dispatches) -eq 0 ]] || fail "needs-owner issue dispatched again"
 
 # A green head closes the issue.
 checks sha7 success success success
@@ -169,16 +186,35 @@ printf '[%s,%s,%s,%s,%s,%s,%s]\n' "$(pull 1 renovate/source/images/a 'renovate[b
   "$(pull 6 fix/e someone)" "$(pull 8 apko-lock/images-f)" > "$DATA/pulls.json"
 for n in 1 2 3 4 5 6 8; do printf '[{"sha":"a",%s}]\n' "$bot" > "$DATA/commits-$n.json"; done
 printf '[{"sha":"a",%s},{"sha":"b",%s}]\n' "$bot" "$person" > "$DATA/commits-1.json"
+printf '[{"sha":"a",%s}]\n' "$spoofed" > "$DATA/commits-8.json"
 checks sha1 failure success success
 checks sha2 failure success success "$fresh"
 checks sha3 failure pending success
 for n in 4 5 6; do checks "sha$n" failure failure failure; done
-checks sha8 success success success
-jq '.check_runs += [{"id":3,"name":"CodeQL","status":"completed","conclusion":"failure","completed_at":"2026-12-18T05:00:00Z","html_url":"x"}]' \
-  "$DATA/checks-sha8.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/checks-sha8.json"
+checks sha8 failure success success
 sweep
 [[ $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 && $(dispatches) -eq 0 ]] || fail "a skipped pull request was handed over"
 grep -Fq 'skip #1: a person committed to it' "$work/out" || fail "human commit not reported"
+grep -Fq 'skip #8: a person committed to it' "$work/out" || fail "spoofed bot commit accepted"
+# A red check that is not a gate, and a bot branch a person opened, are not handed over either.
+reset
+printf '[%s,%s]\n' "$(pull 8 apko-lock/images-f)" "$(pull 9 renovate/g someone)" > "$DATA/pulls.json"
+for n in 8 9; do printf '[{"sha":"a",%s}]\n' "$bot" > "$DATA/commits-$n.json"; done
+checks sha8 success success success
+jq '.check_runs += [{"id":3,"name":"CodeQL","status":"completed","conclusion":"failure","completed_at":"2026-12-18T05:00:00Z","html_url":"x"}]' \
+  "$DATA/checks-sha8.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/checks-sha8.json"
+checks sha9 failure success success
+sweep
+[[ $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 && $(dispatches) -eq 0 ]] || fail "non-gate failure or person's pull request handed over"
+
+# A cancelled or timed out gate keeps the pull request red, so it is handed over like a failure.
+reset
+printf '[%s,%s]\n' "$(pull 8 apko-lock/images-f)" "$(pull 9 apko-lock/images-g)" > "$DATA/pulls.json"
+for n in 8 9; do printf '[{"sha":"a",%s}]\n' "$bot" > "$DATA/commits-$n.json"; done
+checks sha8 success cancelled success
+checks sha9 success success timed_out
+sweep
+[[ $(grep -c '^issue create' "$GH_LOG" || true) -eq 2 ]] || fail "cancelled or timed out gate not handed over"
 
 # MAX_DISPATCH caps the runs of one sweep; a pull request past the budget gets no issue yet. Stale
 # maintenance issues share the budget, after the bot pull requests.

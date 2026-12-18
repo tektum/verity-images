@@ -57,6 +57,11 @@ on:
         description: Retry only; id of the failed run on that pull request head
         required: false
         type: string
+      rerun:
+        description: Retry only; set when a runner cancellation restarted this retry, so a second one escalates
+        required: false
+        type: boolean
+        default: false
   workflow_run:
     workflows: [Build images, Lint, Build APK repository]
     types: [completed]
@@ -368,30 +373,35 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
-      actions: read
+      actions: write
       checks: read
       contents: read
     steps:
       # A lost runner cancels the agent job with only "The operation was canceled.": the fix did
-      # not fail a second time, so the pull request stays open. A job timeout still escalates.
-      - name: Tell a runner cancellation from a failure
+      # not fail a second time, so the same retry starts once more. A job timeout, or a second
+      # runner cancellation, escalates.
+      - name: Restart a retry the runner cancelled
         id: cause
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           AGENT_RESULT: ${{ needs.agent.result }}
           PR: ${{ inputs.pr }}
+          FAILED_RUN: ${{ inputs.failed_run }}
+          RERUN: ${{ inputs.rerun }}
         run: |
           set -euo pipefail
           infra=false
-          if [[ "$AGENT_RESULT" == cancelled ]]; then
+          if [[ "$AGENT_RESULT" == cancelled && "$RERUN" != true ]]; then
             job=$(gh api "repos/${REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
               --jq '.jobs[] | select(.name == "agent") | .id')
             annotations=$(gh api "repos/${REPOSITORY}/check-runs/${job}/annotations" --jq '.[].message')
             if [[ "$annotations" == *'The operation was canceled'* &&
               "$annotations" != *'exceeded the maximum execution time'* ]]; then
               infra=true
-              printf '::warning::the runner cancelled the agent job; pull request #%s stays open\n' "$PR"
+              gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
+                -f issue="$ISSUE" -f pr="$PR" -f failed_run="$FAILED_RUN" -f rerun=true
+              printf '::warning::the runner cancelled the agent job; the retry of #%s starts once more\n' "$PR"
             fi
           fi
           printf 'infra=%s\n' "$infra" >> "$GITHUB_OUTPUT"

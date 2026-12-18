@@ -4,14 +4,16 @@
 # 1. Each open `bot-pr-failure` issue closes once its bot pull request is closed, merged or
 #    green. When the agent's replacement pull request (`agent/issue-<issue>-*`) merged, the
 #    leftover bot pull request is closed as superseded first.
-# 2. An open bot pull request (renovate, renovate-apk, apko-lock, local-package-revision) whose
-#    commits are all by bots, with lint, build-gate or apk-gate failed on its head for at least
-#    six hours and no check pending, gets one `bot-pr-failure` issue and one agent run. The issue
-#    holds only numbers, the branch and run links: never the pull request body.
-# 3. An open main-failure issue, or a blocked-upstream issue due for a recheck, with no agent run
-#    in 24 hours is dispatched again. Neither waits for an owner.
+# 2. An open bot pull request (renovate, renovate-apk, apko-lock, local-package-revision) that a
+#    known bot opened and whose commits are all GitHub-signed commits of known bots, with lint,
+#    build-gate or apk-gate failed on its head for at least six hours and no check pending, gets
+#    one `bot-pr-failure` issue and one agent run. The issue holds only numbers, the branch and
+#    run links: never the pull request body.
+# 3. An open main-failure issue, a blocked-upstream issue due for a recheck, or a bot-pr-failure
+#    issue the agent never answered, with no agent run in 24 hours and no open agent pull
+#    request, is dispatched again. None waits for an owner.
 # At most MAX_DISPATCH agent runs start per sweep; a bot pull request beyond the budget gets its
-# issue on a later sweep, so an issue never exists without its run.
+# issue on a later sweep.
 #
 # usage: REPOSITORY=owner/repo [MAX_DISPATCH=5] [NOW=epoch] bot_pr_failure_alerts.sh
 set -euo pipefail
@@ -49,7 +51,7 @@ checks() {
     jq -rs '
       (group_by(.name) | map(max_by(.id))) as $latest |
       ($latest | map(select(.name | IN("lint", "build-gate", "apk-gate")))) as $gates |
-      ($gates | map(select(.conclusion == "failure"))) as $failed |
+      ($gates | map(select(.conclusion | IN("failure", "cancelled", "timed_out")))) as $failed |
       if any($latest[]; .status != "completed") then "pending"
       elif ($failed | length) > 0 then
         "failing \($failed | map(.completed_at | fromdateiso8601) | max) " +
@@ -62,9 +64,10 @@ checks() {
 gh label create "$label" --repo "$repository" --force --color D93F0B \
   --description "A bot pull request keeps failing its required checks"
 issues=$(gh api --paginate "repos/${repository}/issues?state=open&labels=${label}&per_page=100" \
-  --jq '.[] | select(.pull_request | not) | [.number, .title] | @tsv')
+  --jq '.[] | select(.pull_request | not) | [.number, .title, any(.labels[]; .name == "needs-owner")] | @tsv')
 tracked=" "
-while IFS=$'\t' read -r issue title; do
+unanswered=""
+while IFS=$'\t' read -r issue title needs_owner; do
   [[ -n "$issue" ]] || continue
   pr=${title#"$title_prefix"}
   [[ "$pr" =~ ^[1-9][0-9]*$ ]] || continue
@@ -73,10 +76,10 @@ while IFS=$'\t' read -r issue title; do
   # instead of reading as "nothing to do".
   pull=$(gh api "repos/${repository}/pulls/${pr}" --jq '[.state, (.merged_at != null), .head.sha] | @tsv')
   IFS=$'\t' read -r state merged sha <<< "$pull"
-  # The agent's publish job names its pull request on the issue.
-  replacements=$(gh api --paginate "repos/${repository}/issues/${issue}/comments?per_page=100" \
-    --jq '.[] | select(.user.login == "tektum[bot]") | .body |
-      scan("Pull request: https://github.com/'"$repository"'/pull/([0-9]+)")[0]')
+  # The agent's publish job comments its outcome on the issue, naming its pull request.
+  answers=$(gh api --paginate "repos/${repository}/issues/${issue}/comments?per_page=100" \
+    --jq '.[] | select(.user.login == "tektum[bot]") | .body')
+  replacements=$(jq -Rr 'scan("Pull request: https://github.com/'"$repository"'/pull/([0-9]+)")[0]' <<< "$answers")
   superseded=""
   for replacement in $replacements; do
     superseded=$(gh api "repos/${repository}/pulls/${replacement}" --jq \
@@ -93,7 +96,11 @@ while IFS=$'\t' read -r issue title; do
     reason="pull request #${pr} was closed"
   else
     result=$(checks "$sha")
-    [[ "$result" == green ]] || continue
+    if [[ "$result" != green ]]; then
+      # A failed dispatch or a run that died before an outcome leaves no answer: try again in step 3.
+      [[ -n "$answers" || "$needs_owner" == true ]] || unanswered+="${issue}"$'\n'
+      continue
+    fi
     reason="pull request #${pr} passes its required checks"
   fi
   gh issue close "$issue" --repo "$repository" --reason completed --comment "Closing: ${reason}."
@@ -104,15 +111,18 @@ done <<< "$issues"
 open_pulls=$(gh api --paginate "repos/${repository}/pulls?state=open&per_page=100" --jq '.[] |
   select(.head.repo.full_name == "'"$repository"'") |
   {number, ref: .head.ref, sha: .head.sha, draft, user: .user.login}')
-pulls=$(jq -r 'select((.draft | not) and .user != "dependabot[bot]" and
+bots='["renovate[bot]", "github-actions[bot]", "tektum[bot]"]'
+pulls=$(jq -r --argjson bots "$bots" 'select((.draft | not) and (.user | IN($bots[])) and
   (.ref | test("^(renovate|renovate-apk|apko-lock|local-package-revision)/"))) | [.number, .ref, .sha] | @tsv' <<< "$open_pulls")
 while IFS=$'\t' read -r pr branch sha; do
   [[ -n "$pr" && "$tracked" != *" ${pr} "* ]] || continue
   ((dispatched < max_dispatch)) || break
-  # Any commit not made by a bot means a person is on it.
-  human=$(gh api --paginate "repos/${repository}/pulls/${pr}/commits?per_page=100" --jq '.[] |
-    select(((.author.type // "") == "Bot" or (.commit.author.email | test("\\[bot\\]@users\\.noreply\\.github\\.com$"))) |
-      not) | .sha')
+  # A git author email can be set by anyone, so a bot commit must also be signed by GitHub
+  # (committer web-flow, verified). Any other commit means a person is on it.
+  commits=$(gh api --paginate "repos/${repository}/pulls/${pr}/commits?per_page=100" \
+    --jq '.[] | {sha, author: .author.login, committer: .committer.login, verified: .commit.verification.verified}')
+  human=$(jq -r --argjson bots "$bots" \
+    'select((.author | IN($bots[])) and .committer == "web-flow" and .verified == true | not) | .sha' <<< "$commits")
   [[ -z "$human" ]] || { printf 'skip #%s: a person committed to it\n' "$pr"; continue; }
   result=$(checks "$sha")
   read -r -a fields <<< "$result"
@@ -140,7 +150,7 @@ open_issues() {
 }
 failing=$(open_issues main-failure)
 due=$(open_issues blocked-upstream,recheck-due)
-stale=$(printf '%s\n%s\n' "$failing" "$due" | sort -nu)
+stale=$(printf '%s\n%s\n%s' "$failing" "$due" "$unanswered" | sort -nu)
 for issue in $stale; do
   [[ "$recent" != *" ${issue} "* && "$with_pull" != *" ${issue} "* ]] || continue
   dispatch "$issue" || break

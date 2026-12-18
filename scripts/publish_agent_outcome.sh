@@ -86,6 +86,11 @@ case "$outcome" in
       git checkout -q -b "$branch"
     fi
     git commit -q -m "$title"
+    # The pull request may have closed while the patch was checked: ask again right before the push.
+    if [[ -n "$retry" && $(gh api "repos/${repository}/pulls/${retry}" --jq .state) != open ]]; then
+      printf 'pull request #%s closed before the push, so the retry publishes nothing\n' "$retry"
+      exit 0
+    fi
     git push -q origin "$branch"
     if [[ -n "$retry" ]]; then
       # The commit is pushed: the comment below is only a notice, see the end of the script.
