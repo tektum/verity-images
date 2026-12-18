@@ -1,7 +1,7 @@
 package:
   name: verity-wasmtime
   # yamllint disable-line rule:line-length
-  version: "50.0.4"  # renovate: datasource=github-releases depName=bytecodealliance/wasmtime versioning=semver extractVersion=^v(?<version>.+)$
+  version: "50.0.5"  # renovate: datasource=github-releases depName=bytecodealliance/wasmtime versioning=semver extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Standalone WebAssembly and WASI runtime with the Cranelift compiler
   copyright:
@@ -32,7 +32,7 @@ pipeline:
     with:
       repository: https://github.com/bytecodealliance/wasmtime
       tag: v${{package.version}}
-      expected-commit: b8fda1ac3663af015d430147be1c70ca56a664c1
+      expected-commit: 94edd127436184ea11bcbb0173830481ef2b9813
 
   - uses: cargo/remediate
 
