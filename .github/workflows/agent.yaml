@@ -398,10 +398,12 @@ jobs:
             annotations=$(gh api "repos/${REPOSITORY}/check-runs/${job}/annotations" --jq '.[].message')
             if [[ "$annotations" == *'The operation was canceled'* &&
               "$annotations" != *'exceeded the maximum execution time'* ]]; then
-              infra=true
-              gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
-                -f issue="$ISSUE" -f pr="$PR" -f failed_run="$FAILED_RUN" -f rerun=true
-              printf '::warning::the runner cancelled the agent job; the retry of #%s starts once more\n' "$PR"
+              # Only a started restart counts; if the dispatch fails, the cancellation escalates.
+              if gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
+                -f issue="$ISSUE" -f pr="$PR" -f failed_run="$FAILED_RUN" -f rerun=true; then
+                infra=true
+                printf '::warning::the runner cancelled the agent job; the retry of #%s starts once more\n' "$PR"
+              fi
             fi
           fi
           printf 'infra=%s\n' "$infra" >> "$GITHUB_OUTPUT"
