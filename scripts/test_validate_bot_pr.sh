@@ -6,7 +6,7 @@ work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 export REPOSITORY=owner/repo EXPECTED_HEAD_SHA=abc123
 
-# write <branch> <files json> [jq edit of the pull request] [jq edit of the commits]
+# write <branch> <files json> [jq edit of the pull request] [jq edit of the commits] [jq edit of the Lint runs]
 write() {
   jq -n --arg ref "$1" --argjson files "$2" '{
     state: "open", draft: false, commits: 1, additions: 3, deletions: 1,
@@ -18,10 +18,13 @@ write() {
   jq -n '[{sha: "abc123", parents: [{}], author: {login: "tektum[bot]"},
     commit: {author: {email: "1+tektum[bot]@users.noreply.github.com"}}}] | '"${4:-.}" > "$work/commits.json"
   jq '[.[] | {filename: .}]' <<<"$2" > "$work/files.json"
+  # Lint runs started by the bot for every commit, so earlier commits are proven pushes.
+  jq '[.[] | {head_sha: .sha, event: "pull_request", actor: {login: "tektum[bot]"},
+    triggering_actor: {login: "tektum[bot]"}}] | '"${5:-.}" "$work/commits.json" > "$work/runs.json"
 }
 
 validate() {
-  "$root/scripts/validate_bot_pr.sh" "$work/pull.json" "$work/commits.json" "$work/files.json"
+  "$root/scripts/validate_bot_pr.sh" "$work/pull.json" "$work/commits.json" "$work/files.json" "$work/runs.json"
 }
 
 approved() {
@@ -61,6 +64,11 @@ write agent/issue-12-345 "$agent" '.commits = 2' '[.[0] | .sha = "first"] + .'
 approved 'an agent fix with a retry commit'
 write agent/issue-12-345 "$agent" '.commits = 2' '[.[0] | .sha = "first" | .author.login = "someone" | .commit.author.email = "a@b.c"] + .'
 refused 'an earlier commit by a person' 'not written by tektum[bot]'
+# Forged author fields without a bot-started run are not proof of a bot push.
+write agent/issue-12-345 "$agent" '.commits = 2' '[.[0] | .sha = "first"] + .' 'map(select(.head_sha != "first"))'
+refused 'an earlier commit with no bot run' 'not pushed by tektum[bot]'
+write agent/issue-12-345 "$agent" '.commits = 2' '[.[0] | .sha = "first"] + .' 'map(if .head_sha == "first" then .actor.login = "someone" else . end)'
+refused 'an earlier commit pushed by a person' 'not pushed by tektum[bot]'
 write agent/issue-12-345 "$agent" '.commits = 2' '[.[0] | .sha = "first" | .parents = [{}, {}]] + .'
 refused 'an earlier merge commit' 'is a merge'
 write agent/issue-12-345 "$agent" '.commits = 2' '. + [.[0] | .sha = "later"]'
