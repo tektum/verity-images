@@ -1,8 +1,8 @@
 package:
   name: verity-code-server
   version: "4.145.2"  # renovate: datasource=npm depName=code-server
-  epoch: 2  # cross-spawn 7.1.1 floor
-  description: code-server npm release with locked production dependencies and native modules built for Wolfi Node.js 24
+  epoch: 3  # Node.js 24.24.0 from verity-nodejs-24
+  description: code-server npm release with locked production dependencies and native modules built for Node.js 24
   copyright:
     - license: MIT
   dependencies:
@@ -10,7 +10,8 @@ package:
       - busybox
       - dumb-init
       # The npm release requires Node.js 24 (engines and postinstall check).
-      - nodejs-24
+      # Wolfi stopped publishing nodejs-24 after 24.22.3 (#4806).
+      - verity-nodejs-24>=${{vars.node-version}}
   resources:
     cpu: "8"
     memory: 16Gi
@@ -20,13 +21,17 @@ package:
 
 vars:
   prefix: /usr/lib/code-server
+  # The verity-nodejs-24 release this image ships; scan-identity versions the
+  # Node.js CPE from it, and the runtime dependency cannot fall below it.
+  node-version: "24.24.0"  # renovate: datasource=github-releases depName=nodejs/node
   # npm security floors on top of the shipped lockfiles. Each one raises a locked
   # version to the release that fixes advisories in it; everything else installs
   # exactly as upstream locks it. undici, basic-ftp, ws and cross-spawn stay in
   # their locked majors. zod also replaces the 3.x copy under
   # @vscode/sandbox-runtime, whose schema calls are covered by the package test;
   # katex is a 0.x minor bump. tar 8 replaces the 7.x copy shared by VS Code
-  # and @vscode/sqlite3; no 7.x release is free of advisories.
+  # and @vscode/sqlite3; no 7.x release is free of advisories. semver stays
+  # in its locked 7.x line.
   undici-version: "7.30.1"  # renovate: datasource=npm depName=undici
   zod-version: "4.6.6"  # renovate: datasource=npm depName=zod
   katex-version: "0.18.2"  # renovate: datasource=npm depName=katex
@@ -34,12 +39,15 @@ vars:
   ws-version: "8.23.0"  # renovate: datasource=npm depName=ws
   cross-spawn-version: "7.1.1"  # renovate: datasource=npm depName=cross-spawn
   tar-version: "8.0.2"  # renovate: datasource=npm depName=tar
+  semver-version: "7.8.6"  # renovate: datasource=npm depName=semver
 
 environment:
   contents:
     repositories:
+      - https://tektum.github.io/verity-images/apk
       - https://packages.wolfi.dev/os
     keyring:
+      - packages/keys/verity-apk-2026.rsa.pub
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
       - bash
@@ -50,7 +58,7 @@ environment:
       - jq
       - krb5-dev
       - node-gyp
-      - nodejs-24
+      - verity-nodejs-24
       - npm
       - python3
       - wolfi-baselayout
@@ -84,13 +92,15 @@ pipeline:
       done
       # npm requires an override of a direct dependency to equal its spec.
       npm pkg set "overrides.basic-ftp=${{vars.basic-ftp-version}}" \
-        "dependencies.ws=${{vars.ws-version}}" "overrides.cross-spawn=${{vars.cross-spawn-version}}"
+        "dependencies.ws=${{vars.ws-version}}" "overrides.cross-spawn=${{vars.cross-spawn-version}}" \
+        "dependencies.semver=${{vars.semver-version}}"
       (cd lib/vscode && npm pkg set \
         "overrides.undici=${{vars.undici-version}}" \
         "dependencies.zod=${{vars.zod-version}}" "overrides.zod=${{vars.zod-version}}" \
         "dependencies.katex=${{vars.katex-version}}" \
         "dependencies.ws=${{vars.ws-version}}" \
-        "dependencies.tar=${{vars.tar-version}}" "overrides.tar=${{vars.tar-version}}")
+        "dependencies.tar=${{vars.tar-version}}" "overrides.tar=${{vars.tar-version}}" \
+        "overrides.semver=${{vars.semver-version}}")
 
       npm install --omit=dev --ignore-scripts --no-audit --no-fund
       # argon2 hashes the session cookie. Its install script is not in an
@@ -108,7 +118,7 @@ pipeline:
       floors='undici=${{vars.undici-version}} zod=${{vars.zod-version}}'
       floors="$floors katex=${{vars.katex-version}} basic-ftp=${{vars.basic-ftp-version}}"
       floors="$floors ws=${{vars.ws-version}} cross-spawn=${{vars.cross-spawn-version}}"
-      floors="$floors tar=${{vars.tar-version}}"
+      floors="$floors tar=${{vars.tar-version}} semver=${{vars.semver-version}}"
       for tree in . lib/vscode lib/vscode/extensions; do
         (cd "$tree" && FLOORS="$floors" node -e '
           const fs = require("fs");
