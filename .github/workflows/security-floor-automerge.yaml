@@ -80,15 +80,24 @@ jobs:
               jq 'flatten' file-pages.json > files.json
           }
           for attempt in 1 2 3 4; do
-            if read_pull && python3 scripts/validate_security_floor_pr.py \
-              pull.json commit.json files.json "$GITHUB_OUTPUT"; then
-              exit 0
+            # Every Renovate push lands here; only a security update is this job's business.
+            if read_pull; then
+              if ! jq -e '.title | endswith("[security]")' pull.json > /dev/null; then
+                printf 'not a Renovate security update: nothing to approve\n'
+                printf 'skip=true\n' >> "$GITHUB_OUTPUT"
+                exit 0
+              fi
+              if python3 scripts/validate_security_floor_pr.py \
+                pull.json commit.json files.json "$GITHUB_OUTPUT"; then
+                exit 0
+              fi
             fi
             [[ "$attempt" -lt 4 ]] && sleep 20
           done
           exit 1
 
       - name: Mint Squawk approval token
+        if: steps.validate.outputs.skip != 'true'
         id: squawk
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
         with:
@@ -98,6 +107,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Approve and enable protected automerge
+        if: steps.validate.outputs.skip != 'true'
         shell: bash
         env:
           GH_TOKEN: ${{ steps.squawk.outputs.token }}

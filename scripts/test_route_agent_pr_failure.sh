@@ -23,6 +23,8 @@ case "$1 $2" in
   "api repos/owner/repo/pulls/"*"/commits") json=$GH_COMMITS ;;
   "api repos/owner/repo/actions/runs?head_sha="*) json=$GH_RUNS ;;
   "api repos/owner/repo/actions/workflows/42/runs?head_sha=bbb&per_page=100") json=$GH_WFRUNS ;;
+  "api --paginate") json=$GH_JOBS ;;
+  "api repos/owner/repo/check-runs/"*"/annotations") json=$GH_ANNOTATIONS ;;
   *) printf 'unexpected gh %s\n' "$*" >&2; exit 1 ;;
 esac
 printf '%s\n' "$json" | jq -r "$filter"
@@ -44,6 +46,8 @@ reset() {
     {"name":"Build APK repository","conclusion":"failure","html_url":"https://github.com/owner/repo/actions/runs/2"}]}'
   export GH_FAIL=''
   export GH_WFRUNS='{"workflow_runs":[{"id":555},{"id":554}]}'
+  export GH_JOBS='{"jobs":[{"id":71,"conclusion":"success"},{"id":72,"conclusion":"cancelled"}]}'
+  export GH_ANNOTATIONS='[{"message":"The operation was canceled."}]'
 }
 
 # route prints the outputs file; the case name is for failure messages.
@@ -101,6 +105,12 @@ expect action=retry
 GH_WFRUNS='{"workflow_runs":[{"id":556},{"id":555}]}'
 skipped
 reset; CONCLUSION=cancelled; WORKFLOW_ID=x; skipped
+# A run that a person cancelled is skipped; a timeout is still a failure.
+reset; CONCLUSION=cancelled; GH_ANNOTATIONS='[{"message":"The run was canceled by @someone."}]'; skipped
+reset; CONCLUSION=cancelled
+GH_ANNOTATIONS='[{"message":"The job has exceeded the maximum execution time of 360m0s"}]'
+route
+expect action=retry
 
 # A bot-pr-failure issue is a maintenance issue too.
 reset
@@ -137,5 +147,6 @@ reset; GH_FAIL='issue view'; route_fails
 reset; GH_FAIL='/commits'; route_fails
 reset; GH_FAIL='head_sha='; GH_COMMITS=$two; route_fails
 reset; CONCLUSION=cancelled; GH_FAIL='/workflows/'; route_fails
+reset; CONCLUSION=cancelled; GH_FAIL='/annotations'; route_fails
 
 printf 'passed scripts/test_route_agent_pr_failure.sh\n'

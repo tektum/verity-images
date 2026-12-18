@@ -115,37 +115,30 @@ jobs:
       issues: read
       pull-requests: read
     steps:
-      # A manual dispatch already needs write access. An issue edit does not, so
-      # the person who made it must have write access too. The agent reads the
-      # issue body, so its author must have write access as well, unless it is
-      # one of the repository's own bots.
-      - name: Require write access for the issue's author and the person who touched it
-        if: github.event_name == 'issues'
-        env:
-          GH_TOKEN: ${{ github.token }}
-          REPOSITORY: ${{ github.repository }}
-          SENDER: ${{ github.event.sender.login }}
-          AUTHOR: ${{ github.event.issue.user.login }}
-        run: |
-          set -euo pipefail
-          for user in "$SENDER" "$AUTHOR"; do
-            if [[ "$user" == "$AUTHOR" && ( "$user" == "github-actions[bot]" || "$user" == "tektum[bot]" ) ]]; then
-              continue
-            fi
-            permission=$(gh api "repos/${REPOSITORY}/collaborators/${user}/permission" --jq .permission)
-            [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]]
-          done
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
 
-      - name: Require an open maintenance issue
+      # A dispatch already needs write access, but the sweep dispatches every
+      # open main-failure issue, so the issue's author is checked for every
+      # event. An issue edit needs no write access, so its sender is checked too.
+      - name: Require an open maintenance issue that a writer or a bot opened
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-        run: |
-          set -euo pipefail
-          [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
-          gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
-            .state == "OPEN" and any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure"))
-          ' | grep -Fxq true
+          SENDER: ${{ github.event_name == 'issues' && github.event.sender.login || '' }}
+        run: scripts/check_agent_issue.sh
+
+      # A first run on a bot-pr-failure issue works on the bot pull request head
+      # the sweep pinned, and only while policy lets that pull request merge
+      # without a person. A retry revises the agent's own pull request instead.
+      - name: Require the pinned bot pull request head
+        if: inputs.pr == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: scripts/check_bot_pr_pin.sh
 
       # A retry names a pull request and the failed run. Anyone with write access
       # can dispatch, so both are checked here, not trusted.
@@ -350,11 +343,12 @@ jobs:
           gh auth setup-git
           scripts/publish_agent_outcome.sh "$RUNNER_TEMP/outcome"
 
-  # A run that dies before an outcome would otherwise leave no trace on the issue.
+  # A run that dies before an outcome is published would otherwise leave no trace on the issue.
   report-failure:
-    needs: agent
+    needs: [agent, publish]
     if: >-
-      !cancelled() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled') &&
+      !cancelled() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled' ||
+        needs.publish.result == 'failure') &&
       github.event_name != 'workflow_run' && inputs.pr == '' &&
       (github.event_name == 'issues' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
@@ -369,7 +363,7 @@ jobs:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
           gh issue comment "$ISSUE" --repo "$REPOSITORY" \
-            --body "The maintenance agent stopped before reaching an outcome and changed nothing: ${RUN_URL}"
+            --body "The maintenance agent run failed before its outcome was published: ${RUN_URL}"
 
   # A retry that ends without publishing is the second failure: no new run follows, so the pull
   # request is closed for an owner here.

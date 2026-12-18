@@ -61,7 +61,8 @@ jq -ner --arg repository "$repository" --arg expected "$expected" \
     elif any($paths[]; test("/tests/")) then
       # The smoke test is what reviews an agent fix, and a change to tests alone builds nothing.
       refuse("an agent fix that changes an image test needs a reviewer")
-    elif $p.additions + $p.deletions > 200 then
+    elif ([$f[] | .additions + .deletions] | add // 0) > 200 then
+      # Lock lines count too: the agent cannot regenerate a lock, so nothing proves one is generated.
       refuse("an agent fix over 200 changed lines needs a reviewer")
     else $p.head.sha end
   else

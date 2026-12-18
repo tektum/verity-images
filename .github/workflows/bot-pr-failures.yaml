@@ -2,12 +2,14 @@ name: Bot pull request failures
 
 # Hands red bot pull requests (renovate, renovate-apk, apko-lock,
 # local-package-revision) to the maintenance agent: one bot-pr-failure issue and
-# one agent run per pull request that a bot alone wrote and that has failed lint,
-# build-gate or apk-gate for six hours. The issue closes when the pull request
-# closes, merges or turns green; a merged agent replacement closes the bot pull
-# request as superseded. The same sweep restarts the agent on main-failure and
-# due blocked-upstream issues it has not run on for 24 hours. No model runs here,
-# and at most five agent runs start per sweep.
+# one agent run per pull request that a bot alone wrote, that policy lets merge
+# without a person (a bot enabled auto-merge), that is six hours old and whose
+# head fails lint, build-gate or apk-gate. The issue closes when the pull request
+# closes, merges, turns green or moves; a merged agent replacement that says
+# `Supersedes #N` closes the bot pull request, any other merged agent fix asks
+# Renovate to rebase it. The same sweep restarts the agent on main-failure and
+# due blocked-upstream issues it has not run on for 24 hours, and hands stuck
+# ones to an owner. No model runs here, and at most five agent runs start per sweep.
 on:
   schedule:
     - cron: "17 8 * * *"
@@ -44,4 +46,5 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           MAX_DISPATCH: "5"
+          OWNER: ${{ vars.AUTOMATION_OWNER }}
         run: scripts/bot_pr_failure_alerts.sh

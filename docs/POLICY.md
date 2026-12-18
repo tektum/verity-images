@@ -74,7 +74,8 @@ leave the image's tests alone. The workflow runs no model, runs only for a push
 the bot itself made, and reads only the author, branch, commit and changed files
 (`scripts/validate_bot_pr.sh`). The agent fix itself is written by a model, so
 the build, smoke test and zero-fixable scan are the only review of its content.
-Anything outside those limits waits for a reviewer.
+Anything outside those limits waits for a reviewer: the pull request is labelled
+`needs-owner` and assigned to the automation owner.
 
 Human-directed vulnerability repairs use a targeted rebuild when the reviewed
 inputs can consume the candidate fix, or an image-local pull request when a

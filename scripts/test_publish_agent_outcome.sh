@@ -17,8 +17,16 @@ case "$1 $2" in
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
   "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
-  "api repos/owner/repo/pulls/"*) printf '%s\n' "${GH_PR_STATE:-open}" ;;
-  "api repos/"*) printf '%s\n' "${GH_TITLE:-Main build failing: demo-jre}" ;;
+  "api repos/owner/repo/pulls?"*) jq -r "${@: -1}" <<<"${GH_OPEN_PULLS:-[]}" ;;
+  # GH_PULL is the bot pull request a bot-pr-failure issue names, GH_PULL_LATER what later reads
+  # see; otherwise only a state is read.
+  "api repos/owner/repo/pulls/"*)
+    if [[ -n "${GH_PULL_LATER:-}" && -e "$GH_LOG.read" ]]; then jq -r "${@: -1}" <<<"$GH_PULL_LATER"
+    elif [[ -n "${GH_PULL:-}" ]]; then touch "$GH_LOG.read"; jq -r "${@: -1}" <<<"$GH_PULL"
+    else printf '%s\n' "${GH_PR_STATE:-open}"; fi ;;
+  "api repos/owner/repo/issues/42")
+    issue=${GH_ISSUE:-$(jq -n --arg t "${GH_TITLE:-Main build failing: demo-jre}" '{title: $t, labels: []}')}
+    jq -r "${@: -1}" <<<"$issue" ;;
   "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
   "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
@@ -64,7 +72,7 @@ publish() {
   rm -rf "$work/repo"
   git clone -q --branch main "$work/remote.git" "$work/repo" 2>/dev/null
   : > "$GH_LOG"
-  rm -f "$GH_COMMENT"
+  rm -f "$GH_COMMENT" "$GH_LOG.read"
   (cd "$work/repo" && PATH="$work/bin:$PATH" "$root/scripts/publish_agent_outcome.sh" "$work/out" 2> "$work/stderr")
 }
 
@@ -92,6 +100,32 @@ grep -Fq 'pr create --repo owner/repo --head agent/issue-42-1001 --title fix(dem
 grep -Fxq 'pr merge https://example.test/pull/7 --auto' "$GH_LOG"
 grep -Fq 'Pull request: https://example.test/pull/7' "$GH_COMMENT"
 git -C "$work/remote.git" branch -q -D agent/issue-42-1001
+
+# An open agent pull request of the issue blocks a second one; another issue's does not.
+GH_OPEN_PULLS='[{"number":5,"head":{"ref":"agent/issue-42-900"}}]' \
+  rejected "a second agent pull request" "agent pull request #5 for issue 42 is still open"
+GH_OPEN_PULLS='[{"number":6,"head":{"ref":"agent/issue-420-900"}}]' publish
+git -C "$work/remote.git" branch -q -D agent/issue-42-1001
+
+# On a bot-pr-failure issue the bot pull request must still be at the head the sweep pinned and
+# eligible to merge without a person (a bot enabled auto-merge); anything else publishes nothing.
+pinned=0123456789abcdef0123456789abcdef01234567
+export GH_ISSUE='{"user":{"login":"github-actions[bot]"},"title":"Bot pull request failing: #8","labels":[{"name":"bot-pr-failure"}],
+  "body":"- Pull request: #8\n- Head: '"$pinned"'\n"}'
+bot_pull() { jq -nc --arg sha "$1" --argjson auto "$2" '{state: "open", head: {sha: $sha}, auto_merge: $auto}'; }
+GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') publish
+git -C "$work/remote.git" branch -q -D agent/issue-42-1001
+GH_PULL=$(bot_pull "${pinned/0/f}" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  rejected "a bot pull request that moved" "moved from the pinned head"
+GH_PULL=$(bot_pull "$pinned" null) rejected "a major bump" "so a person reviews it"
+# A bot pull request that moves while the patch is checked is caught right before the push.
+GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  GH_PULL_LATER=$(bot_pull "${pinned/0/f}" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  rejected "a bot pull request that moved during publish" "moved from the pinned head"
+GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"someone"}}') rejected "auto-merge a person enabled" "so a person reviews it"
+GH_ISSUE=${GH_ISSUE/github-actions/someone} GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  rejected "a hand-made tracking issue" "not opened by the sweep"
+unset GH_ISSUE
 
 # A patch that touches a shared file is refused, also when a rename moves it in or out.
 patch shared sed -i 's/ok/pwned/' scripts/tool.sh
