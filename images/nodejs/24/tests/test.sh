@@ -20,19 +20,11 @@ docker run --rm "$image" -e 'if (process.versions.node.split(".")[0] !== "24") p
 version=$(docker run --rm "$image" -p process.versions.node)
 [ "$version" = "$expected_version" ] || fail "node version $version != $expected_version"
 
-# npm and corepack ship with the runtime and must run.
-docker run --rm "$image" /usr/lib/node_modules/npm/bin/npm-cli.js --version >/dev/null || fail 'npm does not run'
-docker run --rm "$image" /usr/lib/node_modules/corepack/dist/corepack.js --version >/dev/null || fail 'corepack does not run'
-docker run --rm "$image" /usr/lib/node_modules/npm/bin/npm-cli.js ls --global --all >/dev/null ||
-  fail 'npm global tree has invalid dependencies'
+# Like Wolfi's nodejs-24, the runtime ships without npm and corepack.
 docker run --rm "$image" -e '
-const { execFileSync } = require("child_process");
 const fs = require("fs");
-const dir = fs.mkdtempSync("/tmp/pack-");
-fs.writeFileSync(dir + "/package.json", JSON.stringify({ name: "probe", version: "1.0.0" }));
-const out = execFileSync(process.execPath, ["/usr/lib/node_modules/npm/bin/npm-cli.js", "pack", "--silent"], { cwd: dir }).toString().trim();
-if (out !== "probe-1.0.0.tgz") { console.error("unexpected pack output: " + out); process.exit(1); }
-' || fail 'npm pack failed'
+if (["/usr/bin/npm", "/usr/bin/corepack", "/usr/lib/node_modules"].some((p) => fs.existsSync(p))) process.exit(1);
+' || fail 'npm or corepack is shipped'
 
 # TLS: ICU, OpenSSL and the bundled root store must all work.
 docker run --rm "$image" -e '
