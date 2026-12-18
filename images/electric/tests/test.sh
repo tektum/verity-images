@@ -2,9 +2,8 @@
 set -eu
 
 image=${1:?usage: test.sh IMAGE}
-expected_version=$(sed -n 's/^    - electric=\([0-9][0-9.]*\)-r[0-9]*$/\1/p' \
-  "$(dirname "$0")/../apko.yaml")
-[ -n "$expected_version" ] || { printf '%s\n' 'electric package pin not found' >&2; exit 1; }
+expected_version=$(sed -n 's/^  version: "\([0-9][0-9.]*\)".*/\1/p' "$(dirname "$0")/../melange.yaml")
+[ -n "$expected_version" ] || { printf '%s\n' 'electric package version not found' >&2; exit 1; }
 postgres_index='docker.io/library/postgres:17-alpine@sha256:742f40ea20b9ff2ff31db5458d127452988a2164df9e17441e191f3b72252193'
 backend="verity-electric-postgres-$$"
 sync="verity-electric-sync-$$"
@@ -35,6 +34,11 @@ version=$(timeout 60 docker run --rm --network none "$image" version 2>&1) ||
   fail "electric version failed: $version"
 [ "$version" = "electric $expected_version" ] ||
   fail "unexpected version '$version', want electric $expected_version"
+
+# The release boots the Wolfi Erlang/OTP package, not a bundled ERTS the scanner cannot see.
+docker run --rm --network none --entrypoint /bin/sh "$image" -c \
+  'command -v erl >/dev/null && ! ls -d /app/erts-* >/dev/null 2>&1' ||
+  fail 'release must use the erlang-29 package instead of a bundled ERTS'
 
 image_arch=$(docker image inspect -f '{{.Architecture}}' "$image")
 # Pull the pinned Postgres index by its per-platform child digest. A classic

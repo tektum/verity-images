@@ -1,8 +1,9 @@
 name: electric
 track: wolfi
-description: ElectricSQL sync service that streams Postgres shapes over HTTP, assembled from Wolfi packages.
+description: ElectricSQL sync service that streams Postgres shapes over HTTP, built from pinned upstream source.
 category: Databases & Caching
 upstream: https://github.com/electric-sql/electric
-versions: [1.6]
+versions: [1.8]
+scan-identity: [cpe:2.3:a:electric:sync-service]
 owner: tektum
 enabled: true

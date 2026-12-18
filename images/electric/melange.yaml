@@ -1,0 +1,98 @@
+package:
+  name: verity-electric
+  # yamllint disable-line rule:line-length
+  version: "1.8.1"  # renovate: datasource=github-tags depName=electric-sql/electric extractVersion=^@core/sync-service@(?<version>.+)$
+  epoch: 0
+  description: ElectricSQL sync service release built from pinned upstream source
+  copyright:
+    - license: Apache-2.0
+  resources:
+    cpu: "4"
+    memory: 8Gi
+  dependencies:
+    # The release boots this Erlang/OTP instead of a bundled ERTS copy, so the
+    # scanner sees the runtime as a Wolfi package.
+    runtime:
+      - bash-binsh
+      - coreutils
+      - erlang-29
+      - sed
+
+vars:
+  # Wolfi ships no Elixir for OTP 29; upstream builds the release with Elixir 1.20.
+  # yamllint disable-line rule:line-length
+  elixir-version: "1.20.5"  # renovate: datasource=github-tags depName=elixir-lang/elixir extractVersion=^v(?<version>.+)$
+  elixir-commit: 4a28692668bef879029291b7ff329a84a1f933bb
+  # Hex fetches the mix.lock dependencies; built from source instead of `mix local.hex`.
+  # yamllint disable-line rule:line-length
+  hex-version: "2.8.0"  # renovate: datasource=github-tags depName=hexpm/hex extractVersion=^v(?<version>.+)$
+  hex-commit: a0e90d9519aebef0bc49b679a8caa9869e76b1e3
+
+# A YAML plain scalar cannot start with `@`, so the monorepo release tag is a var.
+var-transforms:
+  - from: ${{package.version}}
+    match: ^(.+)$
+    replace: '@core/sync-service@${1}'
+    to: source-tag
+
+environment:
+  contents:
+    repositories:
+      - https://packages.wolfi.dev/os
+    keyring:
+      - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
+    packages:
+      - build-base
+      - busybox
+      - ca-certificates-bundle
+      - erl29-rebar3
+      - erlang-29-dev
+  environment:
+    LANG: C.UTF-8
+    MIX_ENV: prod
+    MIX_TARGET: application
+    MIX_REBAR3: /usr/bin/rebar3
+
+pipeline:
+  - uses: git-checkout
+    with:
+      repository: https://github.com/electric-sql/electric
+      tag: ${{vars.source-tag}}
+      expected-commit: 0f404200402f918a4b1596bc5c8a53479a435349
+  - uses: git-checkout
+    with:
+      repository: https://github.com/elixir-lang/elixir
+      tag: v${{vars.elixir-version}}
+      expected-commit: ${{vars.elixir-commit}}
+      destination: elixir-src
+  - uses: git-checkout
+    with:
+      repository: https://github.com/hexpm/hex
+      tag: v${{vars.hex-version}}
+      expected-commit: ${{vars.hex-commit}}
+      destination: hex-src
+  # Upstream packages/sync-service/Dockerfile, with include_erts disabled.
+  - runs: |
+      make -C elixir-src compile
+      export PATH="$PWD/elixir-src/bin:$PATH"
+      (cd hex-src && mix install)
+      cd packages/sync-service
+      sed -i 's/include_executables_for: \[:unix\]/&, include_erts: false/' mix.exs
+      grep -qF 'include_erts: false' mix.exs
+      mix deps.get --only prod --check-locked
+      mix deps.compile
+      mix compile
+      mix sentry.package_source_code
+      mix release
+      mkdir -p "${{targets.destdir}}/app"
+      cp -R _build/application_prod/rel/electric/. "${{targets.destdir}}/app/"
+      mv "${{targets.destdir}}/app/bin/electric" "${{targets.destdir}}/app/bin/entrypoint"
+      install -Dm644 ../../LICENSE "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
+      # The toolchain checkouts are build-only and mode 0700.
+      rm -rf ../../elixir-src ../../hex-src
+
+test:
+  pipeline:
+    - runs: |
+        test "$(/app/bin/entrypoint version)" = "electric ${{package.version}}"
+        ! ls -d /app/erts-* 2>/dev/null
