@@ -3,20 +3,20 @@
   "schemaVersion": 2,
   "repository": "tektum/verity-images",
   "release": {
-    "id": 485278510,
-    "tag": "apk-repo-v0017",
-    "targetCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
+    "id": 488539973,
+    "tag": "apk-repo-v0018",
+    "targetCommit": "08bea4b9e9b62c5fc7a3aef132c57ccb0ac74c57",
     "immutable": true
   },
   "asset": {
-    "id": 891883080,
+    "id": 903280701,
     "name": "verity-apk-repository.tar.zst",
-    "sha256": "sha256:ee323f2d10c7e7a5415cd462174b9144d014b47f2beb27181f5bbd2e452e6ac3"
+    "sha256": "sha256:77e1a34de72a58b3c0413fa067935f968f2c8c637406b6a307112fcd82e68bef"
   },
   "archive": {
     "root": "apk",
-    "sha256": "sha256:ee323f2d10c7e7a5415cd462174b9144d014b47f2beb27181f5bbd2e452e6ac3",
-    "manifestSha256": "9307b9114e61b92acca35967bc7dc888b7e8e1dffb6ef79026219658f4804630",
+    "sha256": "sha256:77e1a34de72a58b3c0413fa067935f968f2c8c637406b6a307112fcd82e68bef",
+    "manifestSha256": "be038910669cb078a3ef94aeee0a784a19845041b08bb4c4866d5d2087fe0056",
     "manifest": {
       "architectures": [
         "aarch64",
@@ -101,6 +101,48 @@
           "path": "x86_64/openssl-fips-provider-3.1.2-r3.apk",
           "sha256": "d5d67155c6689825d9eb9ec218adfafa017e88d11204d2e206b6e1c50125cb34",
           "version": "3.1.2-r3"
+        },
+        {
+          "architecture": "aarch64",
+          "epoch": 0,
+          "name": "verity-nodejs-24",
+          "origin": {
+            "buildArtifactId": 17272131728,
+            "buildArtifactSha256": "sha256:0d01b4f61532053a6f3c8b9ae044ee805cf8b302c7841e50024a61df52007deb",
+            "buildRunId": 50392729540,
+            "buildWorkflowId": 325229076,
+            "bundlePath": "bundles/verity-nodejs-24/aarch64.json",
+            "bundleSha256": "7202dcdbd1cc4845f471f729ef4a05118fa37fb50e67b938324e91fa82929d3d",
+            "signingRunId": 50392729540,
+            "signingWorkflowId": 325229076,
+            "sourceCommit": "08bea4b9e9b62c5fc7a3aef132c57ccb0ac74c57",
+            "type": "attested-build",
+            "unsignedSha256": "6adccf83f54b34a7684dded5bc390158db1f9b581f1d9b4a1db6de9f8ef03a2f"
+          },
+          "path": "aarch64/verity-nodejs-24-24.24.0-r0.apk",
+          "sha256": "c0f54390b1a45dec2cde67013666ce3413687964731be6808bc7887595160743",
+          "version": "24.24.0-r0"
+        },
+        {
+          "architecture": "x86_64",
+          "epoch": 0,
+          "name": "verity-nodejs-24",
+          "origin": {
+            "buildArtifactId": 17272245945,
+            "buildArtifactSha256": "sha256:33f8f6a6aa239ff6a20a99ce86c91f45666f1c073b0151d614c8b8871b888b38",
+            "buildRunId": 50392729540,
+            "buildWorkflowId": 325229076,
+            "bundlePath": "bundles/verity-nodejs-24/x86_64.json",
+            "bundleSha256": "b043723716ba421ca6de88820b3730ae9612236b294c0b2d7261ae2a02204a3e",
+            "signingRunId": 50392729540,
+            "signingWorkflowId": 325229076,
+            "sourceCommit": "08bea4b9e9b62c5fc7a3aef132c57ccb0ac74c57",
+            "type": "attested-build",
+            "unsignedSha256": "06586edd060fce9f8c3f1723181475772e3db9b28a4479cef8fbdd756d00395c"
+          },
+          "path": "x86_64/verity-nodejs-24-24.24.0-r0.apk",
+          "sha256": "4ee3997e54d705e83916cc9a0713ea7670e6f0e5f65c1dd18bd66a93fa14c8cb",
+          "version": "24.24.0-r0"
         },
         {
           "architecture": "aarch64",
@@ -230,6 +272,48 @@
       "path": "x86_64/openssl-fips-provider-3.1.2-r3.apk",
       "sha256": "d5d67155c6689825d9eb9ec218adfafa017e88d11204d2e206b6e1c50125cb34",
       "version": "3.1.2-r3"
+    },
+    {
+      "architecture": "aarch64",
+      "epoch": 0,
+      "name": "verity-nodejs-24",
+      "origin": {
+        "buildArtifactId": 17272131728,
+        "buildArtifactSha256": "sha256:0d01b4f61532053a6f3c8b9ae044ee805cf8b302c7841e50024a61df52007deb",
+        "buildRunId": 50392729540,
+        "buildWorkflowId": 325229076,
+        "bundlePath": "bundles/verity-nodejs-24/aarch64.json",
+        "bundleSha256": "7202dcdbd1cc4845f471f729ef4a05118fa37fb50e67b938324e91fa82929d3d",
+        "signingRunId": 50392729540,
+        "signingWorkflowId": 325229076,
+        "sourceCommit": "08bea4b9e9b62c5fc7a3aef132c57ccb0ac74c57",
+        "type": "attested-build",
+        "unsignedSha256": "6adccf83f54b34a7684dded5bc390158db1f9b581f1d9b4a1db6de9f8ef03a2f"
+      },
+      "path": "aarch64/verity-nodejs-24-24.24.0-r0.apk",
+      "sha256": "c0f54390b1a45dec2cde67013666ce3413687964731be6808bc7887595160743",
+      "version": "24.24.0-r0"
+    },
+    {
+      "architecture": "x86_64",
+      "epoch": 0,
+      "name": "verity-nodejs-24",
+      "origin": {
+        "buildArtifactId": 17272245945,
+        "buildArtifactSha256": "sha256:33f8f6a6aa239ff6a20a99ce86c91f45666f1c073b0151d614c8b8871b888b38",
+        "buildRunId": 50392729540,
+        "buildWorkflowId": 325229076,
+        "bundlePath": "bundles/verity-nodejs-24/x86_64.json",
+        "bundleSha256": "b043723716ba421ca6de88820b3730ae9612236b294c0b2d7261ae2a02204a3e",
+        "signingRunId": 50392729540,
+        "signingWorkflowId": 325229076,
+        "sourceCommit": "08bea4b9e9b62c5fc7a3aef132c57ccb0ac74c57",
+        "type": "attested-build",
+        "unsignedSha256": "06586edd060fce9f8c3f1723181475772e3db9b28a4479cef8fbdd756d00395c"
+      },
+      "path": "x86_64/verity-nodejs-24-24.24.0-r0.apk",
+      "sha256": "4ee3997e54d705e83916cc9a0713ea7670e6f0e5f65c1dd18bd66a93fa14c8cb",
+      "version": "24.24.0-r0"
     },
     {
       "architecture": "aarch64",
