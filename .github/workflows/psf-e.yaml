@@ -1,0 +1,10 @@
+name: psf-e
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+permissions: {}
+jobs:
+  j:
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
+    steps:
+      - run: echo hi

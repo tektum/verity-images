@@ -1,0 +1,14 @@
+name: psf-b
+on:
+  pull_request_target:
+    types: [opened, synchronize]
+permissions: {}
+concurrency:
+  group: >-
+    psf-b-${{ github.event.pull_request.number || inputs.pr-number }}
+  cancel-in-progress: true
+jobs:
+  j:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo hi
