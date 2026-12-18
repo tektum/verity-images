@@ -13,9 +13,6 @@ MAX_ARCHIVE_SIZE: Final = 64 * 1024 * 1024
 MAX_MEMBER_SIZE: Final = 32 * 1024 * 1024
 MAX_ENTRIES: Final = 128
 MAX_ENTRY_SIZE: Final = MAX_MEMBER_SIZE
-# The signed repository archive carries every package for both architectures;
-# two verity-nodejs-24 builds alone are about 60 MiB.
-MAX_REPOSITORY_ARCHIVE_SIZE: Final = 256 * 1024 * 1024
 # Melange embeds expanded pipelines, not just the short source recipe.
 MAX_MELANGE_RECIPE_SIZE: Final = 1024 * 1024
 MELANGE_RECIPE: Final = ".melange.yaml"
@@ -45,6 +42,10 @@ DEFAULT_PAYLOAD_LIMITS: Final = PayloadLimits(MAX_MEMBER_SIZE, MAX_ENTRIES)
 # names the package. verity-nodejs-24 ships an 84 MiB node binary and about
 # 120 header files.
 PAYLOAD_LIMITS: Final = {"verity-nodejs-24": PayloadLimits(128 * 1024 * 1024, 512)}
+# The signed repository archive holds every package for every architecture. It
+# keeps the 64 MiB package bound plus room for one full package archive per
+# architecture of each package with raised payload limits: 192 MiB today.
+MAX_REPOSITORY_ARCHIVE_SIZE: Final = MAX_ARCHIVE_SIZE * (1 + len(ARCHITECTURES) * len(PAYLOAD_LIMITS))
 
 
 @dataclass(frozen=True, slots=True)
