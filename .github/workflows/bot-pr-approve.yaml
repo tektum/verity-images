@@ -44,6 +44,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       pull-requests: write
     steps:
