@@ -1,8 +1,8 @@
 package:
   name: verity-code-server
   version: "4.145.2"  # renovate: datasource=npm depName=code-server
-  epoch: 2  # cross-spawn 7.1.1 floor
-  description: code-server npm release with locked production dependencies and native modules built for Wolfi Node.js 24
+  epoch: 3  # Node.js 24.24.0 from verity-nodejs-24
+  description: code-server npm release with locked production dependencies and native modules built for Node.js 24
   copyright:
     - license: MIT
   dependencies:
@@ -10,7 +10,8 @@ package:
       - busybox
       - dumb-init
       # The npm release requires Node.js 24 (engines and postinstall check).
-      - nodejs-24
+      # Wolfi stopped publishing nodejs-24 after 24.22.3 (#4806).
+      - verity-nodejs-24
   resources:
     cpu: "8"
     memory: 16Gi
@@ -38,8 +39,10 @@ vars:
 environment:
   contents:
     repositories:
+      - https://tektum.github.io/verity-images/apk
       - https://packages.wolfi.dev/os
     keyring:
+      - packages/keys/verity-apk-2026.rsa.pub
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
       - bash
@@ -50,7 +53,7 @@ environment:
       - jq
       - krb5-dev
       - node-gyp
-      - nodejs-24
+      - verity-nodejs-24
       - npm
       - python3
       - wolfi-baselayout
