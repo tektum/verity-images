@@ -299,6 +299,13 @@
       "schedule": [
         "* 0-6 * * 1"
       ]
+    },
+    {
+      "description": "gitlab-runner-helper base-images-tag moves together with the gitlab-runner pin: the melange recipe guards that the tag matches the upstream runner pin, so Renovate must not bump it alone. Update both by hand.",
+      "matchDepNames": [
+        "gitlab-org/ci-cd/runner-tools/base-images"
+      ],
+      "enabled": false
     }
   ]
 }
