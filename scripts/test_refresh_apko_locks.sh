@@ -99,6 +99,19 @@ case "$*" in
   "pr list "*)
     printf '%s\n' "${PR_OPEN:-0}"
     ;;
+  "api --paginate repos/"*"/issues?"*)
+    [[ ! -f "$STATE/issues.fail" ]] || exit 1
+    [[ ! -f "$STATE/issues.tsv" ]] || cat "$STATE/issues.tsv"
+    ;;
+  "issue create "*)
+    while [[ $# -gt 0 ]]; do
+      if [[ "$1" == --body-file ]]; then
+        cat "$2" >>"$STATE/issue-bodies.md"
+      fi
+      shift
+    done
+    printf 'https://github.com/owner/repo/issues/9\n'
+    ;;
   "pr create "*)
     while [[ $# -gt 0 ]]; do
       if [[ "$1" == --body-file ]]; then
@@ -305,6 +318,63 @@ if grep -q 'images-alpha' "$GH_LOG"; then
   printf 'a failed lock still proposed a branch\n' >&2
   exit 1
 fi
+
+# A lock that cannot be resolved opens one main-failure issue for that image and starts the
+# agent on it, because an issue written with the workflow token raises no event.
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+refuses 1
+grep -Fq 'label create main-failure --repo owner/repo --force' "$GH_LOG"
+grep -Fq 'issue create --repo owner/repo --label main-failure --title Lock refresh failing: alpha --body-file' "$GH_LOG"
+grep -Fq 'workflow run agent.yaml --repo owner/repo --ref main -f issue=9' "$GH_LOG"
+grep -Fq '<!-- verity-lock-refresh:images/alpha -->' "$STATE/issue-bodies.md"
+grep -Fq 'unable to resolve images/alpha/apko.yaml' "$STATE/issue-bodies.md"
+if grep -q 'Lock refresh failing: beta' "$GH_LOG"; then
+  printf 'a healthy image got a failure issue\n' >&2
+  exit 1
+fi
+
+# A still-failing image updates its open issue instead of opening another or restarting the agent,
+# and an unrelated issue with a similar title is left alone.
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+printf '3\topen\tMain build failing: alpha\n7\topen\tLock refresh failing: alpha\n' >"$STATE/issues.tsv"
+refuses 1
+grep -Fq 'issue edit 7 --repo owner/repo --body-file' "$GH_LOG"
+if grep -Eq 'issue (create|reopen|close)|workflow run agent.yaml' "$GH_LOG"; then
+  printf 'a still-failing image duplicated or restarted its issue\n' >&2
+  exit 1
+fi
+
+# A failure after the issue was closed reopens the newest closed issue and restarts the agent.
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+printf '5\tclosed\tLock refresh failing: alpha\n6\tclosed\tLock refresh failing: alpha\n' >"$STATE/issues.tsv"
+refuses 1
+grep -Fq 'issue reopen 6 --repo owner/repo' "$GH_LOG"
+grep -Fq 'workflow run agent.yaml --repo owner/repo --ref main -f issue=6' "$GH_LOG"
+if grep -q 'issue create' "$GH_LOG"; then
+  printf 'a closed issue was duplicated\n' >&2
+  exit 1
+fi
+
+# The next successful lock of that image closes its issue, whether or not the lock changed;
+# healthy images with no issue, a closed issue, or another kind of issue are left alone.
+reset
+printf '3\topen\tMain build failing: beta\n7\topen\tLock refresh failing: alpha\n8\tclosed\tLock refresh failing: beta\n' >"$STATE/issues.tsv"
+refresh >"$work/output.txt"
+grep -Fq 'issue close 7 --repo owner/repo --reason completed' "$GH_LOG"
+[[ $(grep -c 'issue close' "$GH_LOG") -eq 1 ]]
+
+# Tracking is best effort: a failed issue lookup warns, never hides the lock failure, and does
+# not stop another image from being proposed.
+reset
+: >"$work/repo/images/alpha/apko.yaml.fail"
+printf '{\n  "beta": "refreshed"\n}\n' >"$work/repo/images/beta/apko.yaml.next"
+: >"$STATE/issues.fail"
+refuses 1
+grep -Fq '::warning title=Lock refresh issue::images/alpha: could not open or update its tracking issue.' "$work/output.txt"
+grep -Fq 'pr create --repo owner/repo --base main --head apko-lock/images-beta' "$GH_LOG"
 
 # Missing App authentication fails closed before any GitHub mutation.
 reset

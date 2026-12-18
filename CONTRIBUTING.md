@@ -636,6 +636,11 @@ Each controller run processes image contexts serially.
   current base. An identical branch whose pull request was closed gets a new pull
   request without rewriting the branch, and more than one open pull request for the
   branch fails the run instead of passing as a no-op.
+- An image whose lock cannot be resolved, such as a pin Wolfi no longer publishes, gets
+  one `main-failure` issue titled `Lock refresh failing: <image>`, opened or updated with
+  the apko error and dispatched to the maintenance agent. It is reopened if the failure
+  returns, and closed when that image next locks successfully. The title differs from
+  `Main build failing:`, so the daily build-failure job leaves these issues alone.
 - The workflow mints a short-lived GitHub App token with `contents: write` and
   `pull-requests: write`. The default workflow token is refused because a pull request
   it opens never starts the required `lint`, `build-gate`, and `apk-gate` checks. Without
