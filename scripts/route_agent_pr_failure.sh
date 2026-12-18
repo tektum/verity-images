@@ -37,6 +37,14 @@ case "$CONCLUSION" in
     newer=$(gh api "repos/${REPOSITORY}/actions/workflows/${WORKFLOW_ID}/runs?head_sha=${HEAD_SHA}&per_page=100" \
       --jq "[.workflow_runs[] | select(.id > ${RUN_ID})] | length")
     [[ "$newer" == 0 ]] || skip "a newer run on $HEAD_SHA replaced the cancelled run"
+    # A person who cancels a run (to free runners, say) is not a failed fix. GitHub marks each job
+    # that person cancelled with "The run was canceled by @login."; a timeout or lost runner is not.
+    jobs=$(gh api --paginate "repos/${REPOSITORY}/actions/runs/${RUN_ID}/jobs?per_page=100" \
+      --jq '.jobs[] | select(.conclusion == "cancelled") | .id')
+    for job in $jobs; do
+      messages=$(gh api "repos/${REPOSITORY}/check-runs/${job}/annotations" --jq '.[].message')
+      [[ "$messages" != *"canceled by @"* ]] || skip "a person cancelled run $RUN_ID"
+    done
     ;;
   *) skip "conclusion $CONCLUSION is not a failure" ;;
 esac

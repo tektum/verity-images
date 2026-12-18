@@ -5,8 +5,9 @@
 # Two classes pass, both written by tektum[bot] on a branch of this repository:
 #   renovate-apk/*      exact Wolfi APK pins and their regenerated APKO locks
 #   agent/issue-N-RUN   a maintenance agent fix inside one image, package or
-#                       patched directory, at most 200 changed lines, that
-#                       leaves the image's own tests alone
+#                       patched directory, at most 200 changed lines outside
+#                       generated apko.lock.json files, that leaves the image's
+#                       own tests alone
 # Everything else waits for a reviewer. This only decides who may approve: the
 # required checks, resolved threads and the merge queue still gate the merge.
 #
@@ -61,7 +62,9 @@ jq -ner --arg repository "$repository" --arg expected "$expected" \
     elif any($paths[]; test("/tests/")) then
       # The smoke test is what reviews an agent fix, and a change to tests alone builds nothing.
       refuse("an agent fix that changes an image test needs a reviewer")
-    elif $p.additions + $p.deletions > 200 then
+    elif ([$f[] | select(.filename | test("(?:^|/)(?:[a-z0-9-]+\\.)?apko\\.lock\\.json$") | not) |
+        .additions + .deletions] | add // 0) > 200 then
+      # A regenerated lock is churn, not review surface.
       refuse("an agent fix over 200 changed lines needs a reviewer")
     else $p.head.sha end
   else

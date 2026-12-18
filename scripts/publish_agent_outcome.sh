@@ -65,6 +65,14 @@ case "$outcome" in
     [[ -s "$out/changes.patch" ]] || fail "a fix needs a non-empty changes.patch"
     # A retry adds a commit to an existing pull request, so it has no body to write.
     [[ -n "$retry" || -n "$(field pr_body)" ]] || fail "a fix needs pr_body"
+    if [[ -z "$retry" ]]; then
+      # One agent pull request per issue: a failing one is revised by the retry, not duplicated.
+      open=$(gh api "repos/${repository}/pulls?state=open&per_page=100" --paginate \
+        --jq '.[] | select(.head.ref | startswith("agent/issue-'"$issue"'-")) | .number')
+      [[ -z "$open" ]] || fail "agent pull request #${open//$'\n'/, #} for issue ${issue} is still open"
+      # A bot pull request the agent built on must still be at the head the sweep pinned.
+      "$(dirname "$0")/check_bot_pr_pin.sh" > /dev/null
+    fi
     if [[ -n "$retry" ]]; then
       git fetch -q origin "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH"
       # PR_SHA is the head the agent worked on; a branch that moved since is not revised blind.

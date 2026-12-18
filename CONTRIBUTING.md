@@ -757,16 +757,24 @@ A Cargo image resolves fixable crate advisories with the shared
   runs never count, and a cancelled or timed out job is a failure.
 - `.github/workflows/bot-pr-failures.yaml` sweeps daily for red bot pull requests
   (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that a known
-  bot opened, whose commits are all GitHub-signed bot commits, and that failed
-  `lint`, `build-gate` or `apk-gate` at least six
-  hours ago with no check pending. Each gets one `Bot pull request failing: #N`
-  issue labelled `bot-pr-failure` and one maintenance agent run; the agent fixes on
-  `main` or opens a replacement pull request, and never pushes to the bot branch.
-  The issue closes when the bot pull request closes, merges or turns green, and a
-  merged replacement closes the bot pull request as superseded. The same sweep
-  restarts the agent on open `main-failure` issues, `blocked-upstream` issues
-  labelled `recheck-due`, and `bot-pr-failure` issues the agent never answered,
-  that had no agent run in 24 hours and have no open agent pull request. At most
+  bot opened, whose commits are all GitHub-signed bot commits, that are at least six
+  hours old, and whose head failed `lint`, `build-gate` or `apk-gate` (or never got
+  one of them) with no check pending. Only a pull request on which a bot enabled
+  auto-merge is handed over: Renovate leaves a major, literal-stream or
+  disabled-image bump without auto-merge, so it stays red for a person. Each gets
+  one `Bot pull request failing: #N` issue labelled `bot-pr-failure`, which pins the
+  head it checked, and one maintenance agent run; the agent fixes on `main` or opens
+  a replacement pull request built on that pinned head, and never pushes to the bot
+  branch. The agent gate and the publish step refuse a bot pull request that moved
+  or lost its auto-merge. The issue closes when the bot pull request closes, merges,
+  turns green or moves; a merged replacement whose body says `Supersedes #N` closes
+  the bot pull request, and any other merged agent fix labels a Renovate pull
+  request `rebase`. The same sweep restarts the agent on open bot-opened
+  `main-failure` issues, `blocked-upstream` issues labelled `recheck-due`, and
+  `bot-pr-failure` issues the agent never answered, that had no agent run in 24
+  hours, unless the latest answer names a `blocked-upstream` issue that is not due.
+  An issue whose agent pull request has been open for 24 hours, or with three agent
+  answers and no merged fix, goes to an owner (`needs-owner`) instead. At most
   five agent runs start per sweep.
 
 ## Recommended branch protection

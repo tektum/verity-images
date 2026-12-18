@@ -68,6 +68,7 @@ jobs:
             "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
             --jq '.[0].number')
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          printf 'pr-number=%s\n' "$PR_NUMBER" >> "$GITHUB_OUTPUT"
           gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" | jq 'flatten' > commits.json
@@ -80,8 +81,30 @@ jobs:
               --jq '.workflow_runs[]' >> runs.ndjson
           done < <(jq -r '.[:-1][].sha' commits.json)
           jq -s . runs.ndjson > runs.json
-          head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json runs.json)
-          printf 'head-sha=%s\npr-number=%s\n' "$head_sha" "$PR_NUMBER" >> "$GITHUB_OUTPUT"
+          if ! head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json runs.json 2> refusal.txt); then
+            cat refusal.txt >&2
+            # A head that moved has a newer run of its own; any other refusal waits for a person.
+            if grep -q 'title=Not approved::' refusal.txt && ! grep -q 'the head is not' refusal.txt; then
+              printf 'refused=true\n' >> "$GITHUB_OUTPUT"
+            fi
+            exit 1
+          fi
+          printf 'head-sha=%s\n' "$head_sha" >> "$GITHUB_OUTPUT"
+
+      # A refused bot pull request would otherwise sit open with nobody told.
+      - name: Hand a refused pull request to an owner
+        if: failure() && steps.validate.outputs.refused == 'true'
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          OWNER: ${{ vars.AUTOMATION_OWNER }}
+          PR_NUMBER: ${{ steps.validate.outputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${REPOSITORY}/issues/${PR_NUMBER}/labels" -f 'labels[]=needs-owner'
+          [[ -z "$OWNER" ]] ||
+            gh api --method POST "repos/${REPOSITORY}/issues/${PR_NUMBER}/assignees" -f "assignees[]=${OWNER}"
 
       - name: Approve
         shell: bash

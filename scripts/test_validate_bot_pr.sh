@@ -17,7 +17,7 @@ write() {
   } | '"${3:-.}" > "$work/pull.json"
   jq -n '[{sha: "abc123", parents: [{}], author: {login: "tektum[bot]"},
     commit: {author: {email: "1+tektum[bot]@users.noreply.github.com"}}}] | '"${4:-.}" > "$work/commits.json"
-  jq '[.[] | {filename: .}]' <<<"$2" > "$work/files.json"
+  jq '[.[] | if type == "string" then {filename: ., additions: 1, deletions: 1} else . end]' <<<"$2" > "$work/files.json"
   # Lint runs started by the bot for every commit, so earlier commits are proven pushes.
   jq '[.[] | {head_sha: .sha, event: "pull_request", actor: {login: "tektum[bot]"},
     triggering_actor: {login: "tektum[bot]"}}] | '"${5:-.}" "$work/commits.json" > "$work/runs.json"
@@ -99,10 +99,17 @@ write agent/issue-12-345 '["images/crane/melange.yaml","images/crane/tests/smoke
 refused 'an agent fix that edits the smoke test' 'changes an image test'
 write agent/issue-12-345 '["images/crane/tests/smoke.sh"]'
 refused 'an agent fix of tests alone' 'changes an image test'
-write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 51'
+crane() { printf '[{"filename":"images/crane/melange.yaml","additions":150,"deletions":%s}%s]' "$1" "${2:-}"; }
+write agent/issue-12-345 "$(crane 51)"
 refused 'a large agent fix' 'over 200 changed lines'
-write agent/issue-12-345 "$agent" '.additions = 150 | .deletions = 50'
+write agent/issue-12-345 "$(crane 50)"
 approved 'an agent fix at the size limit'
+# A regenerated APKO lock does not count toward the limit; the one-directory and test rules still hold.
+lock=',{"filename":"images/crane/apko.lock.json","additions":900,"deletions":700}'
+write agent/issue-12-345 "$(crane 50 "$lock")"
+approved 'an agent fix with a large regenerated lock'
+write agent/issue-12-345 "$(crane 50 "${lock/crane\/apko/buf/apko}")"
+refused 'a lock of another image' 'inside one image'
 
 write apko-lock/images-buf "$apk"
 refused 'a branch of another automation' 'not a trusted bot branch'
