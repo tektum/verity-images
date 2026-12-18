@@ -36,6 +36,7 @@ jobs:
     permissions:
       actions: write
       contents: write
+      issues: write
       pull-requests: write
     steps:
       - name: Check out trusted refresher
@@ -61,6 +62,7 @@ jobs:
         env:
           AUTOMERGE_WORKFLOW: apko-lock-automerge.yaml
           BASE_SHA: ${{ github.sha }}
+          CLOSE_RECOVERED_ISSUES: ${{ inputs.targets == '' }}
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

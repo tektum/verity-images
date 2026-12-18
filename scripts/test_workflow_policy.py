@@ -173,7 +173,7 @@ def check_lock_refresh_policy(build: str) -> None:
     job = refresh.split("\n  refresh:\n", maxsplit=1)[1]
     assert runner(job) == f"{RUNS_ON_PREFIX}refresh/runner=2cpu-linux-x64"
     assert "\n    timeout-minutes: 60\n" in job
-    assert "\n    permissions:\n      actions: write\n      contents: write\n      pull-requests: write\n    steps:\n" in job
+    assert "\n    permissions:\n      actions: write\n      contents: write\n      issues: write\n      pull-requests: write\n    steps:\n" in job
     assert (
         "    if: github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main'\n"
     ) in job
@@ -192,6 +192,7 @@ def check_lock_refresh_policy(build: str) -> None:
     proposal_step = job.split("\n      - name: Propose one lock refresh per changed image\n", maxsplit=1)[1]
     assert "          AUTOMERGE_WORKFLOW: apko-lock-automerge.yaml\n" in proposal_step
     assert "          GH_TOKEN: ${{ github.token }}\n" in proposal_step
+    assert "          CLOSE_RECOVERED_ISSUES: ${{ inputs.targets == '' }}\n" in proposal_step
     assert "actions/create-github-app-token" not in job
     assert "APKO_LOCK_REFRESH_TOKEN" not in refresh
     assert ".github/workflows/apko-lock-refresh.yaml" not in gen_matrix.GLOBAL_PATHS
