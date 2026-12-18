@@ -9,9 +9,11 @@ from pathlib import Path
 from typing import Final
 
 ARCHITECTURES: Final = frozenset({"x86_64", "aarch64"})
-MAX_ARCHIVE_SIZE: Final = 64 * 1024 * 1024
-MAX_MEMBER_SIZE: Final = 32 * 1024 * 1024
-MAX_ENTRIES: Final = 128
+# verity-nodejs-24 is the largest package: an 84 MiB node binary plus about
+# 120 header entries, so the repository archive grows past 64 MiB as well.
+MAX_ARCHIVE_SIZE: Final = 256 * 1024 * 1024
+MAX_MEMBER_SIZE: Final = 128 * 1024 * 1024
+MAX_ENTRIES: Final = 512
 MAX_ENTRY_SIZE: Final = MAX_MEMBER_SIZE
 # Melange embeds expanded pipelines, not just the short source recipe.
 MAX_MELANGE_RECIPE_SIZE: Final = 1024 * 1024

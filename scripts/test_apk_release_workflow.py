@@ -101,7 +101,7 @@ def main() -> None:
     assert "  merge_group:\n    types: [checks_requested]\n" in workflow
     assert "    branches: [main]\n" in workflow
     assert "python3 scripts/gen_apk_matrix.py" in matrix
-    assert "        options: [openssl-fips-provider, gosu, verity-restic-0.18]\n" in workflow
+    assert "        options: [openssl-fips-provider, gosu, verity-restic-0.18, verity-nodejs-24]\n" in workflow
     assert "PACKAGE: ${{ inputs.package }}" in matrix
     assert '[[ -f "packages/${PACKAGE}/melange.yaml" ]]' in matrix
     assert 'select(.package == $package)' in matrix

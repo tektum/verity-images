@@ -19,7 +19,7 @@ on:
         type: choice
       package:
         description: Package published in replacement mode.
-        options: [openssl-fips-provider, gosu, verity-restic-0.18]
+        options: [openssl-fips-provider, gosu, verity-restic-0.18, verity-nodejs-24]
         required: true
         type: choice
       source-sha:
