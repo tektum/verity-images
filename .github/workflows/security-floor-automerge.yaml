@@ -65,15 +65,23 @@ jobs:
               --jq '.[0].number')
           fi
           [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
-          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
-          head_sha=$(jq -er '.head.sha' pull.json)
-          gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json
-          gh api --paginate --slurp \
-            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
-            > file-pages.json
-          jq 'flatten' file-pages.json > files.json
-          python3 scripts/validate_security_floor_pr.py \
-            pull.json commit.json files.json "$GITHUB_OUTPUT"
+          # Renovate adds the security-floor labels in a call after it opens the
+          # PR, and no later Lint run follows a label change, so read again.
+          for attempt in 1 2 3 4; do
+            gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
+            head_sha=$(jq -er '.head.sha' pull.json)
+            gh api "repos/${REPOSITORY}/commits/${head_sha}" > commit.json
+            gh api --paginate --slurp \
+              "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" \
+              > file-pages.json
+            jq 'flatten' file-pages.json > files.json
+            if python3 scripts/validate_security_floor_pr.py \
+              pull.json commit.json files.json "$GITHUB_OUTPUT"; then
+              exit 0
+            fi
+            [[ "$attempt" -lt 4 ]] && sleep 20
+          done
+          exit 1
 
       - name: Mint Squawk approval token
         id: squawk
