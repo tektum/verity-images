@@ -40,7 +40,7 @@ dependency_block = re.compile(r"\n\[dependencies\.sqlx-mysql\]\n(?:[^\n]+\n)*?(?
 weak_feature = re.compile(r'^\s*"sqlx-mysql\?/[^"]*",?\s*$')
 direct_feature = re.compile(r'^\s*"sqlx-mysql",?\s*$')
 mysql_feature_reference = re.compile(r'^\s*"mysql",?\s*$')
-mysql_feature_block = re.compile(r"\nmysql = \[\n(?:[^\]]*\n)*?\]|\nmysql = \[[^\]]*\]")
+mysql_feature_block = re.compile(r"\nmysql = \[\n(?:[^\]\n]*\n)*?\]|\nmysql = \[[^\]]*\]")
 
 patched = {}
 for name in NAMES:
