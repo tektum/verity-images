@@ -61,9 +61,9 @@ def package_architecture_mismatch_fails() -> None:
     )
 
 
-def oversized(path: Path) -> None:
+def oversized(path: Path, limit: int = apk_archive.MAX_ARCHIVE_SIZE) -> None:
     with path.open("wb") as output:
-        output.truncate(apk_archive.MAX_ARCHIVE_SIZE + 1)
+        output.truncate(limit + 1)
 
 
 def bounded_read(action: Callable[[], None]) -> None:
@@ -88,7 +88,7 @@ def oversized_index_rejects_before_reading() -> None:
 def oversized_repository_archive_rejects_before_reading() -> None:
     with tempfile.TemporaryDirectory() as temporary:
         path = Path(temporary) / "repository.tar.zst"
-        oversized(path)
+        oversized(path, apk_archive.MAX_REPOSITORY_ARCHIVE_SIZE)
         bounded_read(lambda: validate_repository_state.validate_archive({"archive": {"root": "apk"}}, path))
 
 

@@ -340,6 +340,14 @@ def unit_tests() -> None:
     generic = signed_shape(unsigned_package("x86_64", generic_payload(), name="example-package", version="1.0.0-r1"))
     info = apk_repository_policy.validate_package(apk_archive.package_info(generic, "x86_64"))
     assert (info.name, info.version, info.epoch, info.architecture) == ("example-package", "1.0.0-r1", 1, "x86_64")
+    # Only verity-nodejs-24 may carry a payload past the default bounds.
+    node_binary = (entry("usr/bin/node", b"\0" * (apk_archive.MAX_MEMBER_SIZE + 1)),)
+    node_headers = tuple(entry(f"usr/include/node/h{index}.h", b"") for index in range(apk_archive.MAX_ENTRIES + 1))
+    for large in (node_binary, node_headers):
+        node = apk_archive.package_info(signed_shape(unsigned_package("x86_64", large, name="verity-nodejs-24", version="24.24.0-r0")), "x86_64")
+        assert node.name == "verity-nodejs-24"
+        rejects_package(signed_shape(unsigned_package("x86_64", large, name="example-package", version="1.0.0-r1")))
+    del node, node_binary
     disagreement = signed_shape(unsigned_package("x86_64", generic_payload(), name="example-package", version="1.0.0-r1", recipe_name="forged-package"))
     try:
         apk_archive.package_info(disagreement, "x86_64")
