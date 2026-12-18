@@ -44,6 +44,7 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
+      actions: read
       contents: read
       pull-requests: write
     steps:
@@ -72,7 +73,14 @@ jobs:
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" | jq 'flatten' > commits.json
           gh api --paginate --slurp \
             "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" | jq 'flatten' > files.json
-          head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json)
+          # Earlier commits are trusted only if tektum[bot] started their Lint run.
+          : > runs.ndjson
+          while read -r sha; do
+            gh api "repos/${REPOSITORY}/actions/workflows/lint.yaml/runs?head_sha=${sha}&per_page=100" \
+              --jq '.workflow_runs[]' >> runs.ndjson
+          done < <(jq -r '.[:-1][].sha' commits.json)
+          jq -s . runs.ndjson > runs.json
+          head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json runs.json)
           printf 'head-sha=%s\npr-number=%s\n' "$head_sha" "$PR_NUMBER" >> "$GITHUB_OUTPUT"
 
       - name: Approve
