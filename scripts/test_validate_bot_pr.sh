@@ -104,12 +104,9 @@ write agent/issue-12-345 "$(crane 51)"
 refused 'a large agent fix' 'over 200 changed lines'
 write agent/issue-12-345 "$(crane 50)"
 approved 'an agent fix at the size limit'
-# A regenerated APKO lock does not count toward the limit; the one-directory and test rules still hold.
-lock=',{"filename":"images/crane/apko.lock.json","additions":900,"deletions":700}'
-write agent/issue-12-345 "$(crane 50 "$lock")"
-approved 'an agent fix with a large regenerated lock'
-write agent/issue-12-345 "$(crane 50 "${lock/crane\/apko/buf/apko}")"
-refused 'a lock of another image' 'inside one image'
+# Lock lines count: nothing proves an agent's lock was regenerated rather than hand-written.
+write agent/issue-12-345 "$(crane 50 ',{"filename":"images/crane/apko.lock.json","additions":1,"deletions":0}')"
+refused 'a lock edit past the limit' 'over 200 changed lines'
 
 write apko-lock/images-buf "$apk"
 refused 'a branch of another automation' 'not a trusted bot branch'

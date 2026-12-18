@@ -165,10 +165,11 @@ jq 'map(.labels += [{name: "needs-owner"}])' "$DATA/issues.json" > "$DATA/x.json
 sweep
 [[ $(dispatches) -eq 0 ]] || fail "needs-owner issue dispatched again"
 jq 'map(.labels -= [{name: "needs-owner"}])' "$DATA/issues.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/issues.json"
-# Nor is one whose bot pull request lost its auto-merge: a person reviews it.
+# One whose bot pull request lost its auto-merge goes to an owner instead.
 printf '{"state":"open","merged_at":null,"head":{"sha":"sha7","ref":"apko-lock/images-demo"},"auto_merge":null}\n' > "$DATA/pr-7.json"
 sweep
 [[ $(dispatches) -eq 0 ]] || fail "ineligible bot pull request dispatched again"
+grep -Fxq 'issue edit 101 --repo owner/repo --add-label needs-owner' "$GH_LOG" || fail "ineligible bot pull request not handed to an owner"
 printf '{"state":"open","merged_at":null,"head":{"sha":"sha7","ref":"apko-lock/images-demo"},"auto_merge":%s}\n' "$eligible" > "$DATA/pr-7.json"
 
 # A green head closes the issue.
@@ -376,12 +377,16 @@ printf '[{"user":{"login":"tektum[bot]"},"body":"Pull request: https://github.co
   {"user":{"login":"tektum[bot]"},"body":"Rebuilding from main"},
   {"user":{"login":"github-actions[bot]"},"body":"The maintenance agent run failed"},
   {"user":{"login":"tektum[bot]"},"body":"Needs a shared change."}]\n' > "$DATA/comments-40.json"
-printf '{"number":31,"merged_at":null}\n' > "$DATA/pr-31.json"
-sweep
-[[ $(dispatches) -eq 0 ]] || fail "dispatched after three answers"
-grep -Fxq 'issue edit 40 --repo owner/repo --add-label needs-owner' "$GH_LOG" || fail "three answers not handed to an owner"
+# Only a merged agent pull request of this issue counts as its fix.
+for pr31 in '"merged_at":null,"head":{"ref":"agent/issue-40-1"}' '"merged_at":"2026-12-17T00:00:00Z","head":{"ref":"renovate/other"}'; do
+  printf '[%s]\n' "$(issue 40 main-failure)" > "$DATA/issues.json"
+  printf '{"number":31,%s}\n' "$pr31" > "$DATA/pr-31.json"
+  sweep
+  [[ $(dispatches) -eq 0 ]] || fail "dispatched after three answers"
+  grep -Fxq 'issue edit 40 --repo owner/repo --add-label needs-owner' "$GH_LOG" || fail "three answers not handed to an owner"
+done
 printf '[%s]\n' "$(issue 40 main-failure)" > "$DATA/issues.json"
-printf '{"number":31,"merged_at":"2026-12-17T00:00:00Z"}\n' > "$DATA/pr-31.json"
+printf '{"number":31,"merged_at":"2026-12-17T00:00:00Z","head":{"ref":"agent/issue-40-1"}}\n' > "$DATA/pr-31.json"
 sweep
 grep -Fq 'issue=40' "$GH_LOG" || fail "an issue with a merged fix was not dispatched"
 

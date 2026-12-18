@@ -99,6 +99,8 @@ case "$outcome" in
       printf 'pull request #%s closed before the push, so the retry publishes nothing\n' "$retry"
       exit 0
     fi
+    # The bot pull request may have moved while the patch was checked: pin it again right before the push.
+    [[ -n "$retry" ]] || "$(dirname "$0")/check_bot_pr_pin.sh" > /dev/null
     git push -q origin "$branch"
     if [[ -n "$retry" ]]; then
       # The commit is pushed: the comment below is only a notice, see the end of the script.

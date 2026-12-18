@@ -18,9 +18,12 @@ case "$1 $2" in
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
   "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
   "api repos/owner/repo/pulls?"*) jq -r "${@: -1}" <<<"${GH_OPEN_PULLS:-[]}" ;;
-  # GH_PULL is the bot pull request a bot-pr-failure issue names; otherwise only a state is read.
+  # GH_PULL is the bot pull request a bot-pr-failure issue names, GH_PULL_LATER what later reads
+  # see; otherwise only a state is read.
   "api repos/owner/repo/pulls/"*)
-    if [[ -n "${GH_PULL:-}" ]]; then jq -r "${@: -1}" <<<"$GH_PULL"; else printf '%s\n' "${GH_PR_STATE:-open}"; fi ;;
+    if [[ -n "${GH_PULL_LATER:-}" && -e "$GH_LOG.read" ]]; then jq -r "${@: -1}" <<<"$GH_PULL_LATER"
+    elif [[ -n "${GH_PULL:-}" ]]; then touch "$GH_LOG.read"; jq -r "${@: -1}" <<<"$GH_PULL"
+    else printf '%s\n' "${GH_PR_STATE:-open}"; fi ;;
   "api repos/owner/repo/issues/42")
     issue=${GH_ISSUE:-$(jq -n --arg t "${GH_TITLE:-Main build failing: demo-jre}" '{title: $t, labels: []}')}
     jq -r "${@: -1}" <<<"$issue" ;;
@@ -69,7 +72,7 @@ publish() {
   rm -rf "$work/repo"
   git clone -q --branch main "$work/remote.git" "$work/repo" 2>/dev/null
   : > "$GH_LOG"
-  rm -f "$GH_COMMENT"
+  rm -f "$GH_COMMENT" "$GH_LOG.read"
   (cd "$work/repo" && PATH="$work/bin:$PATH" "$root/scripts/publish_agent_outcome.sh" "$work/out" 2> "$work/stderr")
 }
 
@@ -115,6 +118,10 @@ git -C "$work/remote.git" branch -q -D agent/issue-42-1001
 GH_PULL=$(bot_pull "${pinned/0/f}" '{"enabled_by":{"login":"renovate[bot]"}}') \
   rejected "a bot pull request that moved" "moved from the pinned head"
 GH_PULL=$(bot_pull "$pinned" null) rejected "a major bump" "so a person reviews it"
+# A bot pull request that moves while the patch is checked is caught right before the push.
+GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  GH_PULL_LATER=$(bot_pull "${pinned/0/f}" '{"enabled_by":{"login":"renovate[bot]"}}') \
+  rejected "a bot pull request that moved during publish" "moved from the pinned head"
 GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"someone"}}') rejected "auto-merge a person enabled" "so a person reviews it"
 GH_ISSUE=${GH_ISSUE/github-actions/someone} GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
   rejected "a hand-made tracking issue" "not opened by the sweep"

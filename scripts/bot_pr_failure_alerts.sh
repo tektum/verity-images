@@ -134,7 +134,9 @@ while IFS=$'\t' read -r issue title needs_owner pinned; do
     result=$(checks "$sha")
     if [[ "$result" != green ]]; then
       # A failed dispatch or a run that died before an outcome leaves no answer: try again in step 3.
-      if [[ -z "$answers" && "$needs_owner" != true && "$eligible" == true ]]; then
+      if [[ "$needs_owner" != true && "$eligible" != true ]]; then
+        to_owner "$issue" "no bot enables auto-merge on pull request #${pr} any more, so a person reviews it"
+      elif [[ -z "$answers" && "$needs_owner" != true ]]; then
         unanswered+="${issue}"$'\n'
       fi
       continue
@@ -227,7 +229,8 @@ for issue in $stale; do
   if [[ "$rechecks" != *" ${issue} "* ]] && (($(jq length <<< "$answers") >= 3)); then
     merged=""
     for fix in $(jq -r '.[] | scan("Pull request: https://github.com/'"$repository"'/pull/([0-9]+)")[0]' <<< "$answers"); do
-      merged=$(gh api "repos/${repository}/pulls/${fix}" --jq 'select(.merged_at != null) | .number')
+      merged=$(gh api "repos/${repository}/pulls/${fix}" --jq \
+        'select(.merged_at != null and (.head.ref | startswith("agent/issue-'"$issue"'-"))) | .number')
       [[ -z "$merged" ]] || break
     done
     if [[ -z "$merged" ]]; then
