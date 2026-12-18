@@ -1,6 +1,6 @@
 package:
   name: verity-tempo
-  version: "3.1.1"  # renovate: datasource=github-releases depName=grafana/tempo versioning=semver
+  version: "3.1.2"  # renovate: datasource=github-releases depName=grafana/tempo versioning=semver
   epoch: 0
   description: Grafana Tempo distributed tracing backend
   copyright:
@@ -17,7 +17,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: 9db7df79d2af105a90d96484e6403e1fda0d011e
+  source-commit: 91520114b4bf77bb168c53c2e9f02ec4f3462035
   # CVE-2026-82458 and the other thrift advisories fixed in v0.25.0 are not in
   # the Go vulnerability or OSV module feeds that go/remediate reads.
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
