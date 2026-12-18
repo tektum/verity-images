@@ -1,7 +1,7 @@
 name: Maintenance agent
 
-# Runs one unattended Freehand agent session on one open main-failure or
-# blocked-upstream issue, in two jobs with different trust:
+# Runs one unattended Freehand agent session on one open main-failure,
+# blocked-upstream or bot-pr-failure issue, in two jobs with different trust:
 #
 #   agent    runs the model as a separate user with read-only repository access
 #            and no secret. Its model requests go through a local proxy that
@@ -23,8 +23,9 @@ name: Maintenance agent
 #
 # It starts in four ways:
 #   - a person opens or edits a labelled maintenance issue (the `issues` trigger);
-#   - main-failures.yaml and blocked-rechecks.yaml dispatch it for the issues they
-#     open or flag, because an issue written with GITHUB_TOKEN raises no event;
+#   - main-failures.yaml, blocked-rechecks.yaml and bot-pr-failures.yaml dispatch
+#     it for the issues they open, flag or find without a recent run, because an
+#     issue written with GITHUB_TOKEN raises no event;
 #   - a manual dispatch, where `model` and `publish: false` allow a side-by-side
 #     comparison of models on one issue without publishing anything;
 #   - a failed build of an agent pull request (the `workflow_run` trigger): the
@@ -56,10 +57,19 @@ on:
         description: Retry only; id of the failed run on that pull request head
         required: false
         type: string
+      rerun:
+        description: Retry only; set when a runner cancellation restarted this retry, so a second one escalates
+        required: false
+        type: boolean
+        default: false
   workflow_run:
     workflows: [Build images, Lint, Build APK repository]
     types: [completed]
     branches: ['agent/issue-*']
+# bot-pr-failures.yaml reads the issue number from this title to find issues without a recent run.
+run-name: >-
+  ${{ github.event_name == 'workflow_run' && 'Maintenance agent: route' ||
+  format('Maintenance agent: #{0}', inputs.issue || github.event.issue.number) }}
 permissions: {}
 
 # One run per issue at a time; a newer event waits for the running one.
@@ -91,7 +101,8 @@ jobs:
       (github.event_name == 'workflow_dispatch' ||
         (github.event.sender.type != 'Bot' &&
           (contains(github.event.issue.labels.*.name, 'main-failure') ||
-            contains(github.event.issue.labels.*.name, 'blocked-upstream')) &&
+            contains(github.event.issue.labels.*.name, 'blocked-upstream') ||
+            contains(github.event.issue.labels.*.name, 'bot-pr-failure')) &&
           !contains(github.event.issue.labels.*.name, 'needs-owner') &&
           (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
             contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
@@ -124,7 +135,7 @@ jobs:
           set -euo pipefail
           [[ "$ISSUE" =~ ^[1-9][0-9]*$ ]]
           gh issue view "$ISSUE" --repo "$REPOSITORY" --json state,labels --jq '
-            .state == "OPEN" and any(.labels[]; .name == "main-failure" or .name == "blocked-upstream")
+            .state == "OPEN" and any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure"))
           ' | grep -Fxq true
 
       # A retry names a pull request and the failed run. Anyone with write access
@@ -362,14 +373,49 @@ jobs:
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
+      actions: write
+      checks: read
       contents: read
     steps:
+      # A lost runner cancels the agent job with only "The operation was canceled.": the fix did
+      # not fail a second time, so the same retry starts once more. A job timeout, or a second
+      # runner cancellation, escalates.
+      - name: Restart a retry the runner cancelled
+        id: cause
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          AGENT_RESULT: ${{ needs.agent.result }}
+          PR: ${{ inputs.pr }}
+          FAILED_RUN: ${{ inputs.failed_run }}
+          RERUN: ${{ inputs.rerun }}
+        run: |
+          set -euo pipefail
+          infra=false
+          if [[ "$AGENT_RESULT" == cancelled && "$RERUN" != true ]]; then
+            job=$(gh api "repos/${REPOSITORY}/actions/runs/${GITHUB_RUN_ID}/attempts/${GITHUB_RUN_ATTEMPT}/jobs" \
+              --jq '.jobs[] | select(.name == "agent") | .id')
+            annotations=$(gh api "repos/${REPOSITORY}/check-runs/${job}/annotations" --jq '.[].message')
+            if [[ "$annotations" == *'The operation was canceled'* &&
+              "$annotations" != *'exceeded the maximum execution time'* ]]; then
+              # Only a started restart counts; if the dispatch fails, the cancellation escalates.
+              if gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
+                -f issue="$ISSUE" -f pr="$PR" -f failed_run="$FAILED_RUN" -f rerun=true; then
+                infra=true
+                printf '::warning::the runner cancelled the agent job; the retry of #%s starts once more\n' "$PR"
+              fi
+            fi
+          fi
+          printf 'infra=%s\n' "$infra" >> "$GITHUB_OUTPUT"
+
       - name: Check out repository
+        if: steps.cause.outputs.infra == 'false'
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           persist-credentials: false
 
       - name: Create publish token
+        if: steps.cause.outputs.infra == 'false'
         id: token
         uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
         with:
@@ -379,6 +425,7 @@ jobs:
           permission-pull-requests: write
 
       - name: Close the pull request and hand the issue to an owner
+        if: steps.cause.outputs.infra == 'false'
         env:
           GH_TOKEN: ${{ steps.token.outputs.token }}
           REPOSITORY: ${{ github.repository }}
@@ -427,6 +474,7 @@ jobs:
           RUN_ID: ${{ github.event.workflow_run.id }}
           RUN_EVENT: ${{ github.event.workflow_run.event }}
           CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          WORKFLOW_ID: ${{ github.event.workflow_run.workflow_id }}
         run: scripts/route_agent_pr_failure.sh
 
       - name: Start the retry
