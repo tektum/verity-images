@@ -416,7 +416,7 @@ def test_peer_digests(renovate: dict) -> None:
     assert peer_manager["versioningTemplate"] == "docker"
     # Comes after the images/** rule that disables every ordinary update type,
     # so it re-enables digest updates only; tag updates stay disabled.
-    assert renovate["packageRules"][6:] == [
+    assert renovate["packageRules"][6:-1] == [
         {
             "description": renovate["packageRules"][6]["description"],
             "matchDepTypes": ["test-peer"],
@@ -428,6 +428,10 @@ def test_peer_digests(renovate: dict) -> None:
             "schedule": ["* 0-6 * * 1"],
         }
     ]
+    # Last rule wins: base-images moves only with the gitlab-runner pin.
+    last = renovate["packageRules"][-1]
+    assert last["matchDepNames"] == ["gitlab-org/ci-cd/runner-tools/base-images"]
+    assert last["enabled"] is False
     pattern = re.compile(peer_manager["matchStrings"][0].replace("(?<", "(?P<"))
     digest = "sha256:" + "a" * 64
     for text, expected in (
