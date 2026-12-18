@@ -7,7 +7,9 @@ resolves the optional sqlx-mysql dependency into the graph that
 cargo-auditable records in the binary. sqlx-mysql 0.8.6 requires rsa 0.9,
 which carries GHSA-c38w-74pg-36hr (fixed in rsa 0.10.0).
 
-Patch copies of sqlx and sqlx-macros-core with the optional sqlx-mysql
+sqlx-macros-core repeats the same optional sqlx-mysql dependency and mysql
+feature mapping, so both crates are patched together to keep the resolved
+metadata graph free of the unused crate. Patch copies with the optional
 dependency and its feature references removed, then point the root
 Cargo.toml at them. Run from the checkout root after thrift-floor.py; the
 caller relocks the workspace afterwards.
