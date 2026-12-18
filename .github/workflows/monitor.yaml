@@ -35,7 +35,7 @@ env:
 jobs:
   snapshot:
     if: github.repository == 'tektum/verity-images'
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-snapshot/runner=1cpu-linux-x64
     timeout-minutes: 10
     outputs:
       full: ${{ steps.scope.outputs.full }}
@@ -167,7 +167,7 @@ jobs:
           } >> "$GITHUB_STEP_SUMMARY"
 
       - name: Upload code scanning results
-        uses: github/codeql-action/upload-sarif@915412ff23e8b7659517e607487dbeae018f2934  # v4.39.5
+        uses: github/codeql-action/upload-sarif@536ab0cf61cdc964bbc218ac93b5274e7c297b2c  # v4.39.7
         with:
           sarif_file: monitor/results.sarif
           category: verity-monitor-${{ matrix.shard }}
@@ -196,7 +196,7 @@ jobs:
       needs.snapshot.outputs.full == 'true' &&
       needs.snapshot.result == 'success' && needs.monitor.result == 'success'
     needs: [snapshot, monitor]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-dashboard/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
       actions: write
@@ -255,6 +255,8 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
+          # Only the daily scheduled run retries images with an open main-failure issue.
+          RETRY_FAILING: ${{ github.event_name == 'schedule' }}
         run: scripts/dispatch_vulnerability_rebuilds.sh image-dashboard.json
 
   health:
@@ -263,7 +265,7 @@ jobs:
       always() && github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
       (needs.snapshot.result != 'success' || needs.snapshot.outputs.full == 'true')
     needs: [snapshot, monitor, dashboard]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-health/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
       contents: read

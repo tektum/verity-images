@@ -19,10 +19,10 @@ concurrency:
 jobs:
   alert:
     if: github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main'
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-alert/runner=1cpu-linux-x64
     timeout-minutes: 30
     permissions:
-      actions: read
+      actions: write
       contents: read
       issues: write
     steps:

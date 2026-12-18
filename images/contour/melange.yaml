@@ -1,6 +1,7 @@
 package:
   name: verity-contour-1.33
-  version: "1.33.5"
+  # yamllint disable-line rule:line-length
+  version: "1.33.8"  # renovate: datasource=github-tags depName=projectcontour/contour versioning=regex:^(?<major>1)\.(?<minor>33)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 2  # Go remediation: drop test-only cert-manager
   description: Contour Kubernetes ingress controller
   copyright:
@@ -13,7 +14,7 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: 2713ad0e0ebd5d192a53803cef4c1c3a69692b1c
+  source-commit: 4de356a66eb923ba5f09fa7986cb5673eabb3b76
 
 environment:
   contents:

@@ -32,9 +32,12 @@ pipeline:
       [ "$#" -gt 0 ] || { printf 'error: no Go package patterns configured\n' >&2; exit 1; }
       tool_dir=$(mktemp -d)
       trap 'rm -rf "$tool_dir"' EXIT
-      GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
+      # The module proxy and checksum database often reset HTTP/2 streams
+      # (INTERNAL_ERROR) on these large tool graphs; HTTP/1.1 avoids it, as
+      # images/grafana and images/kubescape do. Checksums are still verified.
+      GODEBUG=http2client=0 GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
         go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
-      GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
+      GODEBUG=http2client=0 GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
         go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.5.1
       cat >"$tool_dir/remediate.py" <<'PYTHON'
       import json
@@ -52,7 +55,9 @@ pipeline:
       RESULT_EXIT_CODES = {0, 3}
       MESSAGE_TYPES = {"config", "progress", "SBOM", "osv", "finding"}
       MAX_OUTPUT_BYTES = 32 * 1024 * 1024
-      MAX_REMEDIATION_PASSES = 8
+      # Compatibility repairs move OpenTelemetry collector modules one minor per
+      # pass, so a fix ten minors ahead (tempo 3.1.1) needs more than 8 passes.
+      MAX_REMEDIATION_PASSES = 24
       MODULE = re.compile(r"^(?=.{1,255}$)[A-Za-z0-9][A-Za-z0-9._~-]*(?:/[A-Za-z0-9._~+-]+)+$")
       VERSION = re.compile(
           r"^v([0-9]+)\.([0-9]+)\.([0-9]+)"
@@ -503,26 +508,112 @@ pipeline:
           return True
 
 
+      def module_cache_root():
+          # GOMODCACHE holds every downloaded module; a go list error reports the
+          # importer's path under it. A workspace build is rare here and falls back
+          # to the GOPATH default.
+          configured = os.environ.get("GOMODCACHE")
+          if configured:
+              return configured.rstrip("/") + "/"
+          gopath = os.environ.get("GOPATH") or str(Path.home() / "go")
+          return gopath.rstrip("/") + "/pkg/mod/"
+
+
+      def unescape_module_path(value):
+          # A module cache stores an uppercase letter as "!x" (github.com/!azure),
+          # so the path on disk is not the module path the graph reports.
+          return re.sub(r"!(.)", lambda match: match.group(1).upper(), value)
+
+
+      def cached_module_path(file_path, cache_root):
+          if not file_path.startswith(cache_root):
+              return None
+          return unescape_module_path(file_path[len(cache_root):])
+
+
+      def candidate_drops_import(root, module, version, package, dependency):
+          # A go list error names the package a dependent imports and the
+          # dependency that dropped it. Stepping the dependent one minor at a
+          # time re-fails on every intermediate release that still imports the
+          # old path, so a candidate must no longer import it.
+          with tempfile.TemporaryDirectory(prefix="go-remediate-download-") as query_root:
+              raw = run_go(["go", "mod", "download", "-json", f"{module}@{version}"], query_root, capture=True)
+          try:
+              result = json.loads(raw)
+              directory = Path(result["Dir"]).resolve()
+          except (json.JSONDecodeError, KeyError, TypeError) as error:
+              raise RemediationError(f"invalid go mod download output: {module}@{version}") from error
+          relative = package.removeprefix(module).lstrip("/")
+          package_root = directory.joinpath(relative)
+          if not package_root.is_dir():
+              return True
+          needle = f'"{dependency}"'
+          return not any(
+              needle in path.read_text(encoding="utf-8", errors="replace")
+              for path in package_root.glob("*.go")
+              if not path.name.endswith("_test.go")
+          )
+
+
+      NEEDS_PACKAGE = re.compile(
+          r"^(?P<file>\S+?):\d+:\d+: module (?P<source>\S+) found \([^)]*\), "
+          r"but does not contain package (?P<package>\S+)$",
+          re.MULTILINE,
+      )
+
       def build_failure_updates(error, root, selected):
-          if not isinstance(error, CommandError) or error.arguments[:2] != ("go", "build"):
+          # Two shapes matter. A go build failure names the package it could not
+          # compile in a "# package" line. A go list -deps failure names the file
+          # that imports a package no selected module version provides, inside the
+          # module cache path, so the importer module is the one to move: raising
+          # the missing package's module cannot help when a later release of it
+          # dropped that package (pkg/ottl moved contexts/ottlprofile to
+          # contexts/xprofile/ottlprofile in v0.162.0).
+          if not isinstance(error, CommandError):
               return []
-          packages = sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE)))
+          command = error.arguments[:2]
           affected = {}
-          for package in packages:
-              owners = [
-                  module for module in selected
-                  if package == module or package.startswith(module + "/")
-              ]
-              if owners:
-                  module = max(owners, key=len)
-                  affected.setdefault(module, []).append(package)
+          if command == ("go", "build"):
+              for package in sorted(set(re.findall(r"^# ([^\s]+)$", error.output, re.MULTILINE))):
+                  owners = [
+                      module for module in selected
+                      if package == module or package.startswith(module + "/")
+                  ]
+                  if owners:
+                      affected.setdefault(max(owners, key=len), []).append(package)
+          elif command == ("go", "list"):
+              cache_root = module_cache_root()
+              for match in NEEDS_PACKAGE.finditer(error.output):
+                  cached = cached_module_path(match.group("file"), cache_root)
+                  if cached is None:
+                      continue
+                  module, separator, relative = cached.partition("@")
+                  if not separator or module not in selected:
+                      continue
+                  # relative is "v0.157.0/filterottl/filter.go": drop the version
+                  # and the file name, keeping the package directory.
+                  parts = relative.split("/")
+                  package_dir = "/".join(parts[1:-1])
+                  importer = f"{module}/{package_dir}" if package_dir else module
+                  entry = affected.setdefault(module, {"packages": [], "dropped": set()})
+                  entry["packages"].append(importer)
+                  entry["dropped"].add(match.group("package"))
           updates = []
-          for module, owned_packages in sorted(affected.items()):
+          for module, entry in sorted(affected.items()):
+              if isinstance(entry, list):
+                  owned_packages, dropped = entry, set()
+              else:
+                  owned_packages, dropped = entry["packages"], entry["dropped"]
               current = selected[module]
               candidate = next(
                   (
                       version for version in available_upgrades(root, module, current)
                       if candidate_contains_packages(root, module, version, owned_packages)
+                      and all(
+                          candidate_drops_import(root, module, version, package, dependency)
+                          for package in owned_packages
+                          for dependency in dropped
+                      )
                   ),
                   None,
               )
@@ -693,12 +784,20 @@ pipeline:
       def selected_modules(root, workspace=None):
           workspace_root = workspace.parent if workspace else root
           snapshots = language_snapshot(workspace_root, root, workspace)
+          selected_version = (
+              "{{ if and .Replace (eq .Replace.Path .Path) }}"
+              "{{ .Replace.Version }}"
+              "{{ else }}"
+              "{{ .Version }}"
+              "{{ end }}"
+          )
+          template = "{{.Path}} " + selected_version
           try:
               if workspace:
                   run_go(["go", "work", "sync"], workspace_root, workspace=workspace)
-                  command = ["go", "list", "-mod=readonly", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=readonly", "-m", "-f", template, "all"]
               else:
-                  command = ["go", "list", "-mod=mod", "-m", "-f", "{{.Path}} {{.Version}}", "all"]
+                  command = ["go", "list", "-mod=mod", "-m", "-f", template, "all"]
               output = run_go(command, root, capture=True, workspace=workspace)
           finally:
               restore_language_snapshot(snapshots)

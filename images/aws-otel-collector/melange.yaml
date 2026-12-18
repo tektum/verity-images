@@ -2,7 +2,7 @@ package:
   name: verity-aws-otel-collector
   # yamllint disable-line rule:line-length
   version: "0.51.0"  # renovate: datasource=github-releases depName=aws-observability/aws-otel-collector versioning=regex:^(?<major>0)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 0
+  epoch: 2  # Go remediation
   description: AWS Distro for OpenTelemetry (ADOT) Collector
   copyright:
     - license: Apache-2.0
@@ -29,6 +29,24 @@ vars:
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
   # yamllint disable-line rule:line-length
   configstreamconsumer-def-pin: v0.82.0  # renovate: datasource=go depName=github.com/DataDog/datadog-agent/comp/core/configstreamconsumer/def
+  # The collector core and contrib modules are one train: every contrib release
+  # requires the core release cut with it. Remediation's advisory fixes raise
+  # core to v0.164/v0.165 (configgrpc and confighttp v1.71.0, exporterhelper
+  # v0.164.0), while upstream ADOT pins the whole contrib set at v0.158.0.
+  # Contrib v0.158.0 does not compile against core v0.165.0, and repairing that
+  # one module at a time walks contrib a minor release per remediation pass, so
+  # it never converges inside the job limit. From v0.159.0 the vultr and
+  # ibmcloud/vpc detectors also moved to the OpenTelemetry SDK detectors, so
+  # internal/metadataproviders no longer ships the packages a v0.158.0
+  # resourcedetectionprocessor imports and `go mod tidy` cannot resolve at all.
+  # Raise every contrib module on the graph to the train that matches the fixed
+  # core before remediation runs, as upstream does for its own releases.
+  # yamllint disable-line rule:line-length
+  contrib-floor: v0.165.1  # renovate: datasource=go depName=github.com/open-telemetry/opentelemetry-collector-contrib/exporter/signalfxexporter
+  # contrib moved k8sattributesprocessor and pkg/ottl to a v1 module line, so
+  # they have no v0.165 release; v1.4.1 is the release cut with core v1.71.0.
+  # yamllint disable-line rule:line-length
+  contrib-stable-floor: v1.4.1  # renovate: datasource=go depName=github.com/open-telemetry/opentelemetry-collector-contrib/processor/k8sattributesprocessor
 
 environment:
   contents:
@@ -99,6 +117,28 @@ pipeline:
       done
       raise_floor go.opentelemetry.io/contrib/bridges/otelzap ${{vars.otelzap-floor}}
       raise_floor github.com/apache/thrift ${{vars.thrift-floor}}
+      # The collector is one train: raise every contrib module, including
+      # processor/resourcedetectionprocessor, in a single `go get` so MVS sees
+      # the target set at once. pkg/pdatautil has no release on the v0.165 line
+      # and is left behind; nothing on that line requires it any more.
+      targets=""
+      for module in $(sed -n \
+          's#^\t\(github.com/open-telemetry/opentelemetry-collector-contrib/[^ ]*\) v.*#\1#p' go.mod); do
+        case "$module" in
+          github.com/open-telemetry/opentelemetry-collector-contrib/pkg/pdatautil)
+            continue
+            ;;
+          github.com/open-telemetry/opentelemetry-collector-contrib/processor/k8sattributesprocessor | \
+            github.com/open-telemetry/opentelemetry-collector-contrib/pkg/ottl)
+            targets="$targets $module@${{vars.contrib-stable-floor}}"
+            ;;
+          *)
+            targets="$targets $module@${{vars.contrib-floor}}"
+            ;;
+        esac
+      done
+      # shellcheck disable=SC2086
+      go get $targets
       # Record checksums for packages the raised modules newly import, then vendor.
       go list -deps ./cmd/awscollector ./cmd/healthcheck >/dev/null
       go mod vendor

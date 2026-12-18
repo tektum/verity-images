@@ -58,14 +58,14 @@ def valid_state() -> None:
     assert validate(candidate).returncode == 0
     assert candidate["schemaVersion"] == 2
     assert candidate["release"] == {
-        "id": 451441982,
-        "tag": "apk-repo-v0016",
-        "targetCommit": "651999e0d9b84c43e7713589fd37ee90c971f5d6",
+        "id": 485278510,
+        "tag": "apk-repo-v0017",
+        "targetCommit": "6b35a7ec5cfb252194b4aff354871620b12fab8c",
         "immutable": True,
     }
-    assert candidate["asset"]["id"] == 767955682
-    assert candidate["asset"]["sha256"] == "sha256:cc2cad54c87cba278f2f18f1605aafb071524e685d4511d22337564d559aebd5"
-    assert candidate["archive"]["manifestSha256"] == "93d3dfd58631fffa76714fb695c28d33b648e236e010067d2bf43cca6761fa4c"
+    assert candidate["asset"]["id"] == 891883080
+    assert candidate["asset"]["sha256"] == "sha256:ee323f2d10c7e7a5415cd462174b9144d014b47f2beb27181f5bbd2e452e6ac3"
+    assert candidate["archive"]["manifestSha256"] == "9307b9114e61b92acca35967bc7dc888b7e8e1dffb6ef79026219658f4804630"
     assert candidate["key"] == {
         "path": "packages/keys/verity-apk-2026.rsa.pub",
         "fingerprint": "764c84bdcf9ca8530146da9976d4cac4b37ba961ad258d589e9a11fb05206698",
@@ -75,12 +75,12 @@ def valid_state() -> None:
         ("aarch64", "openssl-fips-provider", "3.1.2-r3", 3, "aarch64/openssl-fips-provider-3.1.2-r3.apk", "d3479205b01250d98c9e167d467f4af6f839bddf591ce453b5d6fca9b68c294a"),
         ("x86_64", "gosu", "1.19-r4", 4, "x86_64/gosu-1.19-r4.apk", "1ebd7bb179e51d8d048ca3ba7c326e9fcb2338ca203dbffff98edc31d26114cc"),
         ("aarch64", "gosu", "1.19-r4", 4, "aarch64/gosu-1.19-r4.apk", "89d2b28f8e7fe08f62bd81869cc641d7e2f978c73c8f5efddf54512652c25508"),
-        ("x86_64", "verity-restic-0.18", "0.18.1-r10", 10, "x86_64/verity-restic-0.18-0.18.1-r10.apk", "6cc76d7ff0bea2ba7c68e26229ab4cf014b38e861eed0e66eb9726b8592ba905"),
-        ("aarch64", "verity-restic-0.18", "0.18.1-r10", 10, "aarch64/verity-restic-0.18-0.18.1-r10.apk", "84a9eaa644da989ef4fbf0fc554f9f72cc340b2f3ae5d9c33db309eb9f1cd7b3"),
+        ("x86_64", "verity-restic-0.18", "0.18.1-r11", 11, "x86_64/verity-restic-0.18-0.18.1-r11.apk", "7ddc23e675c6c5cd35bcb5e2a54eede4611c9662515693d46544e756262c26a6"),
+        ("aarch64", "verity-restic-0.18", "0.18.1-r11", 11, "aarch64/verity-restic-0.18-0.18.1-r11.apk", "ac80928e87cfff8c88e8dacd75f32f5e23f0a6f0b3c86c692b93336564a5ff53"),
     }
     assert all(entry["origin"]["releaseTag"] == "apk-repo-v0002" for entry in candidate["packages"] if entry["name"] == "openssl-fips-provider")
     assert all(entry["origin"]["sourceCommit"] == "e8761441c6d211e03f48a1bb57af530bdaf547f8" for entry in candidate["packages"] if entry["name"] == "gosu")
-    assert all(entry["origin"]["sourceCommit"] == "651999e0d9b84c43e7713589fd37ee90c971f5d6" for entry in candidate["packages"] if entry["name"] == "verity-restic-0.18")
+    assert all(entry["origin"]["sourceCommit"] == "6b35a7ec5cfb252194b4aff354871620b12fab8c" for entry in candidate["packages"] if entry["name"] == "verity-restic-0.18")
 
 
 def v1_rollback_state_remains_valid() -> None:

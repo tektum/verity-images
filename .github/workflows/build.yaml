@@ -23,7 +23,7 @@ concurrency:
   group: >-
     build-images-${{ github.ref }}${{ github.event.inputs.image &&
     format('-{0}', github.event.inputs.image) || '' }}
-  cancel-in-progress: false
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
   APKO_VERSION: 1.2.31
@@ -41,7 +41,7 @@ env:
 
 jobs:
   matrix:
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-matrix/runner=1cpu-linux-x64/spot=false
     permissions:
       actions: read
       contents: read
@@ -127,7 +127,7 @@ jobs:
       fromJSON(needs.matrix.outputs.native).include[0] != null
     needs: matrix
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-native-arm64-${{ strategy.job-index }}/family=c8g.*+m8g.*/cpu=32/ram=64+128/image=ubuntu24-full-arm64/volume=100gb:gp3/extras=otel  # yamllint disable-line rule:line-length
-    timeout-minutes: 300
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -172,7 +172,7 @@ jobs:
       fromJSON(needs.matrix.outputs.images).include[0] != null
     needs: [matrix, native-arm64]
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-validate-${{ strategy.job-index }}/family=c8i.*+m8i.*/cpu=32/ram=64+128/image=ubuntu24-full-x64/volume=100gb:gp3/extras=otel  # yamllint disable-line rule:line-length
-    timeout-minutes: 300
+    timeout-minutes: 60
     permissions:
       contents: read
     strategy:
@@ -272,8 +272,8 @@ jobs:
       github.event_name != 'merge_group' &&
       fromJSON(needs.matrix.outputs.images).include[0] != null
     needs: matrix
-    runs-on: ubuntu-latest
-    timeout-minutes: 360
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-stall-guard/runner=1cpu-linux-x64/spot=false
+    timeout-minutes: 310
     permissions:
       actions: write
       contents: read
@@ -319,7 +319,7 @@ jobs:
   build-gate:
     if: always()
     needs: [matrix, native-arm64, validate, publish]
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-gate/runner=1cpu-linux-x64/spot=false
     permissions:
       contents: read
     timeout-minutes: 10
@@ -421,7 +421,7 @@ jobs:
       always() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
       needs.build-gate.result == 'failure'
     needs: build-gate
-    runs-on: ubuntu-latest
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-catalog-catch-up/runner=1cpu-linux-x64
     permissions:
       actions: write
       contents: read

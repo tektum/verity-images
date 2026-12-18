@@ -120,6 +120,115 @@ def test_job_level_outcomes() -> None:
     assert outcomes["loki"].run_id == 77 and outcomes["loki"].run_url.endswith("/77")
 
 
+def test_aborted_run_is_not_evidence() -> None:
+    when = NOW - timedelta(hours=1)
+    # The real shape of run 47543927885: the run was cancelled and these rows
+    # never started a step. They must not open or sustain an issue.
+    zero_step = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, A long descr...",
+                    "cancelled", when)
+    zero_step["steps"] = []
+    real_failure = publish("loki", "failure", when)
+    real_failure["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = [zero_step, real_failure]
+    for run_conclusion in ("cancelled", "success"):
+        outcomes = {item.image: item for item in alerts.run_outcomes(run(88, when, conclusion=run_conclusion), jobs)}
+        assert "yamllint" not in outcomes, run_conclusion
+        assert outcomes["loki"].succeeded is False
+    # A failed leg is evidence even with an empty step list: the conclusion is
+    # what the build reported. Dropping it would silence a real failure.
+    failed_empty = job("publish / publish (yamllint, CI/CD & GitOps, images/yamllint, x)", "failure", when)
+    failed_empty["steps"] = []
+    failed = {item.image: item for item in alerts.run_outcomes(run(93, when, conclusion="failure"), [failed_empty])}
+    assert failed["yamllint"].succeeded is False
+
+
+def test_started_work_still_counts_when_cancelled() -> None:
+    when = NOW - timedelta(hours=1)
+    # A leg that ran steps and was then cancelled is a real failure, not an abort.
+    stopped = publish("yamllint", "cancelled", when)
+    stopped["steps"] = [{"name": "build", "status": "completed"}, {"name": "publish", "status": "cancelled"}]
+    outcomes = [item.image for item in alerts.run_outcomes(run(89, when, conclusion="cancelled"), [stopped])]
+    assert outcomes == ["yamllint"]
+
+
+def test_aborted_images_helper() -> None:
+    when = NOW - timedelta(hours=1)
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    jobs = [never_started, started, job("matrix", "success", when)]
+    # Only the unstarted leg is an abort; loki ran steps, so it is real evidence.
+    assert alerts.aborted_image_jobs(run(90, when, conclusion="cancelled"), jobs) == {"maven"}
+    # A run that was not cancelled has no aborted legs at all.
+    assert alerts.aborted_image_jobs(run(91, when, conclusion="failure"), jobs) == set()
+
+
+def test_mixed_cancelled_run_closes_only_unstarted_image() -> None:
+    # Finding: aborted collection was gated on the whole run having no outcomes,
+    # so a cancelled run that started one leg and cancelled another left the
+    # unstarted image's issue open.
+    when = NOW - timedelta(hours=1)
+    started = publish("loki", "failure", when)
+    started["steps"] = [{"name": "build", "status": "completed"}]
+    never_started = job("publish / publish (maven, images/maven, x)", "cancelled", when)
+    never_started["steps"] = []
+    cancelled_run = run(90, when, conclusion="cancelled")
+    jobs = [started, never_started]
+    assert [item.image for item in alerts.run_outcomes(cancelled_run, jobs)] == ["loki"]
+    assert alerts.aborted_image_jobs(cancelled_run, jobs) == {"maven"}
+
+
+def test_recovered_image_is_not_closed_as_aborted() -> None:
+    # Finding: a None streak (the image recovered) was falsy, so a later
+    # close-aborted overwrote the normal recovery close. This drives main() so
+    # the production guard is what is tested, not a copy of it.
+    hours = lambda value: NOW - timedelta(hours=value)  # noqa: E731
+    runs = [{"workflow_runs": [
+        run(1, hours(6), conclusion="cancelled"),
+        run(2, hours(4)),
+    ]}]
+    aborted = job("publish / publish (maven, images/maven, x)", "cancelled", hours(6))
+    aborted["steps"] = []
+    recovered = publish("maven", "success", hours(4))
+    recovered["steps"] = [{"name": "build", "status": "completed"}]
+    jobs = {1: [aborted], 2: [recovered]}
+    issues = [[issue(21, "maven")]]
+
+    def fake_api(*arguments: str) -> object:
+        path = arguments[-1]
+        if "/actions/workflows/build.yaml/runs?" in path:
+            return runs
+        if match := re.search(r"/actions/runs/(\d+)/jobs\?filter=latest", path):
+            return [{"jobs": jobs[int(match.group(1))]}]
+        if "/issues?labels=main-failure&state=all" in path:
+            return issues
+        raise AssertionError(path)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return NOW
+
+    with (
+        patch.dict(alerts.os.environ, {"REPOSITORY": REPOSITORY}),
+        patch.object(alerts, "datetime", FrozenDatetime),
+        patch.object(alerts, "api", fake_api),
+        patch.object(alerts, "apply") as applied,
+    ):
+        alerts.main()
+    actions = applied.call_args.args[0]
+    # The recovery close is the only action; a close-aborted here would duplicate
+    # the comment and overwrite state_reason=completed with not_planned.
+    assert [(action.kind, action.image) for action in actions] == [("close", "maven")]
+
+
+def test_close_unsupported_issue_closes_on_abort() -> None:
+    # No surviving outcome for maven (its only run was aborted) but an open issue.
+    streaks = alerts.failure_streaks([])
+    assert alerts.plan(streaks, {"maven": issue(21, "maven")}, NOW) == []
+
+
 def test_threshold_and_age() -> None:
     two = [outcome("temporal", False, 6, 1), outcome("temporal", False, 3, 2)]
     streaks = alerts.failure_streaks(two)
@@ -200,22 +309,41 @@ def test_apply_calls() -> None:
         alerts.Action("close", "loki", 11),
     ]
     with patch.object(alerts.subprocess, "run") as runner:
-        runner.return_value = subprocess.CompletedProcess([], 0, stdout="{}", stderr="")
+        runner.return_value = subprocess.CompletedProcess([], 0, stdout='{"number": 7}', stderr="")
         alerts.apply(actions, REPOSITORY, latest)
     calls = [call.args[0] for call in runner.call_args_list]
     api = alerts.GH_API
+    agent = ["gh", "workflow", "run", "agent.yaml", "--repo", REPOSITORY, "--ref", "main", "-f"]
     assert calls[0][:6] == ["gh", "label", "create", "main-failure", "--repo", REPOSITORY]
     assert calls[1] == [api, f"repos/{REPOSITORY}/issues", "--method", "POST", "-f",
                         "title=Main build failing: temporal", "-f", "body=new body", "-f", "labels[]=main-failure"]
-    assert calls[2] == [api, f"repos/{REPOSITORY}/issues/12", "--method", "PATCH", "-f", "state=open",
+    # A new or reopened issue starts the maintenance agent; a daily update does not.
+    assert calls[2] == [*agent, "issue=7"]
+    assert calls[3] == [api, f"repos/{REPOSITORY}/issues/12", "--method", "PATCH", "-f", "state=open",
                         "-f", "body=reopen body"]
-    assert calls[3] == [api, f"repos/{REPOSITORY}/issues/13", "--method", "PATCH", "-f", "state=open",
+    assert calls[4] == [*agent, "issue=12"]
+    assert calls[5] == [api, f"repos/{REPOSITORY}/issues/13", "--method", "PATCH", "-f", "state=open",
                         "-f", "body=update body"]
-    assert calls[4][:4] == [api, f"repos/{REPOSITORY}/issues/11/comments", "--method", "POST"]
-    assert "/runs/99" in calls[4][5]
-    assert calls[5] == [api, f"repos/{REPOSITORY}/issues/11", "--method", "PATCH", "-f", "state=closed",
+    assert calls[6][:4] == [api, f"repos/{REPOSITORY}/issues/11/comments", "--method", "POST"]
+    assert "/runs/99" in calls[6][5]
+    assert calls[7] == [api, f"repos/{REPOSITORY}/issues/11", "--method", "PATCH", "-f", "state=closed",
                         "-f", "state_reason=completed"]
-    assert len(calls) == 6
+    assert len(calls) == 8
+
+
+def test_failed_dispatch_does_not_stop_alerts() -> None:
+    actions = [alerts.Action("reopen", "go-fips", 12, "body"), alerts.Action("update", "nats", 13, "body")]
+
+    def runner(command: list[str], **_: object) -> subprocess.CompletedProcess:
+        if command[:3] == ["gh", "workflow", "run"]:
+            raise subprocess.TimeoutExpired(command, 120)
+        seen.append(command[1])
+        return subprocess.CompletedProcess(command, 0, stdout="{}", stderr="")
+
+    seen: list[str] = []
+    with patch.object(alerts.subprocess, "run", side_effect=runner):
+        alerts.apply(actions, REPOSITORY, {})
+    assert seen == [f"repos/{REPOSITORY}/issues/12", f"repos/{REPOSITORY}/issues/13"]
 
 
 def test_main_wiring() -> None:
@@ -306,7 +434,7 @@ def test_workflow() -> None:
     for trigger in ("pull_request", "push:", "workflow_run", "merge_group"):
         assert trigger not in workflow, trigger
     assert "\npermissions: {}\n" in workflow
-    assert "    permissions:\n      actions: read\n      contents: read\n      issues: write\n    steps:" in workflow
+    assert "    permissions:\n      actions: write\n      contents: read\n      issues: write\n    steps:" in workflow
     assert "persist-credentials: false" in workflow
     assert "run: python3 scripts/main_failure_alerts.py" in workflow
 
@@ -319,6 +447,13 @@ def main() -> None:
     test_issue_dedupe()
     test_success_closes_issue()
     test_apply_calls()
+    test_failed_dispatch_does_not_stop_alerts()
+    test_aborted_run_is_not_evidence()
+    test_started_work_still_counts_when_cancelled()
+    test_aborted_images_helper()
+    test_mixed_cancelled_run_closes_only_unstarted_image()
+    test_recovered_image_is_not_closed_as_aborted()
+    test_close_unsupported_issue_closes_on_abort()
     test_main_wiring()
     test_job_names_stay_parseable()
     test_read_retries()

@@ -1,7 +1,7 @@
 package:
   name: grafana
-  version: "13.2.1"
-  epoch: 4  # thrift floor
+  version: "13.4.0"
+  epoch: 0
   description: The open and composable observability and data visualization platform.
   copyright:
     - license: AGPL-3.0-or-later
@@ -30,10 +30,9 @@ environment:
       - ca-certificates-bundle
       - coreutils
       - git
-      - go-1.26
+      - go-1.27
       - nodejs-22
       - python3
-      - yarn
   accounts:
     run-as: ""
     users:
@@ -64,7 +63,7 @@ pipeline:
     with:
       repository: https://github.com/grafana/grafana
       tag: v${{package.version}}
-      expected-commit: 56cd3e9288d8255fecebe5d05b48d191f50674b5
+      expected-commit: 4382f47d9e675888cc1d547a3c6dd559b255a358
   - uses: git-checkout
     with:
       repository: https://github.com/grafana/tempo
@@ -87,7 +86,8 @@ pipeline:
       sed -i \
         -e 's|promql_parser.ParseMetric(lbs)|promql_parser.NewParser(promql_parser.Options{}).ParseMetric(lbs)|' \
         third_party/loki/pkg/logql/syntax/parser.go
-      go mod edit -require=github.com/grafana/tempo@v2.10.3+incompatible
+      # Re-point tempo at the local checkout without requiring a specific version:
+      # forcing v2.10.3+incompatible goes through the module proxy, which rejects it.
       go mod edit -replace=github.com/grafana/tempo=./third_party/tempo
       go mod edit -replace=github.com/grafana/loki/v3=./third_party/loki
       go mod edit -dropreplace=github.com/prometheus/prometheus
@@ -107,12 +107,22 @@ pipeline:
     with:
       modroot: .
       packages: ./pkg/cmd/grafana
+  - uses: corepack/install
   - name: Build
     runs: |
       export NODE_OPTIONS="--max-old-space-size=8192"
-      yarn install --immutable
+      # corepack/install ends with "corepack pnpm install" and does not put pnpm
+      # on PATH for later commands. grafana's Makefile and build-frontend.sh call
+      # pnpm directly, so enable the Corepack shims first.
+      corepack enable
       make build
-      rm -rf third_party/loki third_party/tempo
+      # nx leaves its .nx cache with permissions melange cannot read when it
+      # saves workspace xattrs, which fails the package after a good build.
+      rm -rf .nx third_party/loki third_party/tempo
+      # build-frontend.sh stages the assembled frontend in a mktemp directory
+      # (mode 0700) and publishes it as dist/frontend. Melange archives the
+      # workspace later, so it must be readable.
+      chmod u+rwX,go+rX dist/frontend
   - name: Package
     runs: |
       install -d "${{targets.destdir}}/usr/bin"

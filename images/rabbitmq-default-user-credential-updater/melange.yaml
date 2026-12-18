@@ -2,7 +2,10 @@ package:
   name: verity-rabbitmq-default-user-credential-updater
   # yamllint disable-line rule:line-length
   version: "1.0.19"  # renovate: datasource=github-releases depName=rabbitmq/default-user-credential-updater versioning=regex:^(?<major>1)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 0
+  # r1 rebuilds the same upstream release with the golang.org/x/sys floor
+  # the remediated golang.org/x/net release requires, so go.sum carries the
+  # entries the readonly build needs (GO-2026-7051, GO-2026-7052).
+  epoch: 1
   description: Vault sidecar that rotates the RabbitMQ default user password
   copyright:
     - license: MPL-2.0
@@ -15,6 +18,7 @@ package:
 
 vars:
   source-commit: 67e1caa59355b89512724d5b05e287f1df565228
+  x-sys-floor: v0.50.0  # renovate: datasource=go depName=golang.org/x/sys
 
 environment:
   contents:
@@ -39,6 +43,25 @@ pipeline:
       repository: https://github.com/rabbitmq/default-user-credential-updater
       tag: v${{package.version}}
       expected-commit: ${{vars.source-commit}}
+
+  # The x/net release go/remediate selects for GO-2026-7051 and GO-2026-7052
+  # (v0.64.0) requires x/sys v0.50.0, but omnibump raises x/net alone and its
+  # validation passes without touching the dependency's own content hash in
+  # go.sum. The readonly build then fails with "missing go.sum entry for module
+  # providing package golang.org/x/sys/unix". Raise the floor first so the
+  # remediation below works against a consistent module graph.
+  - runs: |
+      current="$(go list -m -f '{{.Version}}' golang.org/x/sys)"
+      if awk -v have="$current" -v want=${{vars.x-sys-floor}} 'BEGIN {
+        split(substr(have, 2), h, /[.+-]/)
+        split(substr(want, 2), w, ".")
+        for (i = 1; i <= 3; i++) {
+          if (h[i] + 0 != w[i] + 0) exit (h[i] + 0 < w[i] + 0) ? 0 : 1
+        }
+        exit (have ~ /-/) ? 0 : 1
+      }'; then
+        GOTOOLCHAIN=local go get golang.org/x/sys@${{vars.x-sys-floor}}
+      fi
 
   - uses: go/remediate
     with:

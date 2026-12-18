@@ -1,7 +1,7 @@
 package:
   name: verity-dotnet-runtime-11
   # yamllint disable-line rule:line-length
-  version: "11.0.0"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
+  version: "11.0.1"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>11)\.(?<minor>0)\.(?<patch>\d+)$
   epoch: 0
   description: .NET 11 runtime from the pinned official Microsoft release archive.
   target-architecture:
@@ -42,11 +42,11 @@ pipeline:
       case "${{build.arch}}" in
         x86_64)
           rid=linux-x64
-          sha512=d0846e7ad4a6b07fe3fb7c033a381e6938ec16afbe0b7f7454ff2f9b58247cbbc35758cc785af424385c4572c801060cbd656a822ef624f4907d3cc10a16a080
+          sha512=9fab9a585caf3b67338603403e9ba766fa886da51b1bf6ddb73fab1a4d435defbee99f760405fc93f6c8f824a91c9e0f2d51d8c965db032eb3779e7923c5ae7d
           ;;
         aarch64)
           rid=linux-arm64
-          sha512=b624e647c72e8f62a0d186aa96aad1b113732e8c39f010be6f95ec026feb2633187e33f24c3af5168daaa1d9b4bb0bb9c396f6d172d18660b9673bb507fa9f45
+          sha512=a5fb1ed3d8410f58e1bc7612920db4c26be799e3908283a71218a17d782de1652d6f55da2e416208618e5f560126e8edf4b22980875226c46df51b2a164d6d95
           ;;
         *) echo "unsupported architecture ${{build.arch}}" >&2; exit 1 ;;
       esac

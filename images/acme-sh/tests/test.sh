@@ -50,8 +50,8 @@ docker run --rm --network none "$image" --set-default-ca --server letsencrypt >/
   || fail 'nonroot 65532 cannot write the default config home /acme.sh'
 
 # Offline key and CSR generation through the bundled openssl.
-acme --create-domain-key -d example.test --keylength ec-256 >/dev/null
-acme --create-csr -d example.test -d www.example.test --keylength ec-256 >/dev/null
+acme --create-domain-key -d example.test --keylength ec-384 >/dev/null
+acme --create-csr -d example.test -d www.example.test --keylength ec-384 >/dev/null
 key="$work/example.test_ecc/example.test.key"
 csr="$work/example.test_ecc/example.test.csr"
 test -s "$key" || fail 'domain key was not created'
@@ -62,7 +62,7 @@ details=$(docker run --rm --network none --user "$run_as" -v "$work:/acme.sh:ro"
 printf '%s\n' "$details" | grep -q 'verify OK' || fail "CSR signature does not verify: $details"
 printf '%s\n' "$details" | grep -q 'DNS:example.test, DNS:www.example.test' \
   || fail "CSR SANs missing: $details"
-printf '%s\n' "$details" | grep -q 'prime256v1' || fail "CSR key is not ec-256: $details"
+printf '%s\n' "$details" | grep -q 'secp384r1' || fail "CSR key is not ec-384: $details"
 
 # DNS API and deploy hooks ship with the client.
 docker run --rm --network none --entrypoint /bin/sh "$image" -c \

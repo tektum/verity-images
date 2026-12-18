@@ -1,7 +1,7 @@
 package:
   name: verity-spicedb
   # yamllint disable-line rule:line-length
-  version: "1.57.1"  # renovate: datasource=github-releases depName=authzed/spicedb versioning=regex:^(?<major>1)\.(?<minor>57)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "1.57.2"  # renovate: datasource=github-releases depName=authzed/spicedb versioning=regex:^(?<major>1)\.(?<minor>57)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Open source, Google Zanzibar-inspired fine-grained permissions database
   copyright:
@@ -18,7 +18,7 @@ package:
     memory: 2Gi
 
 vars:
-  source-commit: 7074da7242e5aedfeb4586d93a403eca45388ada
+  source-commit: 81a70889973789b3fd90479f88bf35591a41807d
 
 environment:
   contents:

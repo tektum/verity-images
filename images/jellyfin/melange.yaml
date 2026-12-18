@@ -48,7 +48,7 @@ vars:
   # same release stream and checksums as images/aspnet-runtime/10. Wolfi
   # stopped publishing dotnet-10 at 10.0.114.
   # yamllint disable-line rule:line-length
-  dotnet-runtime-version: "10.0.15"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  dotnet-runtime-version: "10.0.16"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
 
 environment:
   contents:
@@ -226,11 +226,11 @@ pipeline:
       case "${{build.arch}}" in
         x86_64)
           rid=linux-x64
-          sha512=704751c6d671b720935a18849e8f10cdb6938549e9cf25493050ebc838a95eb5cb1caa9936d2edae3b85c5975778ed926e9b736e3a2582d861411babba3229c3
+          sha512=83b3fb5c730d118e3dfc23b3ec3bc52b3340bf793a73ed16c1e4d15fc8baf85ebe4b4d52f5ca2dc542dda67a55c060bc8911204ba2f3217d4b644b966cf1aa72
           ;;
         aarch64)
           rid=linux-arm64
-          sha512=1d82a6822871c0e750d2d3d3b9b27657d24a2083eb999c2f78b39b0cd10862178cb2c6d21f941579cd521baf5738a78d3378e5754c5895a93d7546135eb40ec6
+          sha512=8f7b6d3350e9c7387fa55dc8deb19c8a797462714d38343f016ef6c388cc78c38bc9fc5dfa5e317f2098dcd968a43dd1792dfdcdf25d29bd1587e6b1fbd3d0f6
           ;;
         *) echo "unsupported architecture ${{build.arch}}" >&2; exit 1 ;;
       esac

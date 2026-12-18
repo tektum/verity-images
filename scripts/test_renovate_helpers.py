@@ -268,8 +268,8 @@ def test_renovate_configuration() -> None:
     # enabled/automerge/labels win for depType source. Their recipe lists are
     # derived from metadata.yaml stream widths in
     # scripts/test_melange_source_pins.py.
-    source_rules = renovate["packageRules"][3:7]
-    source_base, major_streams, patch_automerge, minor_automerge = source_rules
+    source_rules = renovate["packageRules"][3:6]
+    source_base, major_streams, automerge_rule = source_rules
     assert all(rule["matchDepTypes"] == ["source"] for rule in source_rules)
     assert {key: value for key, value in source_base.items() if key != "description"} == {
         "matchDepTypes": ["source"],
@@ -289,24 +289,19 @@ def test_renovate_configuration() -> None:
     # Pre-lookup rule (no update type): only switches minor/patch splitting.
     assert set(major_streams) == {"description", "matchDepTypes", "matchFileNames", "separateMinorPatch"}
     assert major_streams["separateMinorPatch"] is False
-    # Only patch, and minor for major-version streams, may automerge; major
-    # updates always fall back to the base rule's automerge=false.
-    in_stream_labels = ["source-update", "in-stream", "review-required"]
-    for rule, update_types in ((patch_automerge, ["patch"]), (minor_automerge, ["minor"])):
-        assert set(rule) == {
-            "description",
-            "matchDepTypes",
-            "matchUpdateTypes",
-            "matchFileNames",
-            "automerge",
-            "labels",
-        }
-        assert rule["matchUpdateTypes"] == update_types
-        assert rule["automerge"] is True
-        assert rule["labels"] == in_stream_labels
-    assert patch_automerge["matchFileNames"][0] == "images/**"
-    assert all(name.startswith("!images/") for name in patch_automerge["matchFileNames"][1:])
-    assert minor_automerge["matchFileNames"] == major_streams["matchFileNames"]
+    # Minor and patch may automerge, even when they move the published stream;
+    # major updates always fall back to the base rule's automerge=false.
+    assert set(automerge_rule) == {
+        "description",
+        "matchDepTypes",
+        "matchUpdateTypes",
+        "matchFileNames",
+        "automerge",
+    }
+    assert automerge_rule["matchUpdateTypes"] == ["minor", "patch"]
+    assert automerge_rule["automerge"] is True
+    assert automerge_rule["matchFileNames"][0] == "images/**"
+    assert all(name.startswith("!images/") for name in automerge_rule["matchFileNames"][1:])
     # packages/** would otherwise also match packages/repository-state.json,
     # silently disabling the apk-repo-state release manager's own
     # automerge=false/review-required rule above (Renovate's negative-match
@@ -421,9 +416,9 @@ def test_peer_digests(renovate: dict) -> None:
     assert peer_manager["versioningTemplate"] == "docker"
     # Comes after the images/** rule that disables every ordinary update type,
     # so it re-enables digest updates only; tag updates stay disabled.
-    assert renovate["packageRules"][7:] == [
+    assert renovate["packageRules"][6:-1] == [
         {
-            "description": renovate["packageRules"][7]["description"],
+            "description": renovate["packageRules"][6]["description"],
             "matchDepTypes": ["test-peer"],
             "matchUpdateTypes": ["digest"],
             "enabled": True,
@@ -433,6 +428,10 @@ def test_peer_digests(renovate: dict) -> None:
             "schedule": ["* 0-6 * * 1"],
         }
     ]
+    # Last rule wins: base-images moves only with the gitlab-runner pin.
+    last = renovate["packageRules"][-1]
+    assert last["matchDepNames"] == ["gitlab-org/ci-cd/runner-tools/base-images"]
+    assert last["enabled"] is False
     pattern = re.compile(peer_manager["matchStrings"][0].replace("(?<", "(?P<"))
     digest = "sha256:" + "a" * 64
     for text, expected in (

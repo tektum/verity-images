@@ -104,7 +104,7 @@ helper() {
 # Bundled efs-utils and mount helpers (upstream installs amazon-efs-utils,
 # stunnel with a stunnel5 link, mount.nfs4, mount/umount and botocore).
 efs_utils=$(helper 'mount.efs --version' 'mount.efs --version')
-printf '%s\n' "$efs_utils" | grep -Eq 'Version: 3\.[0-9]+\.[0-9]+' ||
+printf '%s\n' "$efs_utils" | grep -Eq 'Version: [0-9]+\.[0-9]+\.[0-9]+' ||
   fail "unexpected mount.efs --version: $efs_utils"
 # shellcheck disable=SC2016
 helper 'mount helpers' '

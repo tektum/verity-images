@@ -1,7 +1,7 @@
 package:
   name: verity-dotnet-runtime-10
   # yamllint disable-line rule:line-length
-  version: "10.0.15"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  version: "10.0.16"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
   epoch: 0
   description: .NET 10 runtime from the pinned official Microsoft release archive.
   target-architecture:
@@ -42,11 +42,11 @@ pipeline:
       case "${{build.arch}}" in
         x86_64)
           rid=linux-x64
-          sha512=a90177d75bc891f71aa814dde3bcf76a356f5a506824669f1891754457954a3d13b72f3ca04c98fa0fe588514a5a781f8a87b17930ee802105c14f9edb28318a
+          sha512=b4cd850a1a2e35254220372ee825feca202df3f51d869c14e7b98ea348ee125c3bbc4f6fa41270f73041d3a167cac2010f148aa2e3070c7791eeb75ad706265d
           ;;
         aarch64)
           rid=linux-arm64
-          sha512=e2e8b907d9eb6c239cccf5c1fe67fd9a72c56fddccedca9ba41c8a53ff034293b335fdd9f7ab504f09bf7b3f165e0d14e34fc9ea1f06cc0e86d0dfb06d274b6a
+          sha512=b49e0acb2ec8c0c0d47b10d7aaef4d400f3bf621823bf3522e589fa3ffe2afd2728a1b8405ef5bc2df6ff5d04ec77389878bc0c0e351d2fe07bfac6e1b8895c7
           ;;
         *) echo "unsupported architecture ${{build.arch}}" >&2; exit 1 ;;
       esac

@@ -447,14 +447,14 @@ def test_repository(manager: dict) -> tuple[int, int]:
 
 
 def stream_class(path: Path) -> str:
-    """How far an in-stream source bump may go before it moves the published stream.
+    """Whether a recipe's minor and patch source bumps may automerge.
 
     gen_matrix publishes the melange version truncated to the width of
     metadata.yaml `versions:`, so `[2]` keeps every 2.x release in the 2 stream
-    ("major"), `[1.11]` keeps only 1.11.x ("minor"), and a full version such as
-    `[0.27.4]` changes stream on every release. That, a literal or
-    vars.upstream-version channel, or a disabled image the build gate skips is
-    "manual": no source bump may automerge.
+    ("major"); a wider numeric channel such as `[1.11]` or `[0.27.4]` moves
+    stream on some or all releases ("minor"). Both automerge inside their major
+    version. A literal or vars.upstream-version channel, or a disabled image the
+    build gate skips, is "manual": no source bump may automerge.
     """
     metadata_path = path.parent / "metadata.yaml"
     relative = path.relative_to(ROOT).as_posix()
@@ -467,15 +467,14 @@ def stream_class(path: Path) -> str:
     version = str(metadata.versions[0])
     if not gen_matrix.NUMERIC_VERSION.fullmatch(version):
         return "manual"
-    return {1: "major", 2: "minor"}.get(len(version.split(".")), "manual")
+    return "minor" if "." in version else "major"
 
 
 def test_stream_rules(manager: dict) -> dict[str, int]:
     rules = [rule for rule in json.loads(RENOVATE.read_text(encoding="utf-8"))["packageRules"]
              if rule.get("matchDepTypes") == ["source"]]
     major_streams = next(rule for rule in rules if rule.get("separateMinorPatch") is False)
-    patch_rule = next(rule for rule in rules if rule.get("matchUpdateTypes") == ["patch"])
-    minor_rule = next(rule for rule in rules if rule.get("matchUpdateTypes") == ["minor"])
+    automerge_rule = next(rule for rule in rules if rule.get("matchUpdateTypes") == ["minor", "patch"])
     assert not any("major" in rule.get("matchUpdateTypes", []) and rule.get("automerge") for rule in rules), (
         "major source updates must never automerge"
     )
@@ -493,14 +492,13 @@ def test_stream_rules(manager: dict) -> dict[str, int]:
         "renovate.json major-version stream list must equal the source recipes whose metadata.yaml "
         f"versions has one component and that are enabled: {expected_major}"
     )
-    assert minor_rule["matchFileNames"] == expected_major
-    # Only images/** can automerge a patch; manual recipes there are excluded by name.
-    expected_patch = ["images/**"] + sorted(
+    # Only images/** can automerge; manual recipes there are excluded by name.
+    expected_automerge = ["images/**"] + sorted(
         f"!{relative}" for relative in classes["manual"] if relative.startswith("images/")
     )
-    assert patch_rule["matchFileNames"] == expected_patch, (
-        "renovate.json in-stream patch exclusions must equal the enabled-image source recipes that "
-        f"cannot take an automatic bump: {expected_patch[1:]}"
+    assert automerge_rule["matchFileNames"] == expected_automerge, (
+        "renovate.json automerge exclusions must equal the image source recipes that "
+        f"cannot take an automatic bump: {expected_automerge[1:]}"
     )
     return {name: len(paths) for name, paths in classes.items()}
 

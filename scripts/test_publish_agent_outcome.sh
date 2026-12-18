@@ -1,0 +1,290 @@
+#!/bin/bash
+set -euo pipefail
+
+root=$(cd "$(dirname "$0")/.." && pwd)
+work=$(mktemp -d)
+trap 'rm -rf "$work"' EXIT
+mkdir "$work/bin" "$work/out"
+
+cat > "$work/bin/gh" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+# Only writes are logged: `gh api` is used for reads alone.
+[[ "$1" == api ]] || printf '%s\n' "$*" >> "$GH_LOG"
+[[ "$1 $2" != "${GH_FAIL:-}" ]] || exit 1
+case "$1 $2" in
+  "pr create") printf 'https://example.test/pull/7\n' ;;
+  "issue create") printf 'https://example.test/issues/9\n' ;;
+  "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
+  "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
+  "api repos/owner/repo/pulls/"*) printf '%s\n' "${GH_PR_STATE:-open}" ;;
+  "api repos/"*) printf '%s\n' "${GH_TITLE:-Main build failing: demo-jre}" ;;
+  "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
+  "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
+esac
+EOF
+# The build matrix: one image with a flavor, and one image with two version directories.
+cat > "$work/bin/python3" <<'EOF'
+#!/bin/bash
+[[ "$1" == */gen_matrix.py && "$2" == --all ]] || exit 1
+printf '%s\n' '{"include":[
+  {"build_name":"demo","name":"demo","tag_version":"25"},
+  {"build_name":"demo-jre","name":"demo","tag_version":"25-jre"},
+  {"build_name":"multi","name":"multi","tag_version":"1"},
+  {"build_name":"multi","name":"multi","tag_version":"2"}]}'
+EOF
+chmod +x "$work/bin/gh" "$work/bin/python3"
+
+export GH_LOG="$work/gh.log" GH_COMMENT="$work/comment.md"
+export REPOSITORY=owner/repo ISSUE=42 RUN_ID=1001
+export GIT_AUTHOR_NAME=test GIT_AUTHOR_EMAIL=test@example.test
+export GIT_COMMITTER_NAME=test GIT_COMMITTER_EMAIL=test@example.test
+
+# Each case starts from a fresh clone of a remote that holds one image and one script.
+git init -q --bare "$work/remote.git"
+git init -q "$work/seed"
+(
+  cd "$work/seed"
+  mkdir -p images/demo scripts
+  printf 'version: 1\n' > images/demo/melange.yaml
+  printf 'echo ok\n' > scripts/tool.sh
+  git add -A
+  git commit -q -m seed
+  git push -q "$work/remote.git" HEAD:main
+)
+
+# patch NAME COMMAND...: record the diff COMMAND makes in a scratch clone of PATCH_BASE (default main).
+patch() {
+  rm -rf "$work/edit"
+  git clone -q --branch "${PATCH_BASE:-main}" "$work/remote.git" "$work/edit" 2>/dev/null
+  (cd "$work/edit" && "${@:2}" && git add -A && git diff --cached --binary) > "$work/$1.patch"
+}
+
+publish() {
+  rm -rf "$work/repo"
+  git clone -q --branch main "$work/remote.git" "$work/repo" 2>/dev/null
+  : > "$GH_LOG"
+  rm -f "$GH_COMMENT"
+  (cd "$work/repo" && PATH="$work/bin:$PATH" "$root/scripts/publish_agent_outcome.sh" "$work/out" 2> "$work/stderr")
+}
+
+rejected() {
+  if publish; then
+    printf 'accepted: %s\n' "$1" >&2
+    exit 1
+  fi
+  grep -Fq "$2" "$work/stderr"
+  # A rejected outcome writes nothing: no branch, pull request, issue, label or comment.
+  [[ ! -s "$GH_LOG" ]]
+  [[ -z $(git -C "$work/remote.git" branch --list 'agent/*') ]]
+}
+
+fix='{"outcome":"fix","comment":"Bumped demo.","pr_title":"fix(demo): bump to 2","pr_body":"## Problem\nold"}'
+
+# An image-local fix becomes one commit on an agent branch and a pull request with auto-merge.
+patch good sed -i 's/1/2/' images/demo/melange.yaml
+cp "$work/good.patch" "$work/out/changes.patch"
+printf '%s\n' "$fix" > "$work/out/outcome.json"
+publish
+[[ $(git -C "$work/remote.git" log -1 --format=%s agent/issue-42-1001) == "fix(demo): bump to 2" ]]
+[[ $(git -C "$work/remote.git" show agent/issue-42-1001:images/demo/melange.yaml) == "version: 2" ]]
+grep -Fq 'pr create --repo owner/repo --head agent/issue-42-1001 --title fix(demo): bump to 2' "$GH_LOG"
+grep -Fxq 'pr merge https://example.test/pull/7 --auto' "$GH_LOG"
+grep -Fq 'Pull request: https://example.test/pull/7' "$GH_COMMENT"
+git -C "$work/remote.git" branch -q -D agent/issue-42-1001
+
+# A patch that touches a shared file is refused, also when a rename moves it in or out.
+patch shared sed -i 's/ok/pwned/' scripts/tool.sh
+cp "$work/shared.patch" "$work/out/changes.patch"
+rejected "shared file" "outside images/, packages/ and patched/: scripts/tool.sh"
+patch moved git mv scripts/tool.sh images/demo/tool.sh
+cp "$work/moved.patch" "$work/out/changes.patch"
+rejected "rename out of scripts/" "outside images/, packages/ and patched/: scripts/tool.sh"
+patch link ln -s /etc/passwd images/demo/link
+cp "$work/link.patch" "$work/out/changes.patch"
+rejected "symbolic link" "adds a symbolic link"
+
+# The title must be a one-line semantic subject, and the outcome a known one.
+cp "$work/good.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "update stuff"' <<<"$fix" > "$work/out/outcome.json"
+rejected "free-form title" "semantic commit subject"
+jq -c '.pr_title = "fix(demo): a\nb"' <<<"$fix" > "$work/out/outcome.json"
+rejected "two-line title" "semantic commit subject"
+printf '%s\n' '{"outcome":"merge","comment":"x"}' > "$work/out/outcome.json"
+rejected "unknown outcome" "outcome fix, blocked, owner, pending or rebuild"
+jq -c 'del(.pr_body)' <<<"$fix" > "$work/out/outcome.json"
+rejected "first-run fix without a body" "a fix needs pr_body"
+
+# A blocked outcome needs a recheck date, then opens one labelled issue.
+blocked='{"outcome":"blocked","comment":"Waits on upstream.","blocked_title":"Blocked upstream: demo needs foo 2","blocked_body":"cause\n<!-- recheck-after: 2026-12-20 -->"}'
+jq -c '.blocked_body = "cause"' <<<"$blocked" > "$work/out/outcome.json"
+rejected "blocked without a date" "recheck-after"
+printf '%s\n' "$blocked" > "$work/out/outcome.json"
+publish
+grep -Fq 'issue create --repo owner/repo --label blocked-upstream --title Blocked upstream: demo needs foo 2' "$GH_LOG"
+grep -Fq 'Blocked upstream: https://example.test/issues/9' "$GH_COMMENT"
+
+# It updates an existing issue only when that issue is an open blocked-upstream one.
+jq -c '.blocked_issue = 77' <<<"$blocked" > "$work/out/outcome.json"
+publish
+grep -Eq '^issue edit 77 --repo owner/repo --body-file \S+ --remove-label recheck-due$' "$GH_LOG"
+if GH_ISSUE_OK=false publish; then
+  printf 'edited an issue that is not blocked-upstream\n' >&2
+  exit 1
+fi
+[[ $(grep -c 'issue edit' "$GH_LOG") -eq 0 ]]
+
+# An owner decision only labels and comments.
+printf '%s\n' '{"outcome":"owner","comment":"Needs a shared pipeline change."}' > "$work/out/outcome.json"
+publish
+diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') <(grep -v '^issue comment' "$GH_LOG")
+grep -Fxq 'Needs a shared pipeline change.' "$GH_COMMENT"
+
+# A fix that is already in an open pull request only comments: no label, no new pull request.
+printf '%s\n' '{"outcome":"pending","comment":"Already fixed by #7, in the merge queue."}' > "$work/out/outcome.json"
+publish
+[[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
+grep -Fxq 'Already fixed by #7, in the merge queue.' "$GH_COMMENT"
+
+# A pipeline fault rebuilds the issue's own image from main, whatever stream the outcome names.
+rebuild='{"outcome":"rebuild","comment":"The publish job never got a runner.","stream":"other@1"}'
+printf '%s\n' "$rebuild" > "$work/out/outcome.json"
+publish
+diff <(printf '%s\n' 'workflow run build.yaml --repo owner/repo --ref main -f image=demo@25-jre') \
+  <(grep -v '^issue comment ' "$GH_LOG")
+grep -Fxq '<!-- agent-rebuild -->' "$GH_COMMENT"
+# Every version directory of the image is rebuilt, and the marker is written before the first dispatch.
+GH_TITLE='Main build failing: multi' publish
+diff <(printf '%s\n' 'issue' 'workflow run build.yaml --repo owner/repo --ref main -f image=multi@1' \
+  'workflow run build.yaml --repo owner/repo --ref main -f image=multi@2') \
+  <(sed 's/^issue comment .*/issue/' "$GH_LOG")
+# A stream that does not start does not hold back the next one, and goes to an owner.
+if GH_TITLE='Main build failing: multi' GH_FAIL_STREAM=multi@1 publish; then
+  printf 'a failed rebuild dispatch was accepted\n' >&2
+  exit 1
+fi
+grep -Fxq 'workflow run build.yaml --repo owner/repo --ref main -f image=multi@2' "$GH_LOG"
+grep -Fxq 'issue edit 42 --repo owner/repo --add-label needs-owner' "$GH_LOG"
+grep -Fq 'could not start the rebuild of: multi@1' "$work/stderr"
+# A marker that somebody else wrote does not spend the one rebuild.
+GH_COMMENTS='[{"user":{"login":"visitor"},"body":"<!-- agent-rebuild -->"}]' publish
+grep -Fxq 'workflow run build.yaml --repo owner/repo --ref main -f image=demo@25-jre' "$GH_LOG"
+# The second request goes to an owner and starts nothing.
+GH_COMMENTS='[{"user":{"login":"tektum[bot]"},"body":"earlier\n<!-- agent-rebuild -->"}]' publish
+diff <(printf '%s\n' 'issue edit 42 --repo owner/repo --add-label needs-owner') \
+  <(grep -v '^issue comment ' "$GH_LOG")
+if grep -Fq '<!-- agent-rebuild -->' "$GH_COMMENT"; then
+  printf 'the owner hand-off repeated the rebuild marker\n' >&2
+  exit 1
+fi
+GH_TITLE='Blocked upstream: demo needs foo 2' rejected "rebuild of a blocked-upstream issue" "only a main-failure issue"
+GH_TITLE='Main build failing: gone' rejected "rebuild of an image with no stream" "no enabled stream builds gone"
+
+# A retry revises the pull request in place. The branch below stands for the pull request, number 7.
+branch=agent/issue-42-1001
+retry_env() { PR_NUMBER=7 PR_BRANCH=$branch "$@"; }
+
+# retry_rejected MSG SUBSTR: a retry that fails must leave the branch where it was and write nothing.
+retry_rejected() {
+  local before
+  before=$(git -C "$work/remote.git" rev-parse "$branch")
+  if retry_env publish; then
+    printf 'accepted: %s\n' "$1" >&2
+    exit 1
+  fi
+  grep -Fq "$2" "$work/stderr"
+  [[ ! -s "$GH_LOG" ]]
+  [[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" ]]
+}
+
+# calls LINE PREFIX: the LINEth gh call starts with PREFIX.
+calls() { [[ $(sed -n "$1p" "$GH_LOG") == "$2"* ]]; }
+
+# A retry fix is a second commit on the existing branch: a fast-forward, with no new pull request.
+# A retry fix carries only what the retry prompt asks for: no pr_body.
+retryfix='{"outcome":"fix","comment":"Bumped demo.","pr_title":"fix(demo): bump to 2"}'
+cp "$work/good.patch" "$work/out/changes.patch"
+printf '%s\n' "$fix" > "$work/out/outcome.json"
+publish
+old=$(git -C "$work/remote.git" rev-parse "$branch")
+PATCH_BASE=$branch patch retry sed -i 's/2/3/' images/demo/melange.yaml
+cp "$work/retry.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "fix(demo): bump to 3"' <<<"$retryfix" > "$work/out/outcome.json"
+RUN_ID=1002 retry_env publish
+[[ $(git -C "$work/remote.git" rev-list --count "main..$branch") -eq 2 ]]
+git -C "$work/remote.git" merge-base --is-ancestor "$old" "$branch"
+[[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$old" ]]
+[[ $(git -C "$work/remote.git" log -1 --format=%s "$branch") == "fix(demo): bump to 3" ]]
+[[ $(git -C "$work/remote.git" show "$branch:images/demo/melange.yaml") == "version: 3" ]]
+[[ $(git -C "$work/remote.git" branch --format='%(refname:short)' --list 'agent/*') == "$branch" ]]
+[[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
+grep -Fq 'revised' "$GH_COMMENT"
+
+# A retry is refused, with the branch untouched and nothing written, when the patch leaves the image
+# folders, does not apply to the branch tip, the outcome is pending, or the branch is not the issue's.
+PATCH_BASE=$branch patch retryshared sed -i 's/ok/pwned/' scripts/tool.sh
+cp "$work/retryshared.patch" "$work/out/changes.patch"
+retry_rejected "retry shared file" "outside images/, packages/ and patched/: scripts/tool.sh"
+cp "$work/good.patch" "$work/out/changes.patch"
+retry_rejected "patch from the wrong base" "error:"
+printf '%s\n' '{"outcome":"pending","comment":"Already fixed."}' > "$work/out/outcome.json"
+retry_rejected "retry pending" "pending is not allowed on a retry"
+printf '%s\n' "$rebuild" > "$work/out/outcome.json"
+retry_rejected "retry rebuild" "rebuild is not allowed on a retry"
+cp "$work/retry.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "fix(demo): bump to 4"' <<<"$retryfix" > "$work/out/outcome.json"
+
+# A pull request closed while the retry ran is not revised: the branch stays and nothing is written.
+before=$(git -C "$work/remote.git" rev-parse "$branch")
+GH_PR_STATE=closed retry_env publish | grep -Fq 'pull request #7 is closed'
+[[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" && ! -s "$GH_LOG" ]]
+
+# PR_SHA pins the head the agent worked on: a branch that moved since is refused with nothing written.
+PATCH_BASE=$branch patch pinned sed -i 's/3/4/' images/demo/melange.yaml
+cp "$work/pinned.patch" "$work/out/changes.patch"
+tip=$(git -C "$work/remote.git" rev-parse "$branch")
+PR_SHA=$(git -C "$work/remote.git" rev-parse main) retry_rejected "retry on a moved branch" "is not at"
+# The notice comes after the push: its failure must not fail a job whose commit is on the branch.
+PR_SHA=$tip GH_FAIL='issue comment' retry_env publish
+[[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$tip" ]]
+for bad in agent/issue-43-1001 main "agent/issue-42-1001;x" agent/issue-42-; do
+  branch_before=$branch
+  branch=$bad
+  if retry_env publish; then
+    printf 'accepted branch %s\n' "$bad" >&2
+    exit 1
+  fi
+  grep -Fq 'PR_BRANCH is not an agent branch of issue 42' "$work/stderr"
+  [[ ! -s "$GH_LOG" ]]
+  branch=$branch_before
+done
+if PR_NUMBER=0 PR_BRANCH=$branch publish; then
+  printf 'accepted pull request 0\n' >&2
+  exit 1
+fi
+[[ ! -s "$GH_LOG" ]]
+
+# A retry that gives up closes the pull request after validation and after the issue handoff.
+printf '%s\n' "$blocked" | jq -c '.blocked_body = "cause"' > "$work/out/outcome.json"
+retry_rejected "retry blocked without a date" "recheck-after"
+printf '%s\n' "$blocked" > "$work/out/outcome.json"
+retry_env publish
+calls 1 'issue create --repo owner/repo --label blocked-upstream'
+calls 2 'pr close 7 --repo owner/repo --comment '
+calls 3 'issue comment 42'
+[[ $(wc -l < "$GH_LOG") -eq 3 ]]
+printf '%s\n' '{"outcome":"owner","comment":"Needs a shared pipeline change."}' > "$work/out/outcome.json"
+retry_env publish
+calls 1 'issue edit 42 --repo owner/repo --add-label needs-owner'
+calls 2 'pr close 7 --repo owner/repo --comment '
+calls 3 'issue comment 42'
+[[ $(wc -l < "$GH_LOG") -eq 3 ]]
+# A failed handoff leaves the pull request open for the escalation job.
+if GH_FAIL='issue edit' retry_env publish; then
+  printf 'continued after a failed handoff\n' >&2
+  exit 1
+fi
+[[ $(grep -c '^pr close' "$GH_LOG") -eq 0 ]]
+git -C "$work/remote.git" branch -q -D "$branch"
+
+printf 'passed scripts/test_publish_agent_outcome.sh\n'

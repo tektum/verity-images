@@ -51,21 +51,30 @@ release in the `2` stream, `[1.11]` keeps only 1.11.x, and a full version such
 as `[0.27.4]` moves stream on every release. Renovate proposes source bumps
 (version and peeled commit together), one recipe per pull request:
 
-- An in-stream bump (patch for a `X.Y` stream; minor or patch for an `X` stream)
-  automerges through GitHub auto-merge and the merge queue. It still needs the
-  required build (which includes the smoke test and the zero-fixable scan),
-  lint, and APK checks and an approving review; nothing bypasses branch
-  protection.
-- A bump that would cross the stream or a major version, any bump of a
-  full-version, literal, or `vars.upstream-version` stream, and any bump of a
-  disabled image opens a pull request without automerge. Moving a stream is a
-  reviewed decision, like adding one.
+- A minor or patch bump automerges through GitHub auto-merge and the merge
+  queue, including one that moves the published stream (a new minor of a `X.Y`
+  stream, or any release of a full-version stream). It still needs the required
+  build (which includes the smoke test and the zero-fixable scan), lint, and APK
+  checks and an approving review; nothing bypasses branch protection.
+- A major version bump, any bump of a literal or `vars.upstream-version`
+  stream, and any bump of a disabled image opens a pull request without
+  automerge. Those are reviewed decisions.
 - Source pull requests are throttled to protect the shared runner pool: at most
   5 open and 2 created per hour, created only off-peak (19:00-07:00 UTC), and
   rebased only when conflicted.
 
 A stream bound in an annotation's `versioning=` regex is stricter still:
 Renovate never sees releases outside it.
+
+Two kinds of pull request from the repository's own bot get their approving
+review from a workflow, not a person: Renovate APK pin updates with their
+regenerated APKO locks, and maintenance agent fixes (every commit by the bot, earlier ones proven by a bot-started Lint run) that stay
+inside one image, package or patched directory, change at most 200 lines and
+leave the image's tests alone. The workflow runs no model, runs only for a push
+the bot itself made, and reads only the author, branch, commit and changed files
+(`scripts/validate_bot_pr.sh`). The agent fix itself is written by a model, so
+the build, smoke test and zero-fixable scan are the only review of its content.
+Anything outside those limits waits for a reviewer.
 
 Human-directed vulnerability repairs use a targeted rebuild when the reviewed
 inputs can consume the candidate fix, or an image-local pull request when a

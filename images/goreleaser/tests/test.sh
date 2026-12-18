@@ -25,10 +25,35 @@ test "$(docker image inspect --format '{{.Config.User}}' "$image")" = 65532 ||
 test "$(docker image inspect --format '{{json .Config.Entrypoint}}' "$image")" = \
   '["/usr/bin/goreleaser"]' || fail 'unexpected entrypoint'
 
+release_version=$(sed -n 's/^  version: "\([^"]*\)".*$/\1/p' "$(dirname "$0")/../melange.yaml")
+[ -n "$release_version" ] || fail 'could not read the pinned goreleaser version'
 version=$(docker run --rm --network none --read-only "$image" --version) ||
   fail 'goreleaser --version failed'
 printf '%s\n' "$version" | grep -E 'GitVersion:[[:space:]]+[0-9]+\.[0-9]+\.[0-9]+' >/dev/null ||
   fail 'goreleaser version output has no GitVersion'
+
+# Regression: the build must be stamped from the release tag, not a nightly one.
+# Upstream also tags release commits as v<next>-<sha>-nightly, which sorts above
+# the release tag, so the recipe deletes those tags before the VCS stamp. That
+# stamp lands in the embedded buildinfo `mod` line, which is the only place the
+# nightly value appears: --version prints the ldflag main.version either way, so
+# asserting on GitVersion would pass even with the stripping step removed.
+# go version -m reads the buildinfo directly and the image ships the Go runtime
+# it was built with, so prefer it over scanning strings output.
+modver=$(docker run --rm --network none --read-only --entrypoint /usr/bin/go \
+  "$image" version -m /usr/bin/goreleaser 2>/dev/null ||
+  docker run --rm --network none --read-only --entrypoint /usr/bin/strings \
+    "$image" /usr/bin/goreleaser 2>/dev/null) ||
+  fail 'cannot read the goreleaser binary buildinfo'
+buildinfo=$(printf '%s\n' "$modver" |
+  grep -E '^[[:space:]]*mod[[:space:]]+github\.com/goreleaser/goreleaser/v2[[:space:]]+' | head -n1)
+[ -n "$buildinfo" ] || fail 'embedded buildinfo has no goreleaser module line'
+case $buildinfo in
+  *nightly*) fail "build was stamped from a nightly tag: $buildinfo" ;;
+esac
+printf '%s\n' "$buildinfo" |
+  grep -Eq "[[:space:]]v${release_version}(\+dirty)?[[:space:]]*$" ||
+  fail "embedded module version is not the release $release_version: $buildinfo"
 
 # Negative: an unknown flag must exit non-zero.
 if docker run --rm --network none --read-only "$image" --no-such-flag >/dev/null 2>&1; then

@@ -1,7 +1,7 @@
 package:
   name: verity-headscale-0.29
   # yamllint disable-line rule:line-length
-  version: "0.29.7"  # renovate: datasource=github-releases depName=juanfont/headscale versioning=regex:^(?<major>0)\.(?<minor>29)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "0.29.8"  # renovate: datasource=github-releases depName=juanfont/headscale versioning=regex:^(?<major>0)\.(?<minor>29)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Open source, self-hosted implementation of the Tailscale control server.
   copyright:
@@ -14,7 +14,7 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: c9cf210b8bc84d13177e18b91f555788a44b47b6
+  source-commit: 5aeae67c551d681f79e14be45eddac093c604de8
 
 environment:
   contents:

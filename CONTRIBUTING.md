@@ -56,6 +56,14 @@ Use lowercase image names and current upstream versions. Do not add private
 repositories, credentials, or custom package feeds. Commit every Wolfi lockfile
 update for review with its source change.
 
+An npm dependency tree must be reproducible. Use `npm ci` against a lockfile,
+or run `npm install` only after a `cp`, `install`, `mv`, `ln`, `test` or `[`
+command in the same `runs:` block puts a `package-lock.json` or
+`npm-shrinkwrap.json` in place. `scripts/test_npm_lockfile.py` (in `lint`)
+fails any recipe (flavor recipes included) that runs a project-tree
+`npm install` without that proof or with the lockfile disabled; tooling
+installs (`npm install --global <pkg>@<version>`) are out of scope.
+
 ### Package names
 
 An image-local package must not reuse a Wolfi package name. Wolfi's security
@@ -351,7 +359,11 @@ their rows now finish in about 9 to 16 minutes.
   cancel) once a `validate`, `publish`, or `native-arm64` row has had no runner for
   20 minutes, then fails `stall-guard`. Rows still executing are cancelled with the
   run, and catalog catch-up then dispatches automatically (see "Automatic catch-up" in
-  `docs/CATALOG_RECOVERY.md`). It stays pending until a `validate` or `publish` row exists. Its job timeout must stay above the native job's 300 minute limit.
+  `docs/CATALOG_RECOVERY.md`). It stays pending until a `validate` or `publish` row
+  exists. Its job timeout must stay above every job it watches: `native-arm64` and
+  `validate` are capped at 60 minutes, `publish` (main only) at 300, and `stall-guard`
+  at 310. A hung `validate` row therefore ties up the run's concurrency group for one
+  hour, not five.
 
 Do not give the arm64 key the amd64 key's file name. An APKINDEX signature embeds the
 signing key's file name and apk resolves the key by that name, so the native job
@@ -378,8 +390,9 @@ dependencies (dependency type `source`) and smoke-test peer digests (dependency
 type `test-peer`, digest updates only). Renovate opens two kinds of pull
 requests for those paths: OSV vulnerability alerts on annotated security floors
 (Go, npm, crate, Maven, and similar pins), and source version bumps, one recipe
-per pull request. In-stream source bumps automerge after the required checks and
-review; stream-crossing and major bumps wait for a reviewer to merge them.
+per pull request. Minor and patch source bumps automerge after the required
+checks and review, even when they move the published stream; major bumps wait
+for a reviewer to merge them.
 Keep external sources in these layouts:
 
 - A patched image must declare adjacent `image:` and `digest:` lines in
@@ -468,16 +481,15 @@ package rules, which keep them off the security-floor path. The published stream
 is the width of `versions:` in `metadata.yaml`, and it decides what may
 automerge:
 
-- `versions: [X.Y]` (the default): patch bumps automerge; minor and major bumps
+- `versions: [X.Y]` (the default) or `versions: [X.Y.Z]`: patch and minor bumps
+  automerge, including the ones that move the published stream; major bumps
   open a pull request without automerge. Minor and patch are separate pull
   requests so a patch is never held behind a stream change.
 - `versions: [X]`: patch and minor bumps automerge; major bumps open a pull
   request without automerge. The recipe must be listed in the major-stream
-  rules of `renovate.json`.
-- `versions: [X.Y.Z]`, a literal or `vars.upstream-version` channel, or
-  `enabled: false`: no bump automerges, because each one moves the published
-  version or skips the build gate. The recipe must be excluded by name from the
-  in-stream patch rule.
+  rule of `renovate.json`.
+- A literal or `vars.upstream-version` channel, or `enabled: false`: no bump
+  automerges. The recipe must be excluded by name from the automerge rule.
 
 `scripts/test_melange_source_pins.py` derives both lists from `metadata.yaml`
 and fails lint when `renovate.json` disagrees, so a new image, a changed
@@ -487,6 +499,55 @@ queue: the `lint`, `build-gate` (build, smoke test, zero-fixable scan), and
 `apk-gate` checks and an approving review still apply. To protect the runner
 pool, source pull requests are capped at 5 open and 2 created per hour, are
 created only between 19:00 and 07:00 UTC, and are rebased only on conflict.
+
+A pure APKO image publishes the stream in `versions:` but installs a Wolfi
+package, so Wolfi decides when that stream ends. When a lock refresh or pin bump
+moves the package past the published `X.Y`, roll the stream forward in one
+image-local pull request: set `versions:` to the new stream, update the test's
+version expectation, and regenerate the lock. The previous tag stops updating.
+Do not hold it on a frozen pin: Wolfi publishes no further builds for a
+superseded minor line, so a frozen pin goes stale against the zero-fixable gate.
+Keep a parallel stream only when Wolfi ships a separate package line for it,
+such as a versioned `<name>-<X.Y>` package, and add it as its own
+`images/<name>/<stream>/` directory.
+
+A source-built image rolls forward the same way. When its findings are fixed
+only in a later upstream line and the published line gets no fix release, move
+the recipe, `versions:`, the Renovate annotation, and the tests to the fixed
+line in one image-local pull request. The previous tag stops updating. For a
+nested `images/<name>/<stream>/` image, rename the directory to the new stream,
+or, when a sibling directory for that stream already exists, disable the old
+one in its favor. Either way, update the `renovate.json` entries for that path
+and every other reference to the old directory, such as a sample in
+`scripts/gen_matrix.py`, in the same pull request; these companion edits are
+not an owner decision. Do not ask first and do not start carrying backports to
+hold the old line. A stream whose description already promises security
+patches, such as `images/python/3.11`, keeps them.
+
+A `needs-owner` issue is assigned to the owner named in the `AUTOMATION_OWNER`
+repository variable, which is how they are notified.
+
+A roll needs an owner decision only when it does one of these. Label the issue
+or pull request `needs-owner`, state the options and a recommendation, and
+continue with other work:
+
+- it crosses a major version;
+- it removes something the image description or test promises;
+- it needs a new APK repository release;
+- it needs a shared pipeline, script, or workflow change.
+
+Every pure APKO image must assert its published stream in its test: read the
+locked package version from `apko.lock.json`, read the stream from
+`metadata.yaml`, and fail when the locked version is not inside that stream. The
+tag is taken from `metadata.versions[0]`, so this is the assertion that catches
+a crossing: comparing the lock with the installed binary cannot, because both
+move together. `images/conda/tests/test.sh` is the reference. Without it a lock
+that crosses a minor line passes CI silently and the published tag changes
+version under its users. `images/nginx` (`versions: [1.31]`) and
+`images/memcached` (`versions: [1.6]`) currently have no such check and should
+gain one before their next refresh. Do not rely on a `--version` flag either: it
+is not universal (`nginx` uses `-v`/`-V`), and it reports the binary, not the
+stream.
 
 Versioned `go get` overrides are compatibility constraints rather than upstream
 image versions. A Go module major upgrade changes its import path and requires a
@@ -689,6 +750,19 @@ A Cargo image resolves fixable crate advisories with the shared
   gets one `main-failure` issue, reopened or updated instead of duplicated. The issue
   closes on that image's next successful `main` build. Pull request and merge queue
   runs never count, and a cancelled or timed out job is a failure.
+- `.github/workflows/bot-pr-failures.yaml` sweeps daily for red bot pull requests
+  (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that a known
+  bot opened, whose commits are all GitHub-signed bot commits, and that failed
+  `lint`, `build-gate` or `apk-gate` at least six
+  hours ago with no check pending. Each gets one `Bot pull request failing: #N`
+  issue labelled `bot-pr-failure` and one maintenance agent run; the agent fixes on
+  `main` or opens a replacement pull request, and never pushes to the bot branch.
+  The issue closes when the bot pull request closes, merges or turns green, and a
+  merged replacement closes the bot pull request as superseded. The same sweep
+  restarts the agent on open `main-failure` issues, `blocked-upstream` issues
+  labelled `recheck-due`, and `bot-pr-failure` issues the agent never answered,
+  that had no agent run in 24 hours and have no open agent pull request. At most
+  five agent runs start per sweep.
 
 ## Recommended branch protection
 

@@ -1,0 +1,116 @@
+name: Approve trusted bot pull requests
+
+# Approves the pull requests that tektum[bot] opens and nobody else reviews:
+# Renovate APK pin updates and maintenance agent fixes. No model runs here.
+# scripts/validate_bot_pr.sh decides from the author, branch, commits and
+# changed files; the required checks, resolved threads and the merge queue
+# still gate the merge.
+#
+# It starts when the Lint run of a bot branch is requested, which happens on
+# every open and push. It runs only when tektum[bot] itself made that open or
+# push (the Lint run's actor), and approves only that run's head commit. A
+# commit that anyone else pushes to a bot branch, whatever author it claims,
+# starts nothing here and has no approval. There is no manual dispatch for the
+# same reason: it could not tell who pushed.
+#
+# The trigger is workflow_run and not pull_request_target: every
+# pull_request_target run in this repository has ended in startup_failure since
+# 2026-12-03, before any job starts.
+#
+# tektum[bot] cannot approve its own pull request, so the approval is written
+# with GITHUB_TOKEN. Auto-merge is enabled with the app token, because a merge
+# started with GITHUB_TOKEN would not start the main build.
+
+on:  # zizmor: ignore[dangerous-triggers]
+  workflow_run:
+    workflows: [Lint]
+    types: [requested]
+    branches: ['renovate-apk/**', 'agent/issue-*']
+
+permissions: {}
+
+concurrency:
+  group: bot-pr-approve-${{ github.event.workflow_run.head_branch }}
+  cancel-in-progress: true
+
+jobs:
+  approve:
+    if: >-
+      github.repository == 'tektum/verity-images' &&
+      github.event.workflow_run.event == 'pull_request' &&
+      github.event.workflow_run.head_repository.full_name == github.repository &&
+      github.event.workflow_run.actor.login == 'tektum[bot]' &&
+      github.event.workflow_run.triggering_actor.login == 'tektum[bot]'
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
+    timeout-minutes: 10
+    permissions:
+      actions: read
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out trusted policy
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          ref: ${{ github.event.repository.default_branch }}
+          persist-credentials: false
+
+      - name: Validate the bot pull request
+        id: validate
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EXPECTED_HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          HEAD_BRANCH: ${{ github.event.workflow_run.head_branch }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          PR_NUMBER=$(gh api \
+            "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
+            --jq '.[0].number')
+          [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]]
+          gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/commits?per_page=100" | jq 'flatten' > commits.json
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/pulls/${PR_NUMBER}/files?per_page=100" | jq 'flatten' > files.json
+          # Earlier commits are trusted only if tektum[bot] started their Lint run.
+          : > runs.ndjson
+          while read -r sha; do
+            gh api "repos/${REPOSITORY}/actions/workflows/lint.yaml/runs?head_sha=${sha}&per_page=100" \
+              --jq '.workflow_runs[]' >> runs.ndjson
+          done < <(jq -r '.[:-1][].sha' commits.json)
+          jq -s . runs.ndjson > runs.json
+          head_sha=$(scripts/validate_bot_pr.sh pull.json commits.json files.json runs.json)
+          printf 'head-sha=%s\npr-number=%s\n' "$head_sha" "$PR_NUMBER" >> "$GITHUB_OUTPUT"
+
+      - name: Approve
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
+          PR_NUMBER: ${{ steps.validate.outputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh api --method POST "repos/${REPOSITORY}/pulls/${PR_NUMBER}/reviews" \
+            --field event=APPROVE \
+            --field commit_id="$HEAD_SHA" \
+            --field body='Trusted bot change inside its allowed files; required checks still gate merge.'
+
+      - name: Mint Squawk merge token
+        id: squawk
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc  # v3.0.0
+        with:
+          app-id: ${{ secrets.APP_ID }}
+          private-key: ${{ secrets.APP_PEM }}
+          permission-contents: write
+          permission-pull-requests: write
+
+      - name: Enable protected automerge
+        shell: bash
+        env:
+          GH_TOKEN: ${{ steps.squawk.outputs.token }}
+          HEAD_SHA: ${{ steps.validate.outputs.head-sha }}
+          PR_NUMBER: ${{ steps.validate.outputs.pr-number }}
+          REPOSITORY: ${{ github.repository }}
+        run: gh pr merge "$PR_NUMBER" --repo "$REPOSITORY" --auto --match-head-commit "$HEAD_SHA"

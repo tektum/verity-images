@@ -80,7 +80,15 @@ pipeline:
       set -eu
       python3.13 thrift-floor.py ${{vars.thrift}}
       cargo update --workspace
+  # data_types enables sqlx without the mysql feature, but cargo metadata still
+  # resolves the optional sqlx-mysql 0.8.6 dependency into cargo-auditable's
+  # SBOM, where it pulls rsa 0.9.10 (GHSA-c38w-74pg-36hr). Strip the unused
+  # optional dependency from patched sqlx manifests so it leaves the lock graph.
   - runs: |
+      set -eu
+      python3.13 sqlx-mysql-strip.py
+  - runs: |
+      cargo update --workspace
       cargo auditable build --release --locked --package influxdb3
       install -m755 -D target/release/influxdb3 "${{targets.destdir}}/usr/bin/influxdb3"
   - uses: strip
