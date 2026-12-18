@@ -90,10 +90,13 @@ jobs:
     outputs:
       pr_branch: ${{ steps.pr.outputs.pr_branch }}
       pr_sha: ${{ steps.pr.outputs.pr_sha }}
-    # An issue event counts only for a labelled issue that a maintainer or one of
-    # the repository's own bots wrote, that is not waiting for an owner, and that
-    # a person touched: the publish job's own edits arrive as a bot and are
-    # skipped, so a run can never start the next one.
+    # An issue event counts only for a labelled issue that is not waiting for an
+    # owner, written by a person with write access or by one of the repository's
+    # own bots, and touched by a person with write access; the first step checks
+    # both through the permission API. author_association is not used: an issue
+    # opened by a maintainer whose org membership is private was skipped with
+    # it. The publish job's own edits arrive as a bot and are skipped, so a run
+    # can never start the next one.
     if: >-
       github.event_name != 'workflow_run' &&
       github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
@@ -103,9 +106,7 @@ jobs:
           (contains(github.event.issue.labels.*.name, 'main-failure') ||
             contains(github.event.issue.labels.*.name, 'blocked-upstream') ||
             contains(github.event.issue.labels.*.name, 'bot-pr-failure')) &&
-          !contains(github.event.issue.labels.*.name, 'needs-owner') &&
-          (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
-            contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
+          !contains(github.event.issue.labels.*.name, 'needs-owner')))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
@@ -115,17 +116,25 @@ jobs:
       pull-requests: read
     steps:
       # A manual dispatch already needs write access. An issue edit does not, so
-      # the person who made it must have write access too.
-      - name: Require write access for the person who touched the issue
+      # the person who made it must have write access too. The agent reads the
+      # issue body, so its author must have write access as well, unless it is
+      # one of the repository's own bots.
+      - name: Require write access for the issue's author and the person who touched it
         if: github.event_name == 'issues'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
           SENDER: ${{ github.event.sender.login }}
+          AUTHOR: ${{ github.event.issue.user.login }}
         run: |
           set -euo pipefail
-          permission=$(gh api "repos/${REPOSITORY}/collaborators/${SENDER}/permission" --jq .permission)
-          [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]]
+          for user in "$SENDER" "$AUTHOR"; do
+            if [[ "$user" == "$AUTHOR" && ( "$user" == "github-actions[bot]" || "$user" == "tektum[bot]" ) ]]; then
+              continue
+            fi
+            permission=$(gh api "repos/${REPOSITORY}/collaborators/${user}/permission" --jq .permission)
+            [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]]
+          done
 
       - name: Require an open maintenance issue
         env:
