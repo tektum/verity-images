@@ -1,0 +1,138 @@
+package:
+  name: verity-nodejs-24
+  version: "24.24.0"  # renovate: datasource=github-releases depName=nodejs/node
+  epoch: 0
+  description: Node.js 24 built from the official source release, without npm and corepack.
+  copyright:
+    - license: MIT
+  dependencies:
+    # Wolfi's npm and node-gyp depend on the virtual nodejs, as nodejs-24 did.
+    provides:
+      - nodejs=${{package.full-version}}
+    runtime:
+      - ca-certificates-bundle
+      - wolfi-baselayout
+  resources:
+    cpu: "30"
+    memory: 52Gi
+  test-resources:
+    cpu: "2"
+    memory: 2Gi
+
+vars:
+  python-version: "3.13"
+
+environment:
+  contents:
+    repositories:
+      - https://packages.wolfi.dev/os
+    keyring:
+      - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
+    packages:
+      - brotli-dev
+      - build-base
+      - busybox
+      - c-ares-dev
+      - ca-certificates-bundle
+      # V8 in Node.js 24 aborts in gen-regexp-special-case (`ch <= 0xffff`)
+      # against ICU 79. Stay on ICU 78, which the linked runtime then requires
+      # as libicu78. This is a compatibility ceiling, not a tracked version.
+      - icu-dev<79
+      - libuv-dev
+      - linux-headers
+      - nghttp2-dev
+      - openssl-3.6-dev
+      - py${{vars.python-version}}-jinja2
+      - py${{vars.python-version}}-setuptools
+      - python-${{vars.python-version}}-base
+      - samurai
+      - wolfi-base
+      - zlib-dev
+  environment:
+    # V8 relies on null pointer checks being kept; see wolfi-dev/os#34075.
+    CXXFLAGS: -fdelete-null-pointer-checks
+
+pipeline:
+  # The official release tarball. Its SHA-256 is the entry for node-v${version}.tar.gz
+  # in https://nodejs.org/dist/v${version}/SHASUMS256.txt, whose detached
+  # signature (SHASUMS256.txt.asc) verifies against the Node.js release keys.
+  - uses: fetch
+    with:
+      uri: https://nodejs.org/dist/v${{package.version}}/node-v${{package.version}}.tar.gz
+      expected-sha256: df65a3fd8b2fb1a1b17f6d5dcc20c17345f702794784f41f1ca531273c893180
+
+  - name: Configure and build
+    runs: |
+      # Defines recommended in the libuv readme.
+      common_flags="-D_LARGEFILE_SOURCE -D_FILE_OFFSET_BITS=64"
+      # O2 instead of Os trades about 10% binary size for about 20% speed.
+      export CFLAGS="${CFLAGS/-Os/-O2} $common_flags"
+      export CXXFLAGS="${CXXFLAGS/-Os/-O2} $common_flags"
+      export CPPFLAGS="${CPPFLAGS/-Os/-O2} $common_flags"
+
+      python${{vars.python-version}} configure.py \
+        --prefix=/usr \
+        --shared-brotli \
+        --shared-zlib \
+        --shared-openssl \
+        --shared-cares \
+        --shared-nghttp2 \
+        --shared-libuv \
+        --ninja \
+        --openssl-use-def-ca-store \
+        --with-icu-default-data-dir="$(icu-config --icudatadir)" \
+        --with-intl=system-icu \
+        --openssl-conf-name=openssl_conf \
+        --without-npm \
+        --without-corepack
+
+      # A V8 translation unit needs about 2.5 GiB, so cap the job count by
+      # memory as well as by CPU to keep the compile out of the OOM killer.
+      jobs=$(nproc)
+      mem_jobs=$(($(awk '/^MemTotal:/ {print $2}' /proc/meminfo) / 2621440))
+      [ "$mem_jobs" -ge "$jobs" ] || jobs=$mem_jobs
+      [ "$jobs" -ge 1 ] || jobs=1
+      make BUILDTYPE=Release JOBS="$jobs"
+
+  - name: Install
+    runs: |
+      make DESTDIR="${{targets.destdir}}" install
+      # /usr/include/node stays: images compile native addons against it.
+      rm -rf "${{targets.destdir}}"/usr/share/doc \
+        "${{targets.destdir}}"/usr/share/man \
+        "${{targets.destdir}}"/usr/share/systemtap
+
+  - uses: strip
+
+test:
+  environment:
+    contents:
+      packages:
+        - busybox
+  pipeline:
+    - name: Version, headers, and no npm or corepack
+      runs: |
+        node --version | grep -Fx "v${{package.version}}"
+        test -f /usr/include/node/node_api.h
+        test ! -e /usr/bin/npm && test ! -e /usr/bin/corepack && test ! -e /usr/lib/node_modules
+    - name: Execute JavaScript and Intl
+      runs: |
+        node -e 'console.log(new Intl.NumberFormat("de-DE").format(1234.56))' | grep -Fx '1.234,56'
+    - name: Root stores exclude removed roots
+      runs: |
+        node -e '
+        const fs = require("fs");
+        const tls = require("tls");
+        const { X509Certificate } = require("crypto");
+        const pems = {
+          bundled: tls.rootCertificates,
+          system: fs.readFileSync("/etc/ssl/certs/ca-certificates.crt", "utf8")
+            .match(/-----BEGIN CERTIFICATE-----[^-]+-----END CERTIFICATE-----/g) || [],
+        };
+        for (const [store, list] of Object.entries(pems)) {
+          const subjects = list.map((pem) => new X509Certificate(pem).subject);
+          const re = /^CN=(emSign ECC Root CA - G3|AAA Certificate Services)$/m;
+          const banned = subjects.filter((s) => re.test(s));
+          if (banned.length) { console.error(store + ": " + banned.join("\n")); process.exit(1); }
+        }
+        '
