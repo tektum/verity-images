@@ -64,9 +64,11 @@ jobs:
           # failed API call is retried the same way; every path still fails closed.
           read_pull() {
             if [[ -z "$PR_NUMBER" ]]; then
-              PR_NUMBER=$(gh api \
+              local found
+              found=$(gh api \
                 "repos/${REPOSITORY}/pulls?head=${REPOSITORY%%/*}:${HEAD_BRANCH}&base=main&state=open" \
                 --jq '.[0].number') || return 1
+              PR_NUMBER=$found
             fi
             [[ "$PR_NUMBER" =~ ^[1-9][0-9]*$ ]] || exit 1
             gh api "repos/${REPOSITORY}/pulls/${PR_NUMBER}" > pull.json &&
