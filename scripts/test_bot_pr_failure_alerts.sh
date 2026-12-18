@@ -210,8 +210,10 @@ GH_FAIL_DISPATCH=101 sweep
 grep -Fq 'could not dispatch the maintenance agent for #101' "$work/err" || fail "failed dispatch not warned"
 grep -Fq 'issue=40' "$GH_LOG" || fail "sweep stopped after a failed dispatch"
 
-# Stale maintenance issues: main-failure, and blocked-upstream once due, with no agent run in 24 hours.
+# Stale maintenance issues: main-failure, and blocked-upstream once due, with no agent run in 24 hours
+# and no open agent pull request.
 reset
+printf '[%s]\n' "$(pull 47 agent/issue-47-123 'tektum[bot]')" > "$DATA/pulls.json"
 printf '[
   {"number":40,"title":"Main build failing: a","state":"open","labels":[{"name":"main-failure"}]},
   {"number":41,"title":"Main build failing: b","state":"open","labels":[{"name":"main-failure"}]},
@@ -219,7 +221,8 @@ printf '[
   {"number":43,"title":"blocked","state":"open","labels":[{"name":"blocked-upstream"},{"name":"recheck-due"}]},
   {"number":44,"title":"blocked","state":"open","labels":[{"name":"blocked-upstream"}]},
   {"number":45,"title":"Main build failing: d","state":"closed","labels":[{"name":"main-failure"}]},
-  {"number":46,"title":"Main build failing: e","state":"open","labels":[{"name":"main-failure"}]}]\n' > "$DATA/issues.json"
+  {"number":46,"title":"Main build failing: e","state":"open","labels":[{"name":"main-failure"}]},
+  {"number":47,"title":"Main build failing: f","state":"open","labels":[{"name":"main-failure"}]}]\n' > "$DATA/issues.json"
 printf '{"workflow_runs":[
   {"display_title":"Maintenance agent: #41","conclusion":"success"},
   {"display_title":"Maintenance agent: #46","conclusion":"skipped"},

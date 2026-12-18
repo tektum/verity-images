@@ -759,8 +759,8 @@ A Cargo image resolves fixable crate advisories with the shared
   The issue closes when the bot pull request closes, merges or turns green, and a
   merged replacement closes the bot pull request as superseded. The same sweep
   restarts the agent on open `main-failure` issues, and `blocked-upstream` issues
-  labelled `recheck-due`, that had no agent run in 24 hours. At most five agent
-  runs start per sweep.
+  labelled `recheck-due`, that had no agent run in 24 hours and have no open agent
+  pull request. At most five agent runs start per sweep.
 
 ## Recommended branch protection
 

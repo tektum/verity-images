@@ -101,10 +101,11 @@ while IFS=$'\t' read -r issue title; do
 done <<< "$issues"
 
 # 2. Open one issue and start one agent run per failing bot pull request.
-pulls=$(gh api --paginate "repos/${repository}/pulls?state=open&per_page=100" --jq '.[] |
-  select(.head.repo.full_name == "'"$repository"'" and (.draft | not) and .user.login != "dependabot[bot]" and
-    (.head.ref | test("^(renovate|renovate-apk|apko-lock|local-package-revision)/"))) |
-  [.number, .head.ref, .head.sha] | @tsv')
+open_pulls=$(gh api --paginate "repos/${repository}/pulls?state=open&per_page=100" --jq '.[] |
+  select(.head.repo.full_name == "'"$repository"'") |
+  {number, ref: .head.ref, sha: .head.sha, draft, user: .user.login}')
+pulls=$(jq -r 'select((.draft | not) and .user != "dependabot[bot]" and
+  (.ref | test("^(renovate|renovate-apk|apko-lock|local-package-revision)/"))) | [.number, .ref, .sha] | @tsv' <<< "$open_pulls")
 while IFS=$'\t' read -r pr branch sha; do
   [[ -n "$pr" && "$tracked" != *" ${pr} "* ]] || continue
   ((dispatched < max_dispatch)) || break
@@ -126,7 +127,9 @@ while IFS=$'\t' read -r pr branch sha; do
   dispatch "${url##*/}"
 done <<< "$pulls"
 
-# 3. Dispatch maintenance issues the agent has not run on in 24 hours, oldest first.
+# 3. Dispatch maintenance issues the agent has not run on in 24 hours, oldest first. An issue
+#    with an open agent pull request is left to that pull request's retry and escalation.
+with_pull=" $(jq -r '.ref | capture("^agent/issue-(?<n>[0-9]+)-").n' <<< "$open_pulls" | tr '\n' ' ') "
 since=$(date -u -d "@$((now - 24 * 3600))" +%Y-%m-%dT%H:%M:%SZ)
 recent=" $(gh api --paginate "repos/${repository}/actions/workflows/agent.yaml/runs?created=%3E%3D${since}&per_page=100" \
   --jq '.workflow_runs[] | select(.conclusion != "skipped") |
@@ -139,7 +142,7 @@ failing=$(open_issues main-failure)
 due=$(open_issues blocked-upstream,recheck-due)
 stale=$(printf '%s\n%s\n' "$failing" "$due" | sort -nu)
 for issue in $stale; do
-  [[ "$recent" != *" ${issue} "* ]] || continue
+  [[ "$recent" != *" ${issue} "* && "$with_pull" != *" ${issue} "* ]] || continue
   dispatch "$issue" || break
 done
 printf '%s of %s agent runs started\n' "$dispatched" "$max_dispatch"
