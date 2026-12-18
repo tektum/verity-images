@@ -90,10 +90,12 @@ jobs:
     outputs:
       pr_branch: ${{ steps.pr.outputs.pr_branch }}
       pr_sha: ${{ steps.pr.outputs.pr_sha }}
-    # An issue event counts only for a labelled issue that a maintainer or one of
-    # the repository's own bots wrote, that is not waiting for an owner, and that
-    # a person touched: the publish job's own edits arrive as a bot and are
-    # skipped, so a run can never start the next one.
+    # An issue event counts only for a labelled issue that is not waiting for an
+    # owner and that a person with write access touched, checked in the first
+    # step. author_association is not used: an issue opened by a maintainer
+    # whose org membership is private was skipped with it. The publish job's
+    # own edits arrive as a bot and are skipped, so a run can never start the
+    # next one.
     if: >-
       github.event_name != 'workflow_run' &&
       github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
@@ -103,9 +105,7 @@ jobs:
           (contains(github.event.issue.labels.*.name, 'main-failure') ||
             contains(github.event.issue.labels.*.name, 'blocked-upstream') ||
             contains(github.event.issue.labels.*.name, 'bot-pr-failure')) &&
-          !contains(github.event.issue.labels.*.name, 'needs-owner') &&
-          (contains(fromJSON('["OWNER","MEMBER","COLLABORATOR"]'), github.event.issue.author_association) ||
-            contains(fromJSON('["github-actions[bot]","tektum[bot]"]'), github.event.issue.user.login))))
+          !contains(github.event.issue.labels.*.name, 'needs-owner')))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
