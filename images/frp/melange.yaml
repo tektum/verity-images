@@ -73,8 +73,6 @@ pipeline:
       install -Dm644 LICENSE \
         "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
 
-  - uses: strip
-
 subpackages:
   - name: ${{package.name}}-build-metadata
     description: Resolved Go and npm dependency metadata for the frp build
