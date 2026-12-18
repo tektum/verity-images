@@ -32,6 +32,23 @@ class TarEntry:
 
 
 @dataclass(frozen=True, slots=True)
+class PayloadLimits:
+    member: int
+    entries: int
+
+
+DEFAULT_PAYLOAD_LIMITS: Final = PayloadLimits(MAX_MEMBER_SIZE, MAX_ENTRIES)
+# Raised only for named packages and applied only after the control archive
+# names the package. verity-nodejs-24 ships an 84 MiB node binary and about
+# 120 header files.
+PAYLOAD_LIMITS: Final = {"verity-nodejs-24": PayloadLimits(128 * 1024 * 1024, 512)}
+# The signed repository archive holds every package for every architecture. It
+# keeps the 64 MiB package bound plus room for one full package archive per
+# architecture of each package with raised payload limits: 192 MiB today.
+MAX_REPOSITORY_ARCHIVE_SIZE: Final = MAX_ARCHIVE_SIZE * (1 + len(ARCHITECTURES) * len(PAYLOAD_LIMITS))
+
+
+@dataclass(frozen=True, slots=True)
 class RecipeInfo:
     name: str
     version: str
@@ -60,10 +77,26 @@ class IndexRecord:
     size: int
 
 
-def read_archive(path: Path) -> bytes:
-    if path.stat().st_size > MAX_ARCHIVE_SIZE:
+def read_archive(path: Path, limit: int = MAX_ARCHIVE_SIZE) -> bytes:
+    if path.stat().st_size > limit:
         raise ValueError("invalid compressed archive size")
     return path.read_bytes()
+
+
+def inflate_member(data: bytes, limit: int = MAX_MEMBER_SIZE) -> tuple[GzipMember, bytes]:
+    """The first gzip member of data, at most limit bytes inflated, and the bytes after it."""
+    inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
+    try:
+        plain = inflater.decompress(data, limit + 1)
+        if inflater.unconsumed_tail:
+            raise ValueError("invalid gzip member")
+        plain += inflater.flush()
+    except zlib.error as error:
+        raise ValueError("invalid gzip member") from error
+    consumed = len(data) - len(inflater.unused_data)
+    if not inflater.eof or consumed == 0 or len(plain) > limit:
+        raise ValueError("invalid gzip member")
+    return GzipMember(data[:consumed], plain), inflater.unused_data
 
 
 def gzip_members(data: bytes, count: int) -> tuple[GzipMember, ...]:
@@ -74,19 +107,8 @@ def gzip_members(data: bytes, count: int) -> tuple[GzipMember, ...]:
     while remaining:
         if len(members) >= count:
             raise ValueError("unexpected gzip member count")
-        inflater = zlib.decompressobj(16 + zlib.MAX_WBITS)
-        try:
-            plain = inflater.decompress(remaining, MAX_MEMBER_SIZE + 1)
-            if inflater.unconsumed_tail:
-                raise ValueError("invalid gzip member")
-            plain += inflater.flush()
-        except zlib.error as error:
-            raise ValueError("invalid gzip member") from error
-        consumed = len(remaining) - len(inflater.unused_data)
-        if not inflater.eof or consumed == 0 or len(plain) > MAX_MEMBER_SIZE:
-            raise ValueError("invalid gzip member")
-        members.append(GzipMember(remaining[:consumed], plain))
-        remaining = inflater.unused_data
+        member, remaining = inflate_member(remaining)
+        members.append(member)
     if len(members) != count:
         raise ValueError("unexpected gzip member count")
     return tuple(members)
@@ -97,14 +119,14 @@ def safe_name(name: str) -> bool:
     return not path.is_absolute() and ".." not in path.parts and name not in {"", "."}
 
 
-def tar_entries(raw: bytes) -> tuple[TarEntry, ...]:
+def tar_entries(raw: bytes, limits: PayloadLimits = DEFAULT_PAYLOAD_LIMITS) -> tuple[TarEntry, ...]:
     try:
         with tarfile.open(fileobj=io.BytesIO(raw), mode="r:") as archive:
             entries: list[TarEntry] = []
             for entry in archive:
-                if len(entries) >= MAX_ENTRIES or not safe_name(entry.name) or entry.issym() or entry.islnk() or entry.isdev():
+                if len(entries) >= limits.entries or not safe_name(entry.name) or entry.issym() or entry.islnk() or entry.isdev():
                     raise ValueError("unsafe tar entry")
-                if entry.size > MAX_ENTRY_SIZE:
+                if entry.size > limits.member:
                     raise ValueError("oversized tar entry")
                 if entry.isfile():
                     source = archive.extractfile(entry)
@@ -158,8 +180,16 @@ def recipe_info(raw: bytes) -> RecipeInfo:
 
 
 def package_info(data: bytes, architecture: str) -> PackageInfo:
-    signature, control, payload = gzip_members(data, 3)
-    del signature
+    if not data or len(data) > MAX_ARCHIVE_SIZE:
+        raise ValueError("invalid compressed archive size")
+    # The payload limit depends on the package name, so the members are
+    # inflated in order and the payload only after the control archive.
+    _, remaining = inflate_member(data)
+    if not remaining:
+        raise ValueError("unexpected gzip member count")
+    control, remaining = inflate_member(remaining)
+    if not remaining:
+        raise ValueError("unexpected gzip member count")
     control_entries = tar_entries(control.plain)
     control_files = {entry.name: entry.contents for entry in control_entries if entry.contents is not None}
     if set(control_files) != {".PKGINFO", MELANGE_RECIPE} or len(control_entries) != len(control_files):
@@ -174,9 +204,13 @@ def package_info(data: bytes, architecture: str) -> PackageInfo:
     release = int(epoch)
     if (recipe.name, recipe.version, recipe.epoch) != (name, package_version, release):
         raise ValueError("package recipe identity mismatch")
+    limits = PAYLOAD_LIMITS.get(name, DEFAULT_PAYLOAD_LIMITS)
+    payload, remaining = inflate_member(remaining, limits.member)
+    if remaining:
+        raise ValueError("unexpected gzip member count")
     if metadata.get("arch") != architecture or metadata.get("datahash") != hashlib.sha256(payload.compressed).hexdigest():
         raise ValueError("invalid package metadata")
-    payload_entries = tar_entries(payload.plain)
+    payload_entries = tar_entries(payload.plain, limits)
     return PackageInfo(name, version, release, architecture, recipe, payload_entries, control.compressed, len(data))
 
 

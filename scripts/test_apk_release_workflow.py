@@ -101,7 +101,7 @@ def main() -> None:
     assert "  merge_group:\n    types: [checks_requested]\n" in workflow
     assert "    branches: [main]\n" in workflow
     assert "python3 scripts/gen_apk_matrix.py" in matrix
-    assert "        options: [openssl-fips-provider, gosu, verity-restic-0.18]\n" in workflow
+    assert "        options: [openssl-fips-provider, gosu, verity-restic-0.18, verity-nodejs-24]\n" in workflow
     assert "PACKAGE: ${{ inputs.package }}" in matrix
     assert '[[ -f "packages/${PACKAGE}/melange.yaml" ]]' in matrix
     assert 'select(.package == $package)' in matrix
@@ -119,10 +119,10 @@ def main() -> None:
     assert "secrets." not in drift
     assert "persist-credentials: false" in drift
     assert runner(x86_64) == (
-        f"{RUNS_ON_PREFIX}build-x86_64-${{{{ strategy.job-index }}}}/runner=4cpu-linux-x64"
+        f"{RUNS_ON_PREFIX}build-x86_64-${{{{ strategy.job-index }}}}/runner=8cpu-linux-x64/spot=false"
     )
     assert runner(aarch64) == (
-        f"{RUNS_ON_PREFIX}build-aarch64-${{{{ strategy.job-index }}}}/runner=4cpu-linux-arm64"
+        f"{RUNS_ON_PREFIX}build-aarch64-${{{{ strategy.job-index }}}}/runner=8cpu-linux-arm64/spot=false"
     )
     assert 'ARCHITECTURE: x86_64' in x86_64
     assert 'ARCHITECTURE: aarch64' in aarch64

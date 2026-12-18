@@ -19,7 +19,7 @@ on:
         type: choice
       package:
         description: Package published in replacement mode.
-        options: [openssl-fips-provider, gosu, verity-restic-0.18]
+        options: [openssl-fips-provider, gosu, verity-restic-0.18, verity-nodejs-24]
         required: true
         type: choice
       source-sha:
@@ -121,7 +121,7 @@ jobs:
       (github.event_name != 'workflow_dispatch' || inputs.mode == 'replacement') &&
       fromJSON(needs.apk-matrix.outputs.x86_64).include[0] != null
     needs: [apk-matrix]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-x86_64-${{ strategy.job-index }}/runner=4cpu-linux-x64  # yamllint disable-line rule:line-length
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-x86_64-${{ strategy.job-index }}/runner=8cpu-linux-x64/spot=false  # yamllint disable-line rule:line-length
     timeout-minutes: 120
     strategy:
       fail-fast: false
@@ -176,7 +176,7 @@ jobs:
       (github.event_name != 'workflow_dispatch' || inputs.mode == 'replacement') &&
       fromJSON(needs.apk-matrix.outputs.aarch64).include[0] != null
     needs: [apk-matrix]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-aarch64-${{ strategy.job-index }}/runner=4cpu-linux-arm64  # yamllint disable-line rule:line-length
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-build-aarch64-${{ strategy.job-index }}/runner=8cpu-linux-arm64/spot=false  # yamllint disable-line rule:line-length
     timeout-minutes: 120
     strategy:
       fail-fast: false
