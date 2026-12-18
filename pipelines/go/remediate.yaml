@@ -32,9 +32,12 @@ pipeline:
       [ "$#" -gt 0 ] || { printf 'error: no Go package patterns configured\n' >&2; exit 1; }
       tool_dir=$(mktemp -d)
       trap 'rm -rf "$tool_dir"' EXIT
-      GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
+      # The module proxy and checksum database often reset HTTP/2 streams
+      # (INTERNAL_ERROR) on these large tool graphs; HTTP/1.1 avoids it, as
+      # images/grafana and images/kubescape do. Checksums are still verified.
+      GODEBUG=http2client=0 GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
         go install golang.org/x/vuln/cmd/govulncheck@v1.7.0
-      GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
+      GODEBUG=http2client=0 GOBIN="$tool_dir" GOTOOLCHAIN=local GOWORK=off \
         go install github.com/google/osv-scanner/v2/cmd/osv-scanner@v2.5.1
       cat >"$tool_dir/remediate.py" <<'PYTHON'
       import json
