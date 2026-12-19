@@ -212,6 +212,7 @@ if grep -Fq '<!-- agent-rebuild -->' "$GH_COMMENT"; then
   printf 'the owner hand-off repeated the rebuild marker\n' >&2
   exit 1
 fi
+[[ $(grep -o 'agent-outcome: [a-z]*' "$GH_COMMENT" | tail -n 1) == 'agent-outcome: owner' ]]
 GH_TITLE='Blocked upstream: demo needs foo 2' rejected "rebuild of a blocked-upstream issue" "only a main-failure issue"
 GH_TITLE='Main build failing: gone' rejected "rebuild of an image with no stream" "no enabled stream builds gone"
 
