@@ -1,7 +1,7 @@
 package:
   name: verity-clusterctl
   # yamllint disable-line rule:line-length
-  version: "1.14.4"  # renovate: datasource=github-releases depName=kubernetes-sigs/cluster-api extractVersion=^v(?<version>.+)$
+  version: "1.14.5"  # renovate: datasource=github-releases depName=kubernetes-sigs/cluster-api extractVersion=^v(?<version>.+)$
   epoch: 0
   description: Cluster API command line tool for management clusters and workload cluster templates
   copyright:
@@ -18,7 +18,7 @@ package:
 
 vars:
   # v1.14.4 is an annotated tag that peels to this commit.
-  source-commit: 4356c154f4a76b8939748ef7ebc2d0793ffe47e8
+  source-commit: 1309d8653fe05a5a60277ce4412c1f0404450dc1
 
 environment:
   contents:
