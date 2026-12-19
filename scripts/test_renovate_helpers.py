@@ -223,7 +223,10 @@ def test_renovate_configuration() -> None:
     harness_rule = next(i for i, rule in enumerate(rules) if rule.get("matchDepNames") == ["freehand-ai"])
     assert harness_rule > workflow_rule and rules[harness_rule]["automerge"] is False
     assert renovate["enabledManagers"] == ["custom.regex", "devbox"]
-    assert next(rule for rule in rules if rule.get("matchManagers") == ["devbox"])["automerge"] is False
+    devbox_rules = [rule for rule in rules if rule.get("matchManagers") == ["devbox"]]
+    assert devbox_rules[0]["automerge"] is False
+    # jq is pinned together with the setup-jq action, so the grouped update leaves it alone.
+    assert devbox_rules[1]["matchPackageNames"] == ["jq"] and devbox_rules[1]["enabled"] is False
     # This file-scoped Linkerd companion overlaps no generic pattern.
     linkerd_manager = managers[8]
     linkerd_text = (ROOT / "images/linkerd-proxy/apko.yaml").read_text(encoding="utf-8")

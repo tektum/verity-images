@@ -344,6 +344,16 @@
       ]
     },
     {
+      "description": "jq moves with the checksum-pinned setup-jq action, and test_workflow_policy.py holds the two together. Update both by hand.",
+      "matchManagers": [
+        "devbox"
+      ],
+      "matchPackageNames": [
+        "jq"
+      ],
+      "enabled": false
+    },
+    {
       "description": "gitlab-runner-helper base-images-tag moves together with the gitlab-runner pin: the melange recipe guards that the tag matches the upstream runner pin, so Renovate must not bump it alone. Update both by hand.",
       "matchDepNames": [
         "gitlab-org/ci-cd/runner-tools/base-images"
