@@ -588,10 +588,13 @@ jobs:
       needs.catalog.outputs.monitor-shards != '' &&
       needs.catalog.outputs.monitor-shards != '[]'
     needs: [catalog, deploy]
+    # A called workflow gets at most these permissions; a job in monitor.yaml
+    # that asks for more makes the whole catalog run fail to start.
     permissions:
       actions: write
       contents: read
       issues: write
+      pull-requests: read
       security-events: write
     uses: ./.github/workflows/monitor.yaml
     with:
