@@ -1,7 +1,7 @@
 package:
   name: verity-kuberay-operator
   # yamllint disable-line rule:line-length
-  version: "1.7.2"  # renovate: datasource=github-releases depName=kuberay-project/kuberay versioning=regex:^(?<major>1)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "1.7.3"  # renovate: datasource=github-releases depName=kuberay-project/kuberay versioning=regex:^(?<major>1)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: KubeRay operator, the Kubernetes controller for RayCluster, RayJob and RayService
   copyright:
@@ -18,7 +18,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: fb5edf56ce1e2783bf3adbc4fbec97488ef208f1
+  source-commit: 43eeca8e71f8601fec8e46b393f670fbceb745ca
 
 environment:
   contents:
@@ -62,6 +62,11 @@ pipeline:
       tag=ray-operator/v${{package.version}}
       git rev-parse -q --verify "refs/tags/$tag" >/dev/null || git tag "$tag" HEAD
       test "$(git rev-parse "$tag^{commit}")" = '${{vars.source-commit}}'
+      # Upstream forgot to update KUBERAY_VERSION before the v1.7.3 release, so
+      # the checkout still reports v1.7.2. The operator's User-Agent and pod
+      # annotations must name the release this image ships.
+      sed -i 's/\(KUBERAY_VERSION = \)"v[^"]*"/\1"v${{package.version}}"/' \
+        ray-operator/controllers/ray/utils/constant.go
       grep -F "KUBERAY_VERSION = \"v${{package.version}}\"" \
         ray-operator/controllers/ray/utils/constant.go
       cd ray-operator
