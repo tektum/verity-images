@@ -1219,6 +1219,8 @@ def main() -> None:
         "      - name: Append factory metrics\n        continue-on-error: true\n"
         in dashboard_job
     )
+    for step in ("Download scan evidence", "Append unused suppressions"):
+        assert f"      - name: {step}\n        continue-on-error: true\n" in dashboard_job
     assert ".title == \"Image Dashboard\"" in dashboard_job
     assert ".state == \"open\"" in dashboard_job
     assert "<!-- verity-image-dashboard/v1 -->" in dashboard_job

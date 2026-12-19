@@ -246,6 +246,20 @@ jobs:
           python3 scripts/factory_metrics.py factory-pulls.json factory-issues.json \
             factory-comments.json "$since" >> image-dashboard.md
 
+      # A .grype.yaml ignore is pinned to one package version. The scans of this
+      # run show which ignores no published image needs any more. Informational,
+      # like the step above.
+      - name: Download scan evidence
+        continue-on-error: true
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
+        with:
+          pattern: monitor-evidence-[0-7]
+          path: dashboard-evidence
+
+      - name: Append unused suppressions
+        continue-on-error: true
+        run: python3 scripts/unused_suppressions.py .grype.yaml dashboard-evidence >> image-dashboard.md
+
       - name: Update pinned Image Dashboard
         env:
           DASHBOARD_ISSUE: ${{ env.IMAGE_DASHBOARD_ISSUE }}
