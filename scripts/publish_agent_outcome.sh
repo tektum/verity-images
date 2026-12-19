@@ -38,6 +38,9 @@ jq -e '
 
 outcome=$(field outcome)
 field comment > "$work/comment.md"
+# factory_metrics.py counts outcomes from this marker. It follows the model's
+# text, so the last marker in a comment is always this one.
+printf '\n<!-- agent-outcome: %s -->\n' "$outcome" >> "$work/comment.md"
 
 if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
