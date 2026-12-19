@@ -43,13 +43,17 @@ GH_ISSUE=$(issue 'tektum[bot]' blocked-upstream) allowed 'a blocked-upstream iss
 GH_ISSUE=$(issue writer bot-pr-failure) allowed 'an issue a writer opened'
 GH_ISSUE=$(issue 'github-actions[bot]' campaign-task) allowed 'a campaign task the sweep opened'
 GH_ISSUE=$(issue admin) SENDER=writer allowed 'an issue event a writer made'
+GH_ISSUE=$(issue writer bug) SENDER=admin allowed 'a request a writer opened, with no maintenance label'
 
 # A dispatched run (no SENDER) still checks the issue's author: the sweep dispatches whoever wrote it.
 GH_ISSUE=$(issue reader) refused 'a dispatch on an issue a reader opened'
 GH_ISSUE=$(issue outsider) refused 'a dispatch on an issue an outsider opened'
 GH_ISSUE=$(issue writer) SENDER=reader refused 'an issue event a reader made'
 GH_ISSUE=$(issue 'github-actions[bot]') SENDER='github-actions[bot]' refused 'a bot sender'
-GH_ISSUE=$(issue 'github-actions[bot]' bug) refused 'an issue that is not a maintenance issue'
+GH_ISSUE=$(issue 'github-actions[bot]' bug) refused 'a bot issue that is not a maintenance issue'
+GH_ISSUE=$(issue reader bug) SENDER=writer refused 'a request a reader opened, even when a writer comments'
+GH_ISSUE=$(issue writer campaign) SENDER=writer refused 'a campaign issue, which the sweep works on'
+GH_ISSUE=$(issue writer image-dashboard) SENDER=writer refused 'the image dashboard, which a person opened and the monitor rewrites'
 GH_ISSUE=$(issue 'github-actions[bot]' main-failure closed) refused 'a closed issue'
 GH_ISSUE=$(issue 'github-actions[bot]') ISSUE='7;x' refused 'an issue that is not a number'
 

@@ -111,6 +111,8 @@ case "$outcome" in
     else
       url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
       gh pr merge "$url" --auto
+      # A fix that follows an owner's `/agent` answer ends the wait for an owner.
+      gh issue edit "$issue" --repo "$repository" --remove-label needs-owner
       printf '\nPull request: %s\n' "$url" >> "$work/comment.md"
     fi
     ;;

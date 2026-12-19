@@ -755,6 +755,13 @@ A Cargo image resolves fixable crate advisories with the shared
   gets one `main-failure` issue, reopened or updated instead of duplicated. The issue
   closes on that image's next successful `main` build. Pull request and merge queue
   runs never count, and a cancelled or timed out job is a failure.
+- `.github/workflows/agent.yaml` starts the maintenance agent on an issue. Open an
+  issue to ask for an image change: when its author has write access the agent
+  starts on it with no label, and answers with a pull request or a comment that
+  says what an owner has to decide. A comment that starts with `/agent` from a
+  person with write access is the owner's decision: the agent runs again and
+  carries it out, also on an issue labelled `needs-owner`. Changes outside
+  `images/`, `packages/` and `patched/` are still refused.
 - `.github/workflows/bot-pr-failures.yaml` sweeps daily for red bot pull requests
   (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that a known
   bot opened, whose commits are all GitHub-signed bot commits, that are at least six
