@@ -91,4 +91,12 @@ fi
 [[ $(wc -l < "$GH_LOG") -eq 3 ]]
 [[ ! -e "$GH_COMMENT" ]]
 
+# Another cause (reviews the agent could not settle) needs no failing runs: it says why, with one link.
+(unset FIRST_RUN_URL; REASON='Reviewers still have unresolved threads after 3 agent revisions' escalate)
+grep -Fq 'pr close 7 --repo owner/repo --comment' "$GH_LOG"
+grep -Fq 'Reviewers still have unresolved threads after 3 agent revisions, so pull request #7 is closed' "$GH_COMMENT"
+grep -Fxq -e "- Run: ${SECOND_RUN_URL}" "$GH_COMMENT"
+if grep -Fq 'build in two attempts' "$GH_COMMENT"; then printf 'the review handoff blamed the build\n' >&2; exit 1; fi
+if (export REASON=$'two\nlines'; escalate); then printf 'accepted a multi-line reason\n' >&2; exit 1; fi
+
 printf 'passed scripts/test_escalate_agent_pr.sh\n'

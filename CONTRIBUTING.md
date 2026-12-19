@@ -791,6 +791,12 @@ A Cargo image resolves fixable crate advisories with the shared
   when the agent's pull request merges. A task still open after three days goes
   to an owner, and three tasks waiting for an owner pause the campaign. Closing a
   task by hand ticks its box.
+- A review of an agent pull request by Shuni, Baz or a person with write access
+  that leaves unresolved threads one of them opened starts a review revision: the
+  agent fixes each thread in the image directory or explains why it does not
+  apply, and the publish step adds at most one commit, then replies to and
+  resolves only those threads. A fourth review that still leaves such threads
+  closes the pull request and hands the issue to an owner (`needs-owner`).
 
 ## Recommended branch protection
 

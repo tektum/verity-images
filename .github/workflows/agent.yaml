@@ -23,7 +23,7 @@ name: Maintenance agent
 #   var    AGENT_PROVIDER      Freehand provider (default anthropic)
 #   var    AGENT_API_BASE      API base URL (default https://api.anthropic.com)
 #
-# It starts in five ways:
+# It starts in six ways:
 #   - a person with write access opens, edits or reopens an issue (the `issues`
 #     trigger). No label is needed; a `campaign` issue is the sweep's, not the agent's;
 #   - a person with write access comments `/agent ...` on an issue (the
@@ -36,12 +36,19 @@ name: Maintenance agent
 #     comparison of models on one issue without publishing anything;
 #   - a failed build of an agent pull request (the `workflow_run` trigger): the
 #     route job dispatches one retry on that pull request, and a second failure
-#     goes to the escalate job, which closes the pull request for an owner.
+#     goes to the escalate job, which closes the pull request for an owner;
+#   - a review of an agent pull request by Shuni, Baz or a person with write access
+#     that leaves unresolved threads they opened (the `pull_request_review` trigger;
+#     a single comment or a reply is a submitted review too): the route job
+#     dispatches a review revision, which fixes or answers each thread, and after
+#     three revisions the escalate job closes the pull request for an owner.
 on:
   issues:
     types: [opened, edited, reopened]
   issue_comment:
     types: [created]
+  pull_request_review:
+    types: [submitted]
   workflow_dispatch:
     inputs:
       issue:
@@ -70,13 +77,19 @@ on:
         required: false
         type: boolean
         default: false
+      review:
+        description: Revise the agent pull request `pr` for its unresolved review threads
+        required: false
+        type: boolean
+        default: false
   workflow_run:
     workflows: [Build images, Lint, Build APK repository]
     types: [completed]
     branches: ['agent/issue-*']
 # bot-pr-failures.yaml reads the issue number from this title to find issues without a recent run.
 run-name: >-
-  ${{ github.event_name == 'workflow_run' && 'Maintenance agent: route' ||
+  ${{ (github.event_name == 'workflow_run' || github.event_name == 'pull_request_review') &&
+  'Maintenance agent: route' ||
   format('Maintenance agent: #{0}', inputs.issue || github.event.issue.number) }}
 permissions: {}
 
@@ -97,7 +110,7 @@ concurrency:
     contains(fromJSON('["NONE", "FIRST_TIMER", "FIRST_TIME_CONTRIBUTOR", "MANNEQUIN"]'),
     github.event.comment.author_association)) && format('skip-{0}', github.run_id) ||
     inputs.issue || github.event.issue.number ||
-    format('wr-{0}', github.event.workflow_run.id) }}
+    format('wr-{0}', github.event.workflow_run.id || github.run_id) }}
   cancel-in-progress: false
 
 env:
@@ -109,8 +122,10 @@ jobs:
   # Decides whether a run may start, before anything holds a secret.
   gate:
     outputs:
-      pr_branch: ${{ steps.pr.outputs.pr_branch }}
-      pr_sha: ${{ steps.pr.outputs.pr_sha }}
+      pr_branch: ${{ steps.pr.outputs.pr_branch || steps.review.outputs.pr_branch }}
+      pr_sha: ${{ steps.pr.outputs.pr_sha || steps.review.outputs.pr_sha }}
+      threads: ${{ steps.review.outputs.threads }}
+      reviewers: ${{ steps.review.outputs.reviewers }}
     # An issue event counts only for an issue that is not waiting for an owner,
     # and a comment only when it starts with `/agent` and is not on a pull
     # request. The issue must be written by a person with write access, or by one
@@ -168,7 +183,7 @@ jobs:
       # can dispatch, so both are checked here, not trusted.
       - name: Validate the retry pull request and failed run
         id: pr
-        if: inputs.pr != ''
+        if: inputs.pr != '' && !inputs.review
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -188,12 +203,26 @@ jobs:
           printf 'pr_branch=%s\npr_sha=%s\n' "$branch" "$sha" >> "$GITHUB_OUTPUT"
           shas=$(gh api "repos/${REPOSITORY}/pulls/${PR}/commits" --paginate \
             --jq '.[] | select((.parents | length) == 1 and
-              .commit.author.email == "tektum[bot]@users.noreply.github.com") | .sha')
+              .commit.author.email == "tektum[bot]@users.noreply.github.com" and
+              ((.commit.message // "") | split("\n") | any(. == "Agent-Review: true") | not)) | .sha')
           # Exactly one agent commit: a second dispatched retry on the same pull request starts no model.
+          # A review revision's commit is not a build attempt and does not count.
           [[ -n "$shas" && "$shas" != *$'\n'* ]]
+
+      # A review revision is decided again when its turn comes: a run before it may
+      # have answered the threads, or used the last revision. Then no model starts.
+      - name: Find the review threads to answer
+        id: review
+        if: inputs.pr != '' && inputs.review
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ inputs.pr }}
+        run: scripts/route_agent_pr_review.sh
 
   agent:
     needs: gate
+    if: needs.gate.outputs.threads != '' || !inputs.review
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-agent/runner=4cpu-linux-x64
     timeout-minutes: 30
     permissions:
@@ -268,6 +297,8 @@ jobs:
           PR: ${{ inputs.pr }}
           FAILED_RUN: ${{ inputs.failed_run }}
           COMMENT: ${{ github.event.comment.id }}
+          THREADS: ${{ needs.gate.outputs.threads }}
+          REVIEWERS: ${{ needs.gate.outputs.reviewers }}
         run: |
           set -euo pipefail
           # The path of the real base URL, such as /v1, is kept on the proxy URL.
@@ -279,8 +310,14 @@ jobs:
           fi
           printf '%s\n' '{"projects": {"/home/agent/repo": "trusted"}}' |
             sudo -u agent tee /home/agent/freehand/config.json > /dev/null
-          # Prompt and substituted values come from main and the validated gate; only numbers are inserted.
-          if [[ -n "$PR" ]]; then
+          # Prompt and substituted values come from main and the validated gate; only numbers,
+          # review thread ids and logins are inserted.
+          if [[ -n "$THREADS" ]]; then
+            [[ "$PR" =~ ^[1-9][0-9]*$ ]]
+            [[ "$THREADS " =~ ^(PRRT_[A-Za-z0-9_-]+\ )+$ && "$REVIEWERS " =~ ^([A-Za-z0-9-]+(\[bot\])?\ )+$ ]]
+            run_url=""
+            prompt=.github/agent/review-prompt.md
+          elif [[ -n "$PR" ]]; then
             [[ "$PR" =~ ^[1-9][0-9]*$ && "$FAILED_RUN" =~ ^[1-9][0-9]*$ ]]
             run_url="https://github.com/${GITHUB_REPOSITORY}/actions/runs/${FAILED_RUN}"
             prompt=.github/agent/retry-prompt.md
@@ -295,6 +332,7 @@ jobs:
             answer=.github/agent/comment-prompt.md
           fi
           sed -e "s/{{ISSUE}}/${ISSUE}/g" -e "s/{{PR}}/${PR}/g" -e "s|{{RUN_URL}}|${run_url}|g" \
+            -e "s/{{THREADS}}/${THREADS}/g" -e "s/{{REVIEWERS}}/${REVIEWERS}/g" \
             -e "s/{{COMMENT}}/${COMMENT}/g" -e 's|{{OUT}}|/home/agent/out|g' "$prompt" "$answer" |
             sudo -u agent -H env -i \
               PATH=/usr/local/bin:/usr/bin:/bin HOME=/home/agent FREEHAND_HOME=/home/agent/freehand \
@@ -363,11 +401,14 @@ jobs:
           PR_NUMBER: ${{ inputs.pr }}
           PR_BRANCH: ${{ needs.gate.outputs.pr_branch }}
           PR_SHA: ${{ needs.gate.outputs.pr_sha }}
+          # Only these threads may be answered and resolved: the gate found them unresolved and
+          # opened by a trusted reviewer.
+          REVIEW_THREADS: ${{ needs.gate.outputs.threads }}
         run: |
           set -euo pipefail
           # Retry mode is on only when a pull request number is set.
           if [[ -z "$PR_NUMBER" ]]; then
-            unset PR_NUMBER PR_BRANCH PR_SHA
+            unset PR_NUMBER PR_BRANCH PR_SHA REVIEW_THREADS
           fi
           git config user.name "tektum[bot]"
           git config user.email "tektum[bot]@users.noreply.github.com"
@@ -380,7 +421,7 @@ jobs:
     if: >-
       !cancelled() && (needs.agent.result == 'failure' || needs.agent.result == 'cancelled' ||
         needs.publish.result == 'failure') &&
-      github.event_name != 'workflow_run' && inputs.pr == '' &&
+      github.event_name != 'workflow_run' && (inputs.pr == '' || inputs.review) &&
       (github.event_name != 'workflow_dispatch' || inputs.publish)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-report/runner=1cpu-linux-x64
     timeout-minutes: 5
@@ -401,7 +442,7 @@ jobs:
   escalate-retry:
     needs: [gate, agent, publish]
     if: >-
-      !cancelled() && inputs.pr != '' && inputs.publish && needs.gate.result == 'success' &&
+      !cancelled() && inputs.pr != '' && !inputs.review && inputs.publish && needs.gate.result == 'success' &&
       (needs.agent.result == 'failure' || needs.agent.result == 'cancelled' ||
         needs.publish.result == 'failure' || needs.publish.result == 'cancelled')
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-escalate-retry/runner=1cpu-linux-x64
@@ -468,15 +509,23 @@ jobs:
           SECOND_RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: scripts/escalate_agent_pr.sh
 
-  # The only job a workflow_run event starts. It holds nothing but GITHUB_TOKEN
-  # and checks out main, never the pull request. A failed build of an agent pull
-  # request is retried once by dispatching this workflow, then escalated.
+  # The only job a workflow_run or pull_request_review event starts. It holds
+  # nothing but GITHUB_TOKEN and checks out main, never the pull request. A failed
+  # build of an agent pull request is retried once by dispatching this workflow,
+  # then escalated. A review is answered by a dispatched review revision, at most
+  # three times, then escalated. The publish job's own replies come from the app
+  # and are skipped, so a revision never starts the next one.
   route:
     if: >-
-      github.event_name == 'workflow_run' && github.repository == 'tektum/verity-images' &&
-      vars.AGENT_MODEL != '' && github.event.workflow_run.event == 'pull_request' &&
-      github.event.workflow_run.head_repository.full_name == github.repository &&
-      contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion)
+      github.repository == 'tektum/verity-images' && vars.AGENT_MODEL != '' &&
+      (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' &&
+        github.event.workflow_run.head_repository.full_name == github.repository &&
+        contains(fromJSON('["failure","cancelled"]'), github.event.workflow_run.conclusion) ||
+      github.event_name == 'pull_request_review' &&
+        github.event.pull_request.head.repo.full_name == github.repository &&
+        startsWith(github.event.pull_request.head.ref, 'agent/issue-') &&
+        (github.event.sender.type != 'Bot' ||
+          contains(fromJSON('["shuni-bot[bot]", "baz-reviewer[bot]"]'), github.event.sender.login)))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-route/runner=1cpu-linux-x64
     timeout-minutes: 5
     permissions:
@@ -486,19 +535,23 @@ jobs:
       issues: read
       pull-requests: read
     outputs:
-      action: ${{ steps.route.outputs.action }}
-      issue: ${{ steps.route.outputs.issue }}
-      pr: ${{ steps.route.outputs.pr }}
+      action: ${{ steps.route.outputs.action || steps.review.outputs.action }}
+      issue: ${{ steps.route.outputs.issue || steps.review.outputs.issue }}
+      pr: ${{ steps.route.outputs.pr || steps.review.outputs.pr }}
       first_run_url: ${{ steps.route.outputs.first_run_url }}
-      second_run_url: ${{ steps.route.outputs.second_run_url }}
+      second_run_url: ${{ steps.route.outputs.second_run_url || steps.review.outputs.second_run_url }}
+      reason: ${{ steps.review.outputs.reason }}
     steps:
+      # A review event runs on the pull request's merge ref: the scripts still come from main.
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
+          ref: main
           persist-credentials: false
 
       - name: Decide retry, escalate or skip
         id: route
+        if: github.event_name == 'workflow_run'
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
@@ -523,8 +576,29 @@ jobs:
           gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
             -f issue="$ROUTE_ISSUE" -f pr="$ROUTE_PR" -f failed_run="$FAILED_RUN"
 
-  # The second failure: no model runs. The pull request is closed and the issue
-  # goes to an owner.
+      - name: Decide review revision, escalate or skip
+        id: review
+        if: github.event_name == 'pull_request_review'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          PR_NUMBER: ${{ github.event.pull_request.number }}
+          REVIEWER: ${{ github.event.review.user.login }}
+        run: scripts/route_agent_pr_review.sh
+
+      - name: Start the review revision
+        if: steps.review.outputs.action == 'review'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          ROUTE_ISSUE: ${{ steps.review.outputs.issue }}
+          ROUTE_PR: ${{ steps.review.outputs.pr }}
+        run: |
+          gh workflow run agent.yaml --repo "$REPOSITORY" --ref main \
+            -f issue="$ROUTE_ISSUE" -f pr="$ROUTE_PR" -f review=true
+
+  # The second failure, or a fourth review: no model runs. The pull request is
+  # closed and the issue goes to an owner.
   escalate:
     needs: route
     if: needs.route.outputs.action == 'escalate'
@@ -555,4 +629,5 @@ jobs:
           PR_NUMBER: ${{ needs.route.outputs.pr }}
           FIRST_RUN_URL: ${{ needs.route.outputs.first_run_url }}
           SECOND_RUN_URL: ${{ needs.route.outputs.second_run_url }}
+          REASON: ${{ needs.route.outputs.reason }}
         run: scripts/escalate_agent_pr.sh

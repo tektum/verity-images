@@ -6,7 +6,8 @@
 # only calls gh to read. Writes `action` (skip, retry or escalate) to
 # GITHUB_OUTPUT, and for retry or escalate also `issue`, `pr`, `first_run_url`
 # and `second_run_url`. One bot commit means the agent has not retried yet
-# (retry); two or more mean it has (escalate).
+# (retry); two or more mean it has (escalate). A review revision's commit (trailer
+# `Agent-Review: true`) is not a build attempt and does not count.
 set -euo pipefail
 
 : "${REPOSITORY:?}" "${HEAD_BRANCH:?}" "${HEAD_SHA:?}" "${HEAD_REPOSITORY:?}"
@@ -64,7 +65,8 @@ issue_ok=$(gh issue view "$issue" --repo "$REPOSITORY" --json state,labels --jq 
 [[ "$issue_ok" == true ]] || skip "issue #$issue is closed or already needs an owner"
 
 shas=$(gh api "repos/${REPOSITORY}/pulls/${pr}/commits" --paginate \
-  --jq '.[] | select((.parents | length) == 1 and .commit.author.email == "tektum[bot]@users.noreply.github.com") | .sha')
+  --jq '.[] | select((.parents | length) == 1 and .commit.author.email == "tektum[bot]@users.noreply.github.com" and
+    ((.commit.message // "") | split("\n") | any(. == "Agent-Review: true") | not)) | .sha')
 commits=()
 if [[ -n "$shas" ]]; then
   mapfile -t commits <<< "$shas"
