@@ -73,6 +73,8 @@ threads=()
 declare -A reviewers=()
 while read -ra words; do
   ((${#words[@]})) && [[ "${trust[${words[1]:--}]:-false}" == true ]] || continue
+  # The agent had the last word: the thread waits for its opener, not for another round.
+  [[ "${words[-1]}" != "tektum[bot]" ]] || continue
   [[ "${words[0]}" =~ ^PRRT_[A-Za-z0-9_-]+$ ]] || skip "thread id ${words[0]} is not a review thread"
   threads+=("${words[0]}")
   for login in "${words[@]:1}"; do

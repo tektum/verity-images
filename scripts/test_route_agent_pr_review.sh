@@ -104,10 +104,16 @@ expect threads=PRRT_a
 reset; REVIEWER=visitor; skipped
 reset; REVIEWER='tektum[bot]'; skipped
 
-# A review that leaves only resolved threads does nothing.
+# A review that leaves only resolved threads does nothing, nor does one whose open threads the
+# agent answered last: they wait for their opener.
 reset
 GH_THREADS=$(threads "$(thread PRRT_done true Bot:shuni-bot)")
 skipped
+reset
+REVIEWER=maintainer
+GH_THREADS=$(threads "$(thread PRRT_m false User:maintainer Bot:tektum)" "$(thread PRRT_b false Bot:shuni-bot Bot:tektum User:maintainer)")
+route
+expect threads=PRRT_b
 
 # Three revisions so far: the fourth review escalates instead of running. Markers somebody else
 # wrote do not count.
