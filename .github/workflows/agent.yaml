@@ -81,9 +81,13 @@ run-name: >-
 permissions: {}
 
 # One run per issue at a time; a newer event waits for the running one.
+# A comment the gate skips gets a group of its own, so it cannot cancel a run
+# that is waiting for the issue's group.
 concurrency:
   group: >-
-    maintenance-agent-${{ inputs.issue || github.event.issue.number ||
+    maintenance-agent-${{ github.event_name == 'issue_comment' &&
+    !startsWith(github.event.comment.body, '/agent') && format('skip-{0}', github.run_id) ||
+    inputs.issue || github.event.issue.number ||
     format('wr-{0}', github.event.workflow_run.id) }}
   cancel-in-progress: false
 
