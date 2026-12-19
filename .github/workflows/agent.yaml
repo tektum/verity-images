@@ -124,7 +124,9 @@ jobs:
     outputs:
       pr_branch: ${{ steps.pr.outputs.pr_branch || steps.review.outputs.pr_branch }}
       # A retry works on its agent pull request head, a pr-failure issue on the person's pinned head.
-      pr_sha: ${{ steps.pr.outputs.pr_sha || steps.review.outputs.pr_sha || (steps.pin.outputs.base && steps.pin.outputs.head) }}
+      pr_sha: >-
+        ${{ steps.pr.outputs.pr_sha || steps.review.outputs.pr_sha ||
+        (steps.pin.outputs.base && steps.pin.outputs.head) }}
       threads: ${{ steps.review.outputs.threads }}
       reviewers: ${{ steps.review.outputs.reviewers }}
     # An issue event counts only for an issue that is not waiting for an owner,

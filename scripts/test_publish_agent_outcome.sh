@@ -156,7 +156,7 @@ GH_PULL=$(person_pull "$person") publish
 [[ $(git -C "$work/remote.git" rev-parse agent/issue-42-1001^) == "$person" ]]
 [[ $(git -C "$work/remote.git" show agent/issue-42-1001:images/demo/melange.yaml) == "version: 6" ]]
 grep -Fq 'pr create --repo owner/repo --base fix/person --head agent/issue-42-1001 --title fix(demo): bump to 2' "$GH_LOG"
-grep -Fq 'pr comment 8 --repo owner/repo --body The maintenance agent proposes a fix for the failing checks tracked in #42: https://example.test/pull/7.' "$GH_LOG"
+grep -Fq 'pr comment 8 --repo owner/repo --body-file ' "$GH_LOG"
 if grep -q '^pr merge' "$GH_LOG"; then
   printf 'auto-merge set on a pull request into a person'"'"'s branch\n' >&2
   exit 1

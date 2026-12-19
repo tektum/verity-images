@@ -158,8 +158,9 @@ case "$outcome" in
       if [[ -n "$base" ]]; then
         # Nothing is pushed to or merged into the person's branch: they merge the proposal themselves.
         url=$(gh pr create --repo "$repository" --base "$base" --head "$branch" --title "$title" --body-file "$work/body.md")
-        gh pr comment "$(sed -n 's/^pr=//p' <<< "$pin")" --repo "$repository" \
-          --body "The maintenance agent proposes a fix for the failing checks tracked in #${issue}: ${url}. Merge it into this branch if it is right."
+        printf 'The maintenance agent proposes a fix for the failing checks tracked in #%s: %s. Merge it into this branch if it is right.\n' \
+          "$issue" "$url" > "$work/proposal.md"
+        gh pr comment "$(sed -n 's/^pr=//p' <<< "$pin")" --repo "$repository" --body-file "$work/proposal.md"
       else
         url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
         gh pr merge "$url" --auto
