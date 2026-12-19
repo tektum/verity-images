@@ -776,6 +776,14 @@ A Cargo image resolves fixable crate advisories with the shared
   An issue whose agent pull request has been open for 24 hours, or with three agent
   answers and no merged fix, goes to an owner (`needs-owner`) instead. At most
   five agent runs start per sweep.
+- `.github/workflows/campaigns.yaml` applies one change, already merged for one
+  image, to many. Open an issue labelled `campaign` with one `Exemplar: #N` line
+  naming the merged pull request and a checklist of image directories
+  (`- [ ] images/nginx`). The daily sweep opens one `campaign-task` issue per
+  image and starts the agent on it, at most five per sweep, and ticks the box
+  when the agent's pull request merges. A task still open after three days goes
+  to an owner, and three tasks waiting for an owner pause the campaign. Closing a
+  task by hand ticks its box.
 
 ## Recommended branch protection
 

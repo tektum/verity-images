@@ -41,6 +41,7 @@ refused() {
 GH_ISSUE=$(issue 'github-actions[bot]') allowed 'a main-failure issue the sweep opened'
 GH_ISSUE=$(issue 'tektum[bot]' blocked-upstream) allowed 'a blocked-upstream issue the agent opened'
 GH_ISSUE=$(issue writer bot-pr-failure) allowed 'an issue a writer opened'
+GH_ISSUE=$(issue 'github-actions[bot]' campaign-task) allowed 'a campaign task the sweep opened'
 GH_ISSUE=$(issue admin) SENDER=writer allowed 'an issue event a writer made'
 
 # A dispatched run (no SENDER) still checks the issue's author: the sweep dispatches whoever wrote it.

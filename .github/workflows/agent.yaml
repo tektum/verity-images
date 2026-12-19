@@ -1,7 +1,8 @@
 name: Maintenance agent
 
 # Runs one unattended Freehand agent session on one open main-failure,
-# blocked-upstream or bot-pr-failure issue, in two jobs with different trust:
+# blocked-upstream, bot-pr-failure or campaign-task issue, in two jobs with
+# different trust:
 #
 #   agent    runs the model as a separate user with read-only repository access
 #            and no secret. Its model requests go through a local proxy that
@@ -23,7 +24,7 @@ name: Maintenance agent
 #
 # It starts in four ways:
 #   - a person opens or edits a labelled maintenance issue (the `issues` trigger);
-#   - main-failures.yaml, blocked-rechecks.yaml and bot-pr-failures.yaml dispatch
+#   - main-failures.yaml, blocked-rechecks.yaml, bot-pr-failures.yaml and campaigns.yaml dispatch
 #     it for the issues they open, flag or find without a recent run, because an
 #     issue written with GITHUB_TOKEN raises no event;
 #   - a manual dispatch, where `model` and `publish: false` allow a side-by-side
@@ -105,7 +106,8 @@ jobs:
         (github.event.sender.type != 'Bot' &&
           (contains(github.event.issue.labels.*.name, 'main-failure') ||
             contains(github.event.issue.labels.*.name, 'blocked-upstream') ||
-            contains(github.event.issue.labels.*.name, 'bot-pr-failure')) &&
+            contains(github.event.issue.labels.*.name, 'bot-pr-failure') ||
+            contains(github.event.issue.labels.*.name, 'campaign-task')) &&
           !contains(github.event.issue.labels.*.name, 'needs-owner')))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-gate/runner=1cpu-linux-x64
     timeout-minutes: 5

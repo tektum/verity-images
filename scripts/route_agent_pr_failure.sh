@@ -59,7 +59,8 @@ IFS=$'\t' read -r pr author pr_sha pr_repo pr_url <<< "$pulls" || true
 [[ "$pr_sha" == "$HEAD_SHA" ]] || skip "run is for $HEAD_SHA but the pull request head is $pr_sha"
 
 issue_ok=$(gh issue view "$issue" --repo "$REPOSITORY" --json state,labels --jq '
-  .state == "OPEN" and any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure")) and
+  .state == "OPEN" and
+  any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure", "campaign-task")) and
   all(.labels[]; .name != "needs-owner")
 ')
 [[ "$issue_ok" == true ]] || skip "issue #$issue is closed, not a maintenance issue, or already needs an owner"
