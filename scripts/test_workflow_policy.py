@@ -1015,7 +1015,8 @@ def main() -> None:
         "github.event.workflow_run.head_repository.full_name == github.repository"
         in security_job
     )
-    assert "github.actor == 'omercnet'" in security_job
+    # The manual path is for the automation owner, named in a repository variable and not in the file.
+    assert "github.actor == vars.AUTOMATION_OWNER))" in security_job
     assert "github.event_name == 'workflow_run'" in security_job
     assert "github.event_name == 'workflow_dispatch'" in security_job
     assert runner(security_job) == f"{RUNS_ON_PREFIX}approve/runner=1cpu-linux-x64"

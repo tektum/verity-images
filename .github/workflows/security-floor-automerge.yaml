@@ -36,7 +36,7 @@ jobs:
       github.event.workflow_run.head_repository.full_name == github.repository &&
       github.event.workflow_run.actor.login == 'renovate[bot]' &&
       github.event.workflow_run.triggering_actor.login == 'renovate[bot]') ||
-      (github.event_name == 'workflow_dispatch' && github.actor == 'omercnet'))
+      (github.event_name == 'workflow_dispatch' && github.actor == vars.AUTOMATION_OWNER))
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-approve/runner=1cpu-linux-x64
     timeout-minutes: 10
     permissions:
