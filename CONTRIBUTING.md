@@ -754,7 +754,12 @@ A Cargo image resolves fixable crate advisories with the shared
   consecutive runs, or has failed for more than 24 hours without a later success,
   gets one `main-failure` issue, reopened or updated instead of duplicated. The issue
   closes on that image's next successful `main` build. Pull request and merge queue
-  runs never count, and a cancelled or timed out job is a failure.
+  runs never count, and a cancelled or timed out job is a failure. Any other workflow
+  failing on `main` (push, schedule, dispatch or workflow_run runs, by the same three runs or 24
+  hours rule) gets one `Main workflow failing: <name>` issue with run links, closed
+  on its next success; per-issue or per-pull-request workflows, the monitor and lock refresh are
+  skipped. Each open CodeQL code scanning alert gets one `code-scanning` issue,
+  closed when the alert is fixed or dismissed. All three start the maintenance agent.
 - `.github/workflows/agent.yaml` starts the maintenance agent on an issue. Open an
   issue to ask for an image change: when its author has write access the agent
   starts on it with no label, and answers with a pull request or a comment that

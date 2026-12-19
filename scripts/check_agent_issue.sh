@@ -4,7 +4,7 @@
 # The issue must be open, not a pull request, not the image dashboard and not a `campaign` issue, which the campaign sweep
 # works on. The agent reads its body, so its author must have write access, or be one of the
 # repository's own bots, whose issue must also carry a maintenance label (main-failure,
-# blocked-upstream, bot-pr-failure or campaign-task): a bot also writes dashboards that are no
+# blocked-upstream, bot-pr-failure, campaign-task or code-scanning): a bot also writes dashboards that are no
 # work for the agent. A dispatch (the daily sweep restarts every open main-failure issue) is
 # checked the same way as an event. SENDER, set for an issue or comment event, is the person who
 # opened or edited the issue or wrote the comment, and must have write access too.
@@ -19,7 +19,7 @@ issue=${ISSUE:?ISSUE is required}
 
 info=$(gh api "repos/${repository}/issues/${issue}" --jq '
   [(.state == "open" and (.pull_request | not) and all(.labels[]; .name | IN("campaign", "image-dashboard") | not)),
-   any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure", "campaign-task")),
+   any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure", "campaign-task", "code-scanning")),
    .user.login] | @tsv')
 IFS=$'\t' read -r open maintenance author <<< "$info"
 [[ "$open" == true ]] || { printf '#%s is not an open issue for the agent\n' "$issue" >&2; exit 1; }

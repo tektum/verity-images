@@ -203,6 +203,8 @@ def test_recovered_image_is_not_closed_as_aborted() -> None:
             return [{"jobs": jobs[int(match.group(1))]}]
         if "/issues?labels=main-failure&state=all" in path:
             return issues
+        if "/actions/runs?branch=main" in path:
+            return [{"workflow_runs": []}]
         raise AssertionError(path)
 
     class FrozenDatetime(datetime):
@@ -217,7 +219,7 @@ def test_recovered_image_is_not_closed_as_aborted() -> None:
         patch.object(alerts, "apply") as applied,
     ):
         alerts.main()
-    actions = applied.call_args.args[0]
+    actions = applied.call_args_list[0].args[0]
     # The recovery close is the only action; a close-aborted here would duplicate
     # the comment and overwrite state_reason=completed with not_planned.
     assert [(action.kind, action.image) for action in actions] == [("close", "maven")]
@@ -372,6 +374,8 @@ def test_main_wiring() -> None:
             return [{"jobs": jobs[int(match.group(1))]}]
         if "/issues?labels=main-failure&state=all" in path:
             return issues
+        if "/actions/runs?branch=main" in path:
+            return [{"workflow_runs": []}]
         raise AssertionError(path)
 
     class FrozenDatetime(datetime):
@@ -387,13 +391,104 @@ def test_main_wiring() -> None:
     ):
         alerts.main()
     assert not any("/runs/5/" in path for path in requested)
-    actions, repository, latest = applied.call_args.args
+    actions, repository, latest = applied.call_args_list[0].args
     assert repository == REPOSITORY
     assert [(action.kind, action.image, action.issue) for action in actions] == [
         ("close", "loki", 11),
         ("reopen", "temporal", 12),
     ]
     assert latest["loki"].run_id == 4
+
+
+def workflow_run(run_id: int, hours_ago: float, conclusion: str = "failure", **overrides: object) -> dict:
+    return run(run_id, NOW - timedelta(hours=hours_ago), name="Lint", path=".github/workflows/lint.yaml",
+               conclusion=conclusion) | overrides
+
+
+def sweep_workflows(workflow_runs: list[dict], issues: list[dict]) -> list:
+    """Drive main() and return the arguments of the workflow apply call."""
+    def fake_api(*arguments: str) -> object:
+        path = arguments[-1]
+        if "/actions/workflows/build.yaml/runs?" in path:
+            return [{"workflow_runs": []}]
+        if "/issues?labels=main-failure&state=all" in path:
+            return [issues]
+        if "/actions/runs?branch=main&status=completed&created=%3E%3D2026-11-22T12:00:00Z" in path:
+            return [{"workflow_runs": workflow_runs}]
+        raise AssertionError(path)
+
+    class FrozenDatetime(datetime):
+        @classmethod
+        def now(cls, tz: object = None) -> datetime:
+            return NOW
+
+    with (
+        patch.dict(alerts.os.environ, {"REPOSITORY": REPOSITORY}),
+        patch.object(alerts, "datetime", FrozenDatetime),
+        patch.object(alerts, "api", fake_api),
+        patch.object(alerts, "apply") as applied,
+    ):
+        alerts.main()
+    assert applied.call_count == 2
+    return applied.call_args_list[1].args
+
+
+def test_workflow_failures() -> None:
+    def approver(run_id: int, hours_ago: float) -> dict:
+        return workflow_run(run_id, hours_ago, name="Approve trusted bot pull requests",
+                            path=".github/workflows/bot-pr-approve.yaml", event="workflow_run")
+
+    def image_build(run_id: int, hours_ago: float) -> dict:
+        return workflow_run(run_id, hours_ago, name="Build images", path=".github/workflows/build.yaml")
+
+    failing = [
+        workflow_run(1, 30), workflow_run(2, 20, event="schedule"), workflow_run(3, 10),
+        # No evidence: a cancelled run, and pull request or merge queue runs, red or green.
+        workflow_run(4, 3, "cancelled"),
+        workflow_run(5, 2, "success", event="pull_request", head_branch="fix"),
+        workflow_run(6, 1, "success", event="merge_group"),
+        # Judged elsewhere: Build per image, lock refreshes per image, the approver per pull request.
+        *[image_build(10 + hours, hours) for hours in (5, 6, 7)],
+        *[approver(20 + hours, hours) for hours in (5, 6, 7)],
+        *[workflow_run(30 + hours, hours, name="Refresh APKO locks", path=".github/workflows/apko-lock-refresh.yaml",
+                       event="schedule") for hours in (5, 6, 7)],
+    ]
+    actions, repository, latest = sweep_workflows(failing, [])
+    assert repository == REPOSITORY
+    assert [(action.kind, action.image, action.prefix) for action in actions] == [
+        ("create", "Lint", alerts.WORKFLOW_TITLE),
+    ]
+    body = actions[0].body
+    assert "has failed 3 consecutive trusted main runs" in body
+    assert all(f"/actions/runs/{run_id})" in body for run_id in (1, 2, 3))
+    assert "/runs/5)" not in body and "/runs/4)" not in body
+
+    # Catalog runs after every Build: a skipped run (a pull request Build) is no evidence,
+    # and its post-Build failures on main count.
+    def catalog(run_id: int, hours_ago: float, conclusion: str = "failure") -> dict:
+        return workflow_run(run_id, hours_ago, conclusion, name="Build catalog data",
+                            path=".github/workflows/catalog.yaml", event="workflow_run")
+
+    actions = sweep_workflows([catalog(1, 30), catalog(2, 20), catalog(3, 15, "skipped"), catalog(4, 10)], [])[0]
+    assert [(action.kind, action.image) for action in actions] == [("create", "Build catalog data")]
+
+    # Two failures in under 24 hours do not alert yet.
+    assert sweep_workflows([workflow_run(2, 20), workflow_run(3, 10)], [])[0] == []
+
+    # The next successful main run closes the open issue.
+    lint_issue = {"number": 30, "title": "Main workflow failing: Lint", "state": "open", "body": body}
+    image_issue = issue(31, "Lint", "open")
+    actions, _, latest = sweep_workflows([*failing, workflow_run(7, 0.5, "success")], [lint_issue, image_issue])
+    assert [(action.kind, action.image, action.issue) for action in actions] == [("close", "Lint", 30)]
+    assert latest["Lint"].run_id == 7
+
+    # A create opens the issue under its workflow title and starts the agent.
+    with patch.object(alerts.subprocess, "run") as runner:
+        runner.return_value = subprocess.CompletedProcess([], 0, stdout='{"number": 8}', stderr="")
+        alerts.apply([alerts.Action("create", "Lint", body="b", prefix=alerts.WORKFLOW_TITLE)], REPOSITORY, {})
+    calls = [call.args[0] for call in runner.call_args_list]
+    assert "title=Main workflow failing: Lint" in calls[1]
+    assert calls[2][:4] == ["gh", "workflow", "run", "agent.yaml"] and calls[2][-1] == "issue=8"
 
 
 def test_read_retries() -> None:
@@ -434,9 +529,11 @@ def test_workflow() -> None:
     for trigger in ("pull_request", "push:", "workflow_run", "merge_group"):
         assert trigger not in workflow, trigger
     assert "\npermissions: {}\n" in workflow
-    assert "    permissions:\n      actions: write\n      contents: read\n      issues: write\n    steps:" in workflow
+    assert ("    permissions:\n      actions: write\n      contents: read\n      issues: write\n"
+            "      security-events: read\n    steps:") in workflow
     assert "persist-credentials: false" in workflow
     assert "run: python3 scripts/main_failure_alerts.py" in workflow
+    assert "run: python3 scripts/code_scanning_alerts.py" in workflow
 
 
 def main() -> None:
@@ -455,6 +552,7 @@ def main() -> None:
     test_recovered_image_is_not_closed_as_aborted()
     test_close_unsupported_issue_closes_on_abort()
     test_main_wiring()
+    test_workflow_failures()
     test_job_names_stay_parseable()
     test_read_retries()
     test_workflow()

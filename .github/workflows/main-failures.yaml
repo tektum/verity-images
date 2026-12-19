@@ -5,6 +5,8 @@ name: Main build failures
 # no later success. The issue closes on the image's next successful main build.
 # Outcomes come from the native-arm64 and publish job conclusions, because
 # build-gate only warns when a main run publishes some images but not others.
+# Other workflows failing on main get one issue per workflow by the same rule, and
+# each open CodeQL code scanning alert gets one code-scanning issue.
 on:
   schedule:
     - cron: "41 4 * * *"
@@ -25,6 +27,7 @@ jobs:
       actions: write
       contents: read
       issues: write
+      security-events: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -36,3 +39,9 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
         run: python3 scripts/main_failure_alerts.py
+
+      - name: Open or close code-scanning issues
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: python3 scripts/code_scanning_alerts.py

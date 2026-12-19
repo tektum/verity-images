@@ -19,6 +19,11 @@ THRESHOLD consecutive runs or has kept failing for longer than MAX_AGE, and clos
 on the image's next successful main run. Pull request and merge queue runs never
 count. The issue is the durable state: an open issue stays open until a success
 is observed, so LOOKBACK only needs to cover MAX_AGE plus the schedule interval.
+
+Every other workflow is judged the same way on its own trusted main runs (push,
+schedule, workflow_dispatch and workflow_run; pull request and merge queue runs
+never count) by run conclusion, and gets one "Main workflow failing" issue that
+holds run links only. Cancelled and skipped runs carry no evidence.
 """
 
 from __future__ import annotations
@@ -39,6 +44,20 @@ THRESHOLD: Final = 3
 MAX_AGE: Final = timedelta(hours=24)
 LOOKBACK: Final = timedelta(hours=72)
 MAIN_EVENTS: Final = frozenset({"push", "workflow_dispatch"})
+WORKFLOW_EVENTS: Final = MAIN_EVENTS | {"schedule", "workflow_run"}
+# build.yaml is judged per image above. agent.yaml, apko-lock-automerge.yaml,
+# bot-pr-approve.yaml and security-floor-automerge.yaml run per issue or pull request
+# (a workflow_run run reports head_branch main whatever triggered it), where a red run
+# can be a policy refusal. monitor.yaml and apko-lock-refresh.yaml open their own
+# issues (monitor_health_alerts.py, refresh_apko_locks.sh). catalog.yaml is the one
+# workflow_run workflow left: its job only runs after a main Build.
+SKIPPED_WORKFLOWS: Final = frozenset({
+    "build.yaml", "agent.yaml", "apko-lock-automerge.yaml", "bot-pr-approve.yaml",
+    "security-floor-automerge.yaml", "monitor.yaml", "apko-lock-refresh.yaml",
+})
+WORKFLOW_FAILURES: Final = frozenset({"failure", "timed_out", "startup_failure"})
+IMAGE_TITLE: Final = "Main build failing: "
+WORKFLOW_TITLE: Final = "Main workflow failing: "
 # Matrix jobs keep GitHub's default name, "<job> (<values>)", whose values follow the
 # matrix row's sorted keys. build_name sorts first, so it is the first value even when
 # GitHub truncates the rest of the name. scripts/cancel_stalled_jobs.sh relies on the
@@ -65,23 +84,23 @@ class Outcome:
 @dataclass(frozen=True)
 class Action:
     kind: str  # create, update, reopen, close
-    image: str
+    image: str  # or a workflow name, with prefix WORKFLOW_TITLE
     issue: int | None = None
     body: str = ""
-    comment: str = ""
+    prefix: str = IMAGE_TITLE
 
 
 def timestamp(value: str) -> datetime:
     return datetime.fromisoformat(value.replace("Z", "+00:00"))
 
 
-def main_runs(pages: list[dict], repository: str) -> list[dict]:
-    """Completed Build runs of this repository's main branch, newest first."""
+def main_runs(pages: list[dict], repository: str, events: frozenset[str] = MAIN_EVENTS) -> list[dict]:
+    """Completed runs of this repository's main branch, newest first."""
     runs = []
     for page in pages:
         for run in page["workflow_runs"]:
             if (
-                run["event"] in MAIN_EVENTS
+                run["event"] in events
                 and run["head_branch"] == "main"
                 and run["status"] == "completed"
                 and (run.get("head_repository") or {}).get("full_name") == repository
@@ -131,6 +150,24 @@ def run_outcomes(run: dict, jobs: list[dict]) -> list[Outcome]:
     return outcomes
 
 
+def workflow_outcomes(runs: list[dict]) -> list[Outcome]:
+    """One outcome per trusted main run of a workflow other than SKIPPED_WORKFLOWS, keyed by its name."""
+    return [
+        Outcome(
+            image=run["name"],
+            succeeded=run["conclusion"] == "success",
+            completed_at=timestamp(run["updated_at"]),
+            run_id=run["id"],
+            run_url=run["html_url"],
+            event=run["event"],
+            conclusions=(run["conclusion"],),
+        )
+        for run in runs
+        if Path(run["path"]).name not in SKIPPED_WORKFLOWS
+        and (run["conclusion"] == "success" or run["conclusion"] in WORKFLOW_FAILURES)
+    ]
+
+
 def aborted_image_jobs(run: dict, jobs: list[dict]) -> set[str]:
     """Images a cancelled run listed but never started a step for.
 
@@ -175,7 +212,7 @@ def alerting(streak: list[Outcome], now: datetime) -> bool:
 
 
 def title(image: str) -> str:
-    return f"Main build failing: {image}"
+    return f"{IMAGE_TITLE}{image}"
 
 
 def issue_body(image: str, streak: list[Outcome]) -> str:
@@ -192,15 +229,7 @@ def issue_body(image: str, streak: list[Outcome]) -> str:
         "",
         "| Run | Event | Completed | Job conclusions |",
         "|---|---|---|---|",
-    ]
-    for outcome in reversed(streak[-HISTORY_ROWS:]):
-        lines.append(
-            f"| [{outcome.run_id}]({outcome.run_url}) | {outcome.event} | "
-            f"{outcome.completed_at.strftime('%Y-%m-%d %H:%M UTC')} | {', '.join(outcome.conclusions)} |"
-        )
-    if len(streak) > HISTORY_ROWS:
-        lines.append(f"\n{len(streak) - HISTORY_ROWS} older failed runs are not listed.")
-    lines += [
+        *run_rows(streak),
         "",
         "This issue closes automatically after the next successful main build of this image.",
         "",
@@ -208,14 +237,41 @@ def issue_body(image: str, streak: list[Outcome]) -> str:
     return "\n".join(lines)
 
 
-def image_issues(pages: list[list[dict]]) -> dict[str, dict]:
-    """The issue that owns each image: its open issue, else its newest closed one."""
+def workflow_issue_body(name: str, streak: list[Outcome]) -> str:
+    first = streak[0]
+    return "\n".join([
+        f"<!-- verity-main-failure-workflow:{name} -->",
+        f"The `{name}` workflow has failed {len(streak)} consecutive trusted main "
+        f"run{'s' if len(streak) != 1 else ''} since {first.completed_at.strftime('%Y-%m-%d %H:%M UTC')}.",
+        "",
+        "| Run | Event | Completed | Conclusion |",
+        "|---|---|---|---|",
+        *run_rows(streak),
+        "",
+        "This issue closes automatically after the next successful main run of this workflow.",
+        "",
+    ])
+
+
+def run_rows(streak: list[Outcome]) -> list[str]:
+    rows = [
+        f"| [{outcome.run_id}]({outcome.run_url}) | {outcome.event} | "
+        f"{outcome.completed_at.strftime('%Y-%m-%d %H:%M UTC')} | {', '.join(outcome.conclusions)} |"
+        for outcome in reversed(streak[-HISTORY_ROWS:])
+    ]
+    if len(streak) > HISTORY_ROWS:
+        rows.append(f"\n{len(streak) - HISTORY_ROWS} older failed runs are not listed.")
+    return rows
+
+
+def image_issues(pages: list[list[dict]], prefix: str = IMAGE_TITLE) -> dict[str, dict]:
+    """The issue that owns each title suffix: its open issue, else its newest closed one."""
     owners: dict[str, dict] = {}
     for page in pages:
         for issue in page:
-            if "pull_request" in issue or not issue["title"].startswith(title("")):
+            if "pull_request" in issue or not issue["title"].startswith(prefix):
                 continue
-            image = issue["title"].removeprefix(title(""))
+            image = issue["title"].removeprefix(prefix)
             current = owners.get(image)
             rank = (issue["state"] == "open", issue["number"])
             if current is None or rank > (current["state"] == "open", current["number"]):
@@ -223,29 +279,31 @@ def image_issues(pages: list[list[dict]]) -> dict[str, dict]:
     return owners
 
 
-def plan(streaks: dict[str, list[Outcome] | None], issues: dict[str, dict], now: datetime) -> list[Action]:
+def plan(streaks: dict[str, list[Outcome] | None], issues: dict[str, dict], now: datetime,
+         prefix: str = IMAGE_TITLE) -> list[Action]:
+    write_body = workflow_issue_body if prefix == WORKFLOW_TITLE else issue_body
     actions = []
     for image, streak in sorted(streaks.items()):
         issue = issues.get(image)
         if streak is None:
             if issue is not None and issue["state"] == "open":
-                actions.append(Action("close", image, issue["number"]))
+                actions.append(Action("close", image, issue["number"], prefix=prefix))
             continue
         if not alerting(streak, now):
             continue
-        body = issue_body(image, streak)
+        body = write_body(image, streak)
         if issue is None:
-            actions.append(Action("create", image, body=body))
+            actions.append(Action("create", image, body=body, prefix=prefix))
         elif issue["state"] != "open":
-            actions.append(Action("reopen", image, issue["number"], body))
+            actions.append(Action("reopen", image, issue["number"], body, prefix))
         elif (issue.get("body") or "") != body:
-            actions.append(Action("update", image, issue["number"], body))
+            actions.append(Action("update", image, issue["number"], body, prefix))
     return actions
 
 
 def recovery_comment(outcome: Outcome) -> str:
     return (
-        f"Recovered: main Build run [{outcome.run_id}]({outcome.run_url}) published this image "
+        f"Recovered: main run [{outcome.run_id}]({outcome.run_url}) succeeded "
         f"at {outcome.completed_at.strftime('%Y-%m-%d %H:%M UTC')}. Closing."
     )
 
@@ -295,11 +353,11 @@ def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) ->
         if action.kind == "create":
             subprocess.run(
                 ["gh", "label", "create", LABEL, "--repo", repository, "--force", "--color", "B60205",
-                 "--description", "An image keeps failing its trusted main build"],
+                 "--description", "An image or workflow keeps failing on main"],
                 check=True,
                 timeout=120,
             )
-            created = api(f"repos/{repository}/issues", "--method", "POST", "-f", f"title={title(action.image)}",
+            created = api(f"repos/{repository}/issues", "--method", "POST", "-f", f"title={action.prefix}{action.image}",
                           "-f", f"body={action.body}", "-f", f"labels[]={LABEL}")
             dispatch_agent(repository, created.get("number") if isinstance(created, dict) else None)
         elif action.kind in {"update", "reopen"}:
@@ -321,7 +379,7 @@ def apply(actions: list[Action], repository: str, latest: dict[str, Outcome]) ->
                 "-f", f"body={recovery_comment(latest[action.image])}")
             api(f"repos/{repository}/issues/{action.issue}", "--method", "PATCH", "-f", "state=closed",
                 "-f", "state_reason=completed")
-        print(f"{action.kind} {title(action.image)}" + (f" (#{action.issue})" if action.issue else ""))
+        print(f"{action.kind} {action.prefix}{action.image}" + (f" (#{action.issue})" if action.issue else ""))
 
 
 def main() -> None:
@@ -340,7 +398,8 @@ def main() -> None:
         outcomes += results
     streaks = failure_streaks(outcomes)
     latest = {outcome.image: outcome for outcome in sorted(outcomes, key=lambda item: (item.completed_at, item.run_id))}
-    issues = image_issues(read_pages(f"repos/{repository}/issues?labels={LABEL}&state=all&per_page=100"))
+    issue_pages = read_pages(f"repos/{repository}/issues?labels={LABEL}&state=all&per_page=100")
+    issues = image_issues(issue_pages)
     actions = plan(streaks, issues, now)
     # An open issue that no surviving outcome supports, on an image the aborted
     # run never started, is an artefact of that abort: close it with the reason
@@ -357,6 +416,16 @@ def main() -> None:
     failing = sorted(image for image, streak in streaks.items() if streak)
     print(f"{len(outcomes)} image outcomes from main runs since {since}; failing now: {', '.join(failing) or 'none'}")
     apply(actions, repository, latest)
+
+    runs = main_runs(read_pages(f"repos/{repository}/actions/runs?branch=main&status=completed"
+                                f"&created=%3E%3D{since}&exclude_pull_requests=true&per_page=100"),
+                     repository, WORKFLOW_EVENTS)
+    outcomes = workflow_outcomes(runs)
+    streaks = failure_streaks(outcomes)
+    latest = {outcome.image: outcome for outcome in sorted(outcomes, key=lambda item: (item.completed_at, item.run_id))}
+    failing = sorted(name for name, streak in streaks.items() if streak)
+    print(f"{len(outcomes)} workflow outcomes from main runs; failing now: {', '.join(failing) or 'none'}")
+    apply(plan(streaks, image_issues(issue_pages, WORKFLOW_TITLE), now, WORKFLOW_TITLE), repository, latest)
 
 
 if __name__ == "__main__":
