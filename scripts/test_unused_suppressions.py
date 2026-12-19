@@ -54,6 +54,13 @@ def main() -> None:
     # version-pinned cannot be judged.
     assert refused(CONFIG, [])
     assert refused(CONFIG + "  - vulnerability: CVE-2\n    reason: Everywhere.\n", [{}])
+    # Many long ignores cannot grow the dashboard body without bound.
+    many = "ignore:\n" + "".join(
+        f"  - vulnerability: CVE-{n}\n    package:\n      name: {'m' * 300}\n      version: 1\n"
+        for n in range(30)
+    )
+    body = render(many, [{}])
+    assert "30 of 30" in body and "- and 20 more" in body and len(body) < 1600, len(body)
     # Every ignore in the repository's own file is readable.
     real = (Path(__file__).resolve().parents[1] / ".grype.yaml").read_text(encoding="utf-8")
     assert RULE.findall(real) and not refused(real, [{}])

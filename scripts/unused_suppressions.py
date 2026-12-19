@@ -21,7 +21,10 @@ from pathlib import Path
 RULE = re.compile(
     r"^  - vulnerability: (\S+)\n    package:\n      name: (\S+)\n      version: (\S+)\n", re.M
 )
-ROWS = 20
+# The section follows a dashboard body of up to 60 KiB and the factory section,
+# under GitHub's 65536 character limit, so it stays below about 1.5 KiB.
+ROWS = 10
+WIDTH = 120
 
 
 def render(config: str, scans: list[dict]) -> str:
@@ -43,7 +46,10 @@ def render(config: str, scans: list[dict]) -> str:
         "An ignore added for a build that has not published yet is listed until it does.",
         "",
     ]
-    lines += [f"- `{vulnerability}` {name} {version}" for vulnerability, name, version in unused[:ROWS]]
+    lines += [
+        f"- `{vulnerability}` {name} {version}"[:WIDTH]
+        for vulnerability, name, version in unused[:ROWS]
+    ]
     if len(unused) > ROWS:
         lines.append(f"- and {len(unused) - ROWS} more")
     return "\n".join(lines) + "\n"
