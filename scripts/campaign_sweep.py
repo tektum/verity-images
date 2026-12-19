@@ -64,9 +64,10 @@ def agent_pull(comments: list[dict]) -> int | None:
 
 
 def fixes(pull: dict, files: list[dict], task: int, image: str) -> bool:
-    """Whether a pull request is this task's merged fix: the agent's branch, only this image."""
+    """Whether a pull request is this task's fix, merged to main: the agent's branch, only this image."""
     return (
         bool(pull.get("merged"))
+        and pull["base"]["ref"] == "main"
         and pull["head"]["ref"].startswith(f"agent/issue-{task}-")
         and bool(files)
         and all(file["filename"].startswith(f"{image}/") for file in files)

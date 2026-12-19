@@ -52,10 +52,11 @@ def main() -> None:
     assert agent_pull([]) is None
 
     # The merged fix of task 12 for images/a: the agent's branch for that task, only that image.
-    pull = {"merged": True, "head": {"ref": "agent/issue-12-99"}}
+    pull = {"merged": True, "head": {"ref": "agent/issue-12-99"}, "base": {"ref": "main"}}
     files = [{"filename": "images/a/apko.yaml"}]
     assert fixes(pull, files, 12, "images/a")
     assert not fixes(pull | {"merged": False}, files, 12, "images/a")
+    assert not fixes(pull | {"base": {"ref": "other"}}, files, 12, "images/a")
     assert not fixes(pull, files, 1, "images/a")
     assert not fixes(pull, files, 12, "images/ab")
     assert not fixes(pull, [*files, {"filename": "images/b/apko.yaml"}], 12, "images/a")
