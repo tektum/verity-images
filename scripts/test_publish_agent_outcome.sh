@@ -10,7 +10,7 @@ cat > "$work/bin/gh" <<'EOF'
 #!/bin/bash
 set -euo pipefail
 # Only writes are logged: `gh api` is used for reads alone, except the GraphQL mutations.
-[[ "$1" == api && "$2" != graphql ]] || printf '%s\n' "$*" >> "$GH_LOG"
+[[ "$1" == api && ("$2" != graphql || "$*" != *mutation*) ]] || printf '%s\n' "$*" >> "$GH_LOG"
 [[ "$1 $2" != "${GH_FAIL:-}" ]] || exit 1
 case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
@@ -28,6 +28,8 @@ case "$1 $2" in
     issue=${GH_ISSUE:-$(jq -n --arg t "${GH_TITLE:-Main build failing: demo-jre}" '{title: $t, labels: []}')}
     jq -r "${@: -1}" <<<"$issue" ;;
   "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
+  # The opener of a review thread: Shuni opened PRRT_a and PRRT_b, a person PRRT_p.
+  "api graphql") [[ "$*" == *mutation* ]] || { [[ "$4" == id=PRRT_p ]] && printf 'User maintainer\n' || printf 'Bot shuni-bot\n'; } ;;
   "issue comment" | "pr comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
 EOF
@@ -333,21 +335,26 @@ mv "$work/out/outcome.json.new" "$work/out/outcome.json"
 REVIEW_THREADS='PRRT_a' retry_rejected "a thread answered twice" "each once"
 jq -c 'del(.replies)' "$work/out/outcome.json" > "$work/out/outcome.json.new"
 mv "$work/out/outcome.json.new" "$work/out/outcome.json"
-REVIEW_THREADS='PRRT_a' retry_rejected "a revision without replies" "a review revision needs replies"
+REVIEW_THREADS='PRRT_a' retry_rejected "a revision without replies" "one reply per review thread"
+jq -c '.replies = [{thread: "PRRT_a", body: "Done."}]' "$work/out/outcome.json" > "$work/out/outcome.json.new"
+mv "$work/out/outcome.json.new" "$work/out/outcome.json"
+REVIEW_THREADS='PRRT_a PRRT_b' retry_rejected "a thread left unanswered" "one reply per review thread"
 jq -c '.replies = [{thread: "PRRT_a", body: "Done."}]' "$work/out/outcome.json" > "$work/out/outcome.json.new"
 mv "$work/out/outcome.json.new" "$work/out/outcome.json"
 retry_rejected "replies on a build retry" "replies are only allowed on a review revision"
 
 # A revision that changes nothing only comments and answers.
-printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_b","body":"Intended."}]}' \
+# A thread a person opened gets its reply but stays open for that person to resolve.
+printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_b","body":"Intended."},{"thread":"PRRT_p","body":"Kept."}]}' \
   > "$work/out/outcome.json"
 before=$(git -C "$work/remote.git" rev-parse "$branch")
-review_env publish
+REVIEW_THREADS='PRRT_b PRRT_p' retry_env publish
 [[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" ]]
 calls 1 'pr comment 7 --repo owner/repo --body-file'
 calls 2 'api graphql -f id=PRRT_b -f body=Intended. -f query=mutation('
 calls 3 'api graphql -f id=PRRT_b -f query=mutation('
-[[ $(wc -l < "$GH_LOG") -eq 3 ]]
+calls 4 'api graphql -f id=PRRT_p -f body=Kept. -f query=mutation('
+[[ $(wc -l < "$GH_LOG") -eq 4 ]]
 grep -Fxq '<!-- agent-review -->' "$GH_COMMENT"
 
 # A retry that gives up closes the pull request after validation and after the issue handoff.

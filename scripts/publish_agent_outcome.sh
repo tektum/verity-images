@@ -56,8 +56,10 @@ if [[ -n "$review" ]]; then
     type == "array" and (map(.thread) | length == (unique | length)) and all(.[];
       type == "object" and (.thread | IN($ok[])) and (.body | type == "string" and length > 0 and length < 60000))
   ' "$out/outcome.json" >/dev/null || fail "replies may answer only the review threads the gate checked, each once"
-  [[ "$outcome" != fix && "$outcome" != pending ]] || jq -e '.replies | length > 0' "$out/outcome.json" >/dev/null ||
-    fail "a review revision needs replies"
+  # A thread left without an answer would hold the merge with no round left to answer it.
+  [[ "$outcome" != fix && "$outcome" != pending ]] ||
+    jq -e --arg threads "$review" '(.replies // [] | map(.thread) | sort) == ($threads | split(" ") | sort)' \
+      "$out/outcome.json" >/dev/null || fail "a review revision needs one reply per review thread the gate checked"
   printf '<!-- agent-review -->\n' >> "$work/comment.md"
 elif jq -e 'has("replies")' "$out/outcome.json" >/dev/null; then
   fail "replies are only allowed on a review revision"
@@ -214,6 +216,12 @@ if [[ -n "$review" && ("$outcome" == fix || "$outcome" == pending) ]]; then
     thread=$(jq -r ".replies[$i].thread" "$out/outcome.json")
     # shellcheck disable=SC2016 # GraphQL variables, not shell
     gh api graphql -f id="$thread" -f body="$(jq -r ".replies[$i].body" "$out/outcome.json")" -f query='mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }' > /dev/null
+    # Only a thread Shuni or Baz opened is resolved here; a person resolves their own, so the
+    # model cannot clear a maintainer's objection by arguing with it.
+    # shellcheck disable=SC2016
+    opener=$(gh api graphql -f id="$thread" -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { __typename login } } } } } }' \
+      --jq '.data.node.comments.nodes[0].author | "\(.__typename) \(.login)"')
+    [[ "$opener" == "Bot shuni-bot" || "$opener" == "Bot baz-reviewer" ]] || continue
     # shellcheck disable=SC2016
     gh api graphql -f id="$thread" -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }' > /dev/null
   done
