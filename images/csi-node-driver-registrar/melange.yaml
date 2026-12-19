@@ -1,7 +1,7 @@
 package:
   name: verity-csi-node-driver-registrar
   # yamllint disable-line rule:line-length
-  version: "2.18.0"  # renovate: datasource=github-releases depName=kubernetes-csi/node-driver-registrar versioning=regex:^(?<major>2)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "2.18.1"  # renovate: datasource=github-releases depName=kubernetes-csi/node-driver-registrar versioning=regex:^(?<major>2)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   epoch: 0
   description: CSI sidecar that registers a CSI driver with the kubelet plugin watcher
   copyright:
@@ -11,7 +11,7 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: 6f4e96f4222783370e4d2f3e3fc733b49c194a5f
+  source-commit: 94d9281501c9a74522d85b08b77e0ded1711889b
 
 environment:
   contents:
