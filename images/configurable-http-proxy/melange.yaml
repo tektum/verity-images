@@ -2,7 +2,7 @@ package:
   name: verity-configurable-http-proxy
   # yamllint disable-line rule:line-length
   version: "5.4.0"  # renovate: datasource=github-tags depName=jupyterhub/configurable-http-proxy versioning=regex:^(?<major>5)\.(?<minor>\d+)\.(?<patch>\d+)$
-  epoch: 0
+  epoch: 1  # Node.js 24.24.0 from verity-nodejs-24
   description: JupyterHub configurable-http-proxy with production npm dependencies from the upstream lockfile
   copyright:
     - license: BSD-3-Clause
@@ -12,13 +12,16 @@ package:
       - busybox
       - ca-certificates-bundle
       # Upstream's Dockerfile builds on node:24-alpine.
-      - nodejs-24
+      - verity-nodejs-24>=${{vars.node-version}}
       - wolfi-baselayout
   test-resources:
     cpu: "1"
     memory: 1Gi
 
 vars:
+  # The verity-nodejs-24 release this image ships; scan-identity versions the
+  # Node.js CPE from it, and the runtime dependency cannot fall below it.
+  node-version: "24.24.0"  # renovate: datasource=github-releases depName=nodejs/node
   source-commit: fb02665d62ca333ecbabba8e83ea42e0a5c9de21
   # Upstream's Dockerfile installs into this directory and its entrypoint
   # wrapper resolves configurable-http-proxy from its bin directory.
@@ -27,14 +30,17 @@ vars:
 environment:
   contents:
     repositories:
+      - https://tektum.github.io/verity-images/apk
       - https://packages.wolfi.dev/os
     keyring:
+      - packages/keys/verity-apk-2026.rsa.pub
       - https://packages.wolfi.dev/os/wolfi-signing.rsa.pub
     packages:
       - busybox
       - ca-certificates-bundle
-      - nodejs-24
       - npm
+      # Wolfi stopped publishing nodejs-24 after 24.22.3 (#4806).
+      - verity-nodejs-24
   environment:
     npm_config_cache: /var/cache/melange/npm
 
