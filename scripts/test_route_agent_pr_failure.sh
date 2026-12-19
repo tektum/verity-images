@@ -130,7 +130,8 @@ reset; GH_PULLS=${GH_PULLS/tektum\[bot\]/someone}; skipped
 reset; HEAD_SHA=ccc; skipped
 reset; GH_ISSUE='{"state":"OPEN","labels":[{"name":"main-failure"},{"name":"needs-owner"}]}'; skipped
 reset; GH_ISSUE='{"state":"CLOSED","labels":[{"name":"main-failure"}]}'; skipped
-reset; GH_ISSUE='{"state":"OPEN","labels":[{"name":"bug"}]}'; skipped
+# A request a maintainer opened has no maintenance label, and its pull request is retried too.
+reset; GH_ISSUE='{"state":"OPEN","labels":[{"name":"bug"}]}'; route; expect action=retry
 reset; GH_COMMITS='[]'; skipped
 
 # A gh read that fails fails the script and writes no action, instead of reading as a skip.

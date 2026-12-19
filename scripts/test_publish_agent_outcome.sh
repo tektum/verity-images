@@ -98,6 +98,7 @@ publish
 [[ $(git -C "$work/remote.git" show agent/issue-42-1001:images/demo/melange.yaml) == "version: 2" ]]
 grep -Fq 'pr create --repo owner/repo --head agent/issue-42-1001 --title fix(demo): bump to 2' "$GH_LOG"
 grep -Fxq 'pr merge https://example.test/pull/7 --auto' "$GH_LOG"
+grep -Fxq 'issue edit 42 --repo owner/repo --remove-label needs-owner' "$GH_LOG"
 grep -Fq 'Pull request: https://example.test/pull/7' "$GH_COMMENT"
 git -C "$work/remote.git" branch -q -D agent/issue-42-1001
 
