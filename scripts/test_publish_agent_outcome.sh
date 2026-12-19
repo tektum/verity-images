@@ -16,11 +16,10 @@ case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
   "issue create") printf 'https://example.test/issues/9\n' ;;
   "issue view") printf '%s\n' "${GH_ISSUE_OK:-true}" ;;
-  "api --paginate") jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
+  "api --paginate") [[ "$3" == *"/files?"* ]] && jq -r "${@: -1}" <<<"${GH_FILES:-[]}" || jq -r "${@: -1}" <<<"${GH_COMMENTS:-[]}" ;;
   "api repos/owner/repo/pulls?"*) jq -r "${@: -1}" <<<"${GH_OPEN_PULLS:-[]}" ;;
   # GH_PULL is the bot pull request a bot-pr-failure issue names, GH_PULL_LATER what later reads
   # see; otherwise only a state is read.
-  "api repos/owner/repo/pulls/"*/files*) jq -r "${@: -1}" <<<"${GH_FILES:-[]}" ;;
   "api repos/owner/repo/collaborators/"*) printf '%s\n' "${GH_PERMISSION:-write}" ;;
   "api repos/owner/repo/pulls/"*)
     if [[ -n "${GH_PULL_LATER:-}" && -e "$GH_LOG.read" ]]; then jq -r "${@: -1}" <<<"$GH_PULL_LATER"

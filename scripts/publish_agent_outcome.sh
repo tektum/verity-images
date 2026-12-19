@@ -125,7 +125,7 @@ case "$outcome" in
     [[ -z "$outside" ]] || fail "the patch changes files outside images/, packages/ and patched/: ${outside//$'\n'/ }"
     if [[ -n "$base" ]]; then
       # A proposal into a person's branch stays inside the image directories their pull request changes.
-      scope=$(gh api "repos/${repository}/pulls/$(sed -n 's/^pr=//p' <<< "$pin")/files?per_page=100" \
+      scope=$(gh api --paginate "repos/${repository}/pulls/$(sed -n 's/^pr=//p' <<< "$pin")/files?per_page=100" \
         --jq '.[].filename | select(test("^(images|packages|patched)/[^/]+/")) | split("/")[:2] | join("/")' | sort -u)
       outside=$(git diff --cached --name-only --no-renames | cut -d/ -f1-2 | grep -Fvx -f <(printf '%s\n' "$scope") || true)
       [[ -z "$outside" ]] || fail "the patch changes directories the pull request does not: ${outside//$'\n'/ }"
