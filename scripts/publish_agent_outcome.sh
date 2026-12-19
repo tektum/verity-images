@@ -38,6 +38,9 @@ jq -e '
 
 outcome=$(field outcome)
 field comment > "$work/comment.md"
+# factory_metrics.py counts outcomes from this marker. It follows the model's
+# text, so the last marker in a comment is always this one.
+printf '\n<!-- agent-outcome: %s -->\n' "$outcome" >> "$work/comment.md"
 
 if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
@@ -156,7 +159,8 @@ case "$outcome" in
     if grep -Fq '<!-- agent-rebuild -->' <<<"$marked"; then
       # A second request means the fault came back.
       gh issue edit "$issue" --repo "$repository" --add-label needs-owner
-      printf '\nA rebuild was already tried for this issue, so it goes to an owner.\n' >> "$work/comment.md"
+      # The last outcome marker counts, so this run is recorded as an owner decision.
+      printf '\nA rebuild was already tried for this issue, so it goes to an owner.\n<!-- agent-outcome: owner -->\n' >> "$work/comment.md"
     else
       # The marker is written first. A comment that fails stops here, and a dispatch
       # that fails leaves the marker, so neither can lead to a second rebuild.

@@ -235,12 +235,16 @@ jobs:
           REPOSITORY: ${{ github.repository }}
         run: |
           set -euo pipefail
+          since=$(date -u -d '30 days ago' +%F)
           gh pr list --repo "$REPOSITORY" --state all --limit 5000 \
-            --json author,headRefName,state,createdAt,mergedAt > factory-pulls.json
+            --json author,headRefName,state,createdAt,mergedAt,title > factory-pulls.json
           gh issue list --repo "$REPOSITORY" --state all --limit 5000 \
             --json labels,createdAt,closedAt > factory-issues.json
+          gh api --paginate --slurp \
+            "repos/${REPOSITORY}/issues/comments?since=${since}T00:00:00Z&per_page=100" \
+            > factory-comments.json
           python3 scripts/factory_metrics.py factory-pulls.json factory-issues.json \
-            "$(date -u -d '30 days ago' +%F)" >> image-dashboard.md
+            factory-comments.json "$since" >> image-dashboard.md
 
       - name: Update pinned Image Dashboard
         env:
