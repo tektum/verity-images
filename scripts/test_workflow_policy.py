@@ -1246,6 +1246,10 @@ def main() -> None:
     assert "uses: ./.github/workflows/monitor.yaml" in catalog_monitor_job
     assert "shards: ${{ needs.catalog.outputs.monitor-shards }}" in catalog_monitor_job
     assert "security-events: write" in catalog_monitor_job
+    # The caller grants the union of the called jobs' permissions, or the run never starts.
+    for block in monitor.split("\n    permissions:\n")[1:]:
+        for line in block.split("\n    steps:", 1)[0].split("\n    strategy:", 1)[0].splitlines():
+            assert f"      {line.strip()}\n" in catalog_monitor_job, line
     # Evidence upload happens before the finding-aware dispatcher, so a failed
     # controller dispatch cannot lose the consolidated monitor evidence.
     assert "scripts/dispatch_vulnerability_rebuilds.sh image-dashboard.json\n" in dashboard_job
