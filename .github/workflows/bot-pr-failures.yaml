@@ -4,15 +4,19 @@ name: Bot pull request failures
 # local-package-revision) to the maintenance agent: one bot-pr-failure issue and
 # one agent run per pull request that a bot alone wrote, that policy lets merge
 # without a person (a bot enabled auto-merge), that is six hours old and whose
-# head fails lint, build-gate or apk-gate. The issue closes when the pull request
-# closes, merges, turns green or moves; a merged agent replacement that says
+# head fails lint, build-gate or apk-gate. A maintainer's pull request red for a
+# day gets one pr-failure issue the same way; the agent proposes a fix into its
+# branch and never pushes to it. Oldest pull requests go first. The issue closes
+# when the pull request closes, merges or turns green; a new head that still
+# fails keeps the issue and is pinned instead. A merged agent replacement that says
 # `Supersedes #N` closes the bot pull request, any other merged agent fix asks
-# Renovate to rebase it. The same sweep restarts the agent on main-failure and
-# due blocked-upstream issues it has not run on for 24 hours, and hands stuck
-# ones to an owner. No model runs here, and at most five agent runs start per sweep.
+# Renovate to rebase it. The same sweep restarts the agent on main-failure,
+# code-scanning and due blocked-upstream issues it has not run on for 24 hours,
+# and hands stuck ones to an owner. No model runs here, and at most five agent
+# runs start per sweep, four sweeps a day.
 on:
   schedule:
-    - cron: "17 8 * * *"
+    - cron: "17 */6 * * *"
   workflow_dispatch:
 
 permissions: {}

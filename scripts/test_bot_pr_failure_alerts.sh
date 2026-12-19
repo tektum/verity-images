@@ -40,6 +40,7 @@ case "$1 $2" in
       repos/owner/repo/pulls/*/commits*) n=${url#repos/owner/repo/pulls/}; read_json "commits-${n%%/*}.json" ;;
       repos/owner/repo/pulls/*) read_json "pr-${url##*/}.json" ;;
       repos/owner/repo/commits/*/check-runs*) s=${url#repos/owner/repo/commits/}; read_json "checks-${s%%/*}.json" ;;
+      repos/owner/repo/collaborators/*/permission) n=${url#repos/owner/repo/collaborators/}; read_json "perm-${n%%/*}.json" ;;
       repos/owner/repo/actions/workflows/agent.yaml/runs*) read_json runs.json ;;
       *) printf 'unexpected gh %s\n' "$*" >&2; exit 1 ;;
     esac ;;
@@ -47,15 +48,25 @@ case "$1 $2" in
     printf '%s\n' "$*" >> "$GH_LOG"
     for i in "${!args[@]}"; do
       [[ "${args[i]}" != --title ]] || title=${args[i + 1]}
+      [[ "${args[i]}" != --label ]] || label=${args[i + 1]}
       [[ "${args[i]}" != --body-file ]] || cp "${args[i + 1]}" "$DATA/body.md"
     done
     number=$(jq '[.[].number, 100] | max + 1' "$DATA/issues.json")
-    jq --argjson n "$number" --arg t "$title" --rawfile b "$DATA/body.md" \
+    jq --argjson n "$number" --arg t "$title" --arg l "$label" --rawfile b "$DATA/body.md" \
       '. + [{number: $n, title: $t, body: $b, state: "open", user: {login: "github-actions[bot]"},
-        labels: [{name: "bot-pr-failure"}]}]' \
+        labels: [{name: $l}]}]' \
       "$DATA/issues.json" > "$DATA/next.json"
     mv "$DATA/next.json" "$DATA/issues.json"
     printf 'https://github.com/owner/repo/issues/%s\n' "$number" ;;
+  "issue edit")
+    printf '%s\n' "$*" >> "$GH_LOG"
+    for i in "${!args[@]}"; do
+      [[ "${args[i]}" == --body-file ]] || continue
+      cp "${args[i + 1]}" "$DATA/body.md"
+      jq --argjson n "$3" --rawfile b "$DATA/body.md" 'map(if .number == $n then .body = $b else . end)' \
+        "$DATA/issues.json" > "$DATA/next.json"
+      mv "$DATA/next.json" "$DATA/issues.json"
+    done ;;
   "issue close")
     printf '%s\n' "$*" >> "$GH_LOG"
     jq --argjson n "$3" 'map(if .number == $n then .state = "closed" else . end)' \
@@ -83,8 +94,10 @@ spoofed='"author":{"login":"github-actions[bot]"},"committer":{"login":"someone"
 # by default eligible (a bot enabled auto-merge) and opened long ago.
 eligible='{"enabled_by":{"login":"tektum[bot]"}}'
 pull() {
-  printf '{"number":%s,"draft":false,"user":{"login":"%s"},"head":{"ref":"%s","sha":"sha%s","repo":{"full_name":"owner/repo"}},"auto_merge":%s,"created_at":"%s"}' \
-    "$1" "${3:-github-actions[bot]}" "$2" "$1" "${4:-$eligible}" "${5:-2026-12-01T00:00:00Z}"
+  local user=${3:-github-actions[bot]} type=User
+  [[ "$user" != *"[bot]" ]] || type=Bot
+  printf '{"number":%s,"draft":false,"user":{"login":"%s","type":"%s"},"head":{"ref":"%s","sha":"sha%s","repo":{"full_name":"owner/repo"}},"auto_merge":%s,"created_at":"%s"}' \
+    "$1" "$user" "$type" "$2" "$1" "${4:-$eligible}" "${5:-2026-12-01T00:00:00Z}"
 }
 # tracking NUMBER PR [LABELS]: an open bot-pr-failure issue the sweep opened, pinned to sha<PR>.
 tracking() {
@@ -179,13 +192,40 @@ grep -Fq 'issue close 101 --repo owner/repo --reason completed --comment Closing
   fail "green did not close"
 [[ $(dispatches) -eq 0 ]] || fail "dispatched after green"
 
-# A head that moved past the pinned one closes the issue; a new one follows if it stays red.
+# The lock refresh force-pushes the branch daily: a new head that still fails keeps the same issue,
+# which is repinned to it, and an answered issue is not dispatched again for the move.
 printf '[%s]\n' "$(tracking 101 7)" > "$DATA/issues.json"
 printf '{"state":"open","merged_at":null,"head":{"sha":"sha8","ref":"apko-lock/images-demo"},"auto_merge":%s}\n' "$eligible" > "$DATA/pr-7.json"
-checks sha7 success failure success
+printf '[{"sha":"b",%s}]\n' "$bot" > "$DATA/commits-7.json"
+printf '[{"user":{"login":"tektum[bot]"},"body":"Blocked upstream: #9"}]\n' > "$DATA/comments-101.json"
+checks sha8 success failure success
 sweep
-grep -Fq 'issue close 101 --repo owner/repo --reason completed --comment Closing: pull request #7 moved past the pinned head' "$GH_LOG" ||
-  fail "moved head kept the issue"
+[[ $(grep -Ec '^issue (close|create)' "$GH_LOG" || true) -eq 0 && $(dispatches) -eq 0 ]] || fail "moved head replaced the issue"
+grep -Eq '^issue edit 101 --repo owner/repo --body-file ' "$GH_LOG" || fail "moved head not repinned"
+grep -Fxq -- '- Head: sha8' "$DATA/body.md" || fail "repinned to the wrong head"
+# Repinned, the next sweep sees nothing to do.
+sweep
+[[ $(grep -Ec '^issue (close|create|edit)' "$GH_LOG" || true) -eq 0 ]] || fail "a repinned issue changed again"
+# An unanswered issue is dispatched again on its new pin.
+printf '[%s]\n' "$(tracking 101 7)" > "$DATA/issues.json"
+printf '[]\n' > "$DATA/comments-101.json"
+sweep
+grep -Fxq 'workflow run agent.yaml --repo owner/repo --ref main -f issue=101' "$GH_LOG" || fail "unanswered repinned issue not dispatched"
+# Under a running agent, which works on the old pin, the pin waits for the next sweep.
+printf '[%s]\n' "$(tracking 101 7)" > "$DATA/issues.json"
+printf '{"workflow_runs":[{"display_title":"Maintenance agent: #101","conclusion":null}]}\n' > "$DATA/runs.json"
+sweep
+[[ $(grep -Ec '^(issue|workflow)' "$GH_LOG" || true) -eq 0 ]] || fail "repinned under a running agent"
+printf '{"workflow_runs":[]}\n' > "$DATA/runs.json"
+# A person's commit on the new head, or a green new head, closes the issue.
+printf '[{"sha":"b",%s}]\n' "$person" > "$DATA/commits-7.json"
+sweep
+grep -Fq 'issue close 101 --repo owner/repo --reason completed --comment Closing: a person committed to pull request #7' "$GH_LOG" ||
+  fail "a person's commit on the moved head kept the issue"
+printf '[%s]\n' "$(tracking 101 7)" > "$DATA/issues.json"
+checks sha8 success success success
+sweep
+grep -Fq 'Closing: pull request #7 passes its required checks.' "$GH_LOG" || fail "green new head kept the issue"
 
 # Only an issue the sweep opened is tracked: a person's issue with the same title is ignored.
 reset
@@ -326,6 +366,18 @@ printf '[]\n' | tee "$DATA/comments-101.json" > "$DATA/comments-102.json"
 grep -Fq 'issue=40' "$GH_LOG" && fail "stale issue went before bot pull requests"
 MAX_DISPATCH=0 sweep
 [[ $(dispatches) -eq 0 && $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 ]] || fail "MAX_DISPATCH=0 dispatched"
+# Under the budget the oldest red pull requests go first, whatever order GitHub lists them in
+# (newest first), so an old one is not starved by newer ones every sweep.
+reset
+printf '[%s,%s,%s]\n' "$(pull 13 apko-lock/images-13 github-actions[bot] "$eligible" 2026-12-10T00:00:00Z)" \
+  "$(pull 12 apko-lock/images-12 github-actions[bot] "$eligible" 2026-12-05T00:00:00Z)" \
+  "$(pull 11 apko-lock/images-11 github-actions[bot] "$eligible" 2026-12-07T00:00:00Z)" > "$DATA/pulls.json"
+for n in 11 12 13; do
+  printf '[{"sha":"a",%s}]\n' "$bot" > "$DATA/commits-$n.json"
+  checks "sha$n" failure success success
+done
+MAX_DISPATCH=2 sweep
+diff <(grep '^issue create' "$GH_LOG" | sed 's/.*failing: \(#[0-9]*\) .*/\1/') <(printf '#12\n#11\n') || fail "not oldest first"
 # A failed dispatch is a warning; the sweep goes on.
 reset
 printf '[%s]\n' "$(pull 11 apko-lock/images-11)" > "$DATA/pulls.json"
@@ -341,17 +393,18 @@ grep -Fq 'issue=40' "$GH_LOG" || fail "sweep stopped after a failed dispatch"
 reset
 printf '[%s,%s]\n' "$(pull 47 agent/issue-47-123 'tektum[bot]')" \
   "$(pull 48 agent/issue-48-123 'tektum[bot]' null 2026-12-18T00:00:00Z)" > "$DATA/pulls.json"
-printf '[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]\n' "$(issue 40 main-failure)" "$(issue 41 main-failure)" \
+printf '[%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s]\n' "$(issue 40 main-failure)" "$(issue 41 main-failure)" \
   "$(issue 42 main-failure needs-owner)" "$(issue 43 blocked-upstream recheck-due)" "$(issue 44 blocked-upstream)" \
   "$(issue 45 main-failure | sed 's/"open"/"closed"/')" "$(issue 46 main-failure)" "$(issue 47 main-failure)" \
-  "$(issue 48 main-failure)" "$(issue 49 main-failure | sed 's/github-actions\[bot\]/someone/')" > "$DATA/issues.json"
+  "$(issue 48 main-failure)" "$(issue 49 main-failure | sed 's/github-actions\[bot\]/someone/')" \
+  "$(issue 50 code-scanning)" "$(issue 51 code-scanning | sed 's/github-actions\[bot\]/someone/')" > "$DATA/issues.json"
 printf '{"workflow_runs":[
   {"display_title":"Maintenance agent: #41","conclusion":"success"},
   {"display_title":"Maintenance agent: #46","conclusion":"skipped"},
   {"display_title":"Maintenance agent: #4","conclusion":null},
   {"display_title":"Maintenance agent: route","conclusion":"success"}]}\n' > "$DATA/runs.json"
 sweep
-diff <(grep '^workflow run' "$GH_LOG") <(printf 'workflow run agent.yaml --repo owner/repo --ref main -f issue=%s\n' 40 43 46) ||
+diff <(grep '^workflow run' "$GH_LOG") <(printf 'workflow run agent.yaml --repo owner/repo --ref main -f issue=%s\n' 40 43 46 50) ||
   fail "stale dispatch set"
 diff <(grep '^issue edit' "$GH_LOG") <(printf 'issue edit 47 --repo owner/repo --add-label needs-owner\n') ||
   fail "a day-old agent pull request not handed to an owner"
@@ -389,6 +442,59 @@ printf '[%s]\n' "$(issue 40 main-failure)" > "$DATA/issues.json"
 printf '{"number":31,"merged_at":"2026-12-17T00:00:00Z","head":{"ref":"agent/issue-40-1"}}\n' > "$DATA/pr-31.json"
 sweep
 grep -Fq 'issue=40' "$GH_LOG" || fail "an issue with a merged fix was not dispatched"
+
+# A maintainer's pull request whose gates failed a day ago, with nothing pending, gets one pr-failure
+# issue and one run. Skipped: one red for under a day, a draft, one whose author has no write access.
+reset
+printf '[%s,%s,%s,%s]\n' "$(pull 20 fix/a maint)" "$(pull 21 fix/b maint)" \
+  "$(pull 22 fix/c maint | sed 's/"draft":false/"draft":true/')" "$(pull 23 fix/d visitor)" > "$DATA/pulls.json"
+printf '{"permission":"write"}\n' > "$DATA/perm-maint.json"
+printf '{"permission":"read"}\n' > "$DATA/perm-visitor.json"
+for n in 20 22 23; do checks "sha$n" success failure success 2026-12-17T11:00:00Z; done
+checks sha21 success failure success
+sweep
+grep -Fq 'issue create --repo owner/repo --label pr-failure --title Pull request failing: #20 ' "$GH_LOG" &&
+  [[ $(grep -c '^issue create' "$GH_LOG") -eq 1 ]] || fail "red maintainer pull request not handed over, or a skipped one was"
+[[ $(dispatches) -eq 1 ]] || fail "maintainer pull request not dispatched once"
+grep -Fxq -- '- Head: sha20' "$DATA/body.md" || fail "maintainer pull request head not pinned"
+grep -Fq 'skip #21: red for under 24 hours' "$work/out" || fail "a fresh red maintainer pull request was not left to its author"
+grep -Fq 'skip #23: visitor has no write access' "$work/out" || fail "a non-writer's pull request was not skipped"
+# Its issue stays while the pull request is red, follows a new red head, and closes once it is green,
+# merged or closed. The person's pull request itself is never closed or labelled, even when an
+# agent pull request says it supersedes it.
+printf '[%s]\n' "$(pull 20 fix/a maint)" > "$DATA/pulls.json"
+printf '{"state":"open","merged_at":null,"head":{"sha":"sha20","ref":"fix/a"},"auto_merge":null}\n' > "$DATA/pr-20.json"
+printf '[{"user":{"login":"tektum[bot]"},"body":"Pull request: https://github.com/owner/repo/pull/31"}]\n' > "$DATA/comments-101.json"
+printf '{"number":31,"merged_at":"2026-12-18T10:00:00Z","head":{"ref":"agent/issue-101-555"},"body":"Supersedes #20"}\n' > "$DATA/pr-31.json"
+sweep
+[[ $(grep -Ec '^(issue|pr close|api --method|workflow)' "$GH_LOG" || true) -eq 0 ]] || fail "a red maintainer pull request's issue changed"
+printf '{"state":"open","merged_at":null,"head":{"sha":"sha21","ref":"fix/a"},"auto_merge":null}\n' > "$DATA/pr-20.json"
+# A new head the person pushed is left to them for a day, then repinned.
+sweep
+[[ $(grep -Ec '^(issue|workflow)' "$GH_LOG" || true) -eq 0 ]] || fail "a fresh red head of a person's pull request was repinned or dispatched"
+checks sha21 success failure success 2026-12-17T11:00:00Z
+sweep
+grep -Eq '^issue edit 101 --repo owner/repo --body-file ' "$GH_LOG" || fail "maintainer pull request not repinned"
+checks sha21 success success success
+sweep
+grep -Fq 'issue close 101 --repo owner/repo --reason completed --comment Closing: pull request #20 passes its required checks.' "$GH_LOG" ||
+  fail "green maintainer pull request kept its issue"
+for state in '"closed","merged_at":"2026-12-18T10:00:00Z"' '"closed","merged_at":null'; do
+  jq 'map(.state = "open")' "$DATA/issues.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/issues.json"
+  printf '{"state":%s,"head":{"sha":"sha21","ref":"fix/a"}}\n' "$state" > "$DATA/pr-20.json"
+  sweep
+  grep -Eq '^issue close 101 .*pull request #20 (merged|was closed)' "$GH_LOG" || fail "closed maintainer pull request kept the issue"
+done
+grep -Eq '^(pr |api --method)' "$GH_LOG" && fail "acted on a person's pull request"
+# Never answered, it is dispatched again after a day like a bot-pr-failure issue.
+jq 'map(.state = "open")' "$DATA/issues.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/issues.json"
+printf '{"state":"open","merged_at":null,"head":{"sha":"sha21","ref":"fix/a"}}\n' > "$DATA/pr-20.json"
+checks sha21 success failure success 2026-12-17T11:00:00Z
+jq 'map(.body = "- Head: sha21\n")' "$DATA/issues.json" > "$DATA/x.json" && mv "$DATA/x.json" "$DATA/issues.json"
+printf '[]\n' > "$DATA/comments-101.json"
+sweep
+diff <(grep '^workflow run' "$GH_LOG") <(printf 'workflow run agent.yaml --repo owner/repo --ref main -f issue=101\n') ||
+  fail "unanswered pr-failure issue not dispatched again"
 
 # A failed gh read stops the sweep instead of reading as nothing to do.
 reset

@@ -767,7 +767,7 @@ A Cargo image resolves fixable crate advisories with the shared
   person with write access is the owner's decision: the agent runs again and
   carries it out, also on an issue labelled `needs-owner`. Changes outside
   `images/`, `packages/` and `patched/` are still refused.
-- `.github/workflows/bot-pr-failures.yaml` sweeps daily for red bot pull requests
+- `.github/workflows/bot-pr-failures.yaml` sweeps every six hours, oldest first, for red bot pull requests
   (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that a known
   bot opened, whose commits are all GitHub-signed bot commits, that are at least six
   hours old, and whose head failed `lint`, `build-gate` or `apk-gate` (or never got
@@ -778,12 +778,19 @@ A Cargo image resolves fixable crate advisories with the shared
   head it checked, and one maintenance agent run; the agent fixes on `main` or opens
   a replacement pull request built on that pinned head, and never pushes to the bot
   branch. The agent gate and the publish step refuse a bot pull request that moved
-  or lost its auto-merge. The issue closes when the bot pull request closes, merges,
-  turns green or moves; a merged replacement whose body says `Supersedes #N` closes
+  or lost its auto-merge. The issue closes when the bot pull request closes, merges
+  or turns green; a new head that still fails (the daily lock refresh) keeps the
+  issue and is pinned instead. A merged replacement whose body says `Supersedes #N` closes
   the bot pull request, and any other merged agent fix labels a Renovate pull
-  request `rebase`. The same sweep restarts the agent on open bot-opened
-  `main-failure` issues, `blocked-upstream` issues labelled `recheck-due`, and
-  `bot-pr-failure` issues the agent never answered, that had no agent run in 24
+  request `rebase`. A pull request that a person with write access opened, not a
+  draft, whose gates failed a day ago with nothing pending, gets one
+  `Pull request failing: #N` issue labelled `pr-failure` and one agent run. The
+  agent works on its pinned head and proposes an image-local fix as a pull request
+  into that branch, linked on the person's pull request; it never pushes to,
+  merges into or closes their branch. Anything else goes to an owner. The issue
+  closes when their pull request turns green, merges or closes. The same sweep restarts the agent on open bot-opened
+  `main-failure` and `code-scanning` issues, `blocked-upstream` issues labelled `recheck-due`, and
+  `bot-pr-failure` and `pr-failure` issues the agent never answered, that had no agent run in 24
   hours, unless the latest answer names a `blocked-upstream` issue that is not due.
   An issue whose agent pull request has been open for 24 hours, or with three agent
   answers and no merged fix, goes to an owner (`needs-owner`) instead. At most

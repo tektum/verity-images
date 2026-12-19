@@ -123,7 +123,10 @@ jobs:
   gate:
     outputs:
       pr_branch: ${{ steps.pr.outputs.pr_branch || steps.review.outputs.pr_branch }}
-      pr_sha: ${{ steps.pr.outputs.pr_sha || steps.review.outputs.pr_sha }}
+      # A retry works on its agent pull request head, a pr-failure issue on the person's pinned head.
+      pr_sha: >-
+        ${{ steps.pr.outputs.pr_sha || steps.review.outputs.pr_sha ||
+        (steps.pin.outputs.base && steps.pin.outputs.head) }}
       threads: ${{ steps.review.outputs.threads }}
       reviewers: ${{ steps.review.outputs.reviewers }}
     # An issue event counts only for an issue that is not waiting for an owner,
@@ -173,11 +176,12 @@ jobs:
       # the sweep pinned, and only while policy lets that pull request merge
       # without a person. A retry revises the agent's own pull request instead.
       - name: Require the pinned bot pull request head
+        id: pin
         if: inputs.pr == ''
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}
-        run: scripts/check_bot_pr_pin.sh
+        run: scripts/check_bot_pr_pin.sh >> "$GITHUB_OUTPUT"
 
       # A retry names a pull request and the failed run. Anyone with write access
       # can dispatch, so both are checked here, not trusted.
