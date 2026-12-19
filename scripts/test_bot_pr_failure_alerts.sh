@@ -469,6 +469,10 @@ printf '{"number":31,"merged_at":"2026-12-18T10:00:00Z","head":{"ref":"agent/iss
 sweep
 [[ $(grep -Ec '^(issue|pr close|api --method|workflow)' "$GH_LOG" || true) -eq 0 ]] || fail "a red maintainer pull request's issue changed"
 printf '{"state":"open","merged_at":null,"head":{"sha":"sha21","ref":"fix/a"},"auto_merge":null}\n' > "$DATA/pr-20.json"
+# A new head the person pushed is left to them for a day, then repinned.
+sweep
+[[ $(grep -Ec '^(issue|workflow)' "$GH_LOG" || true) -eq 0 ]] || fail "a fresh red head of a person's pull request was repinned or dispatched"
+checks sha21 success failure success 2026-12-17T11:00:00Z
 sweep
 grep -Eq '^issue edit 101 --repo owner/repo --body-file ' "$GH_LOG" || fail "maintainer pull request not repinned"
 checks sha21 success success success

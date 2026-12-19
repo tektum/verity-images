@@ -195,7 +195,10 @@ while IFS=$'\t' read -r kind issue title needs_owner pinned; do
     else
       # A re-pushed head that still fails (the lock refresh force-pushes daily) keeps its issue and
       # the pin moves to it, but not under a running agent, which works on the old pin.
-      if [[ "$sha" != "$pinned" && "${result%%$'\n'*}" == failing* && "$running" != *" ${issue} "* ]]; then
+      # A person's new head waits the same 24 quiet hours as a new issue does: they may still be on it.
+      read -r _ last <<< "${result%%$'\n'*}"
+      if [[ "$sha" != "$pinned" && "${result%%$'\n'*}" == failing* && "$running" != *" ${issue} "* &&
+            ( "$kind" != "$person_label" || $((now - last)) -ge $day ) ]]; then
         pin "$pr" "$branch" "$sha" "$result"
         gh issue edit "$issue" --repo "$repository" --body-file "$work/body.md"
         printf 'repinned #%s to the new head of #%s\n' "$issue" "$pr"
