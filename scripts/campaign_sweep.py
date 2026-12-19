@@ -16,8 +16,8 @@ checklist of image directories:
 Each sweep, with no model in it:
   - opens one `campaign-task` issue per unchecked image that has none, and starts
     the maintenance agent on it, at most MAX_DISPATCH per sweep;
-  - closes a task and ticks its box when the agent's pull request merged, or the
-    agent answered that the image already has the change;
+  - closes a task and ticks its box when the agent's pull request for that task
+    merged and changed only that image;
   - hands a task that is still open after three days to an owner;
   - pauses a campaign with three tasks waiting for an owner, so a bad exemplar
     cannot fan out. Closing a task by hand decides it: its box is ticked;
@@ -47,23 +47,38 @@ STUCK_LIMIT = 3
 OVERDUE_SECONDS = 3 * 24 * 3600
 
 
-def agent_answer(comments: list[dict]) -> tuple[str | None, int | None]:
-    """The agent's last outcome on a task and the last pull request it opened."""
-    bodies = [c["body"] or "" for c in comments if c["user"]["login"] == "tektum[bot]"]
-    outcomes = [marks[-1] for body in bodies if (marks := OUTCOME.findall(body))]
-    pulls = [int(number) for body in bodies for number in PULL.findall(body)]
-    return (outcomes[-1] if outcomes else None), (pulls[-1] if pulls else None)
+def agent_pull(comments: list[dict]) -> int | None:
+    """The last pull request the agent opened for a task.
+
+    The publisher writes `Pull request:` after the outcome marker and the model
+    writes only before it, so text ahead of the final marker is not trusted.
+    """
+    pulls = [
+        int(number)
+        for comment in comments
+        if comment["user"]["login"] == "tektum[bot]"
+        for number in PULL.findall(OUTCOME.split(comment["body"] or "")[-1])
+        if OUTCOME.search(comment["body"] or "")
+    ]
+    return pulls[-1] if pulls else None
 
 
-def task_status(task: dict, outcome: str | None, pull: int | None, merged: bool, now: float) -> str:
+def fixes(pull: dict, files: list[dict], task: int, image: str) -> bool:
+    """Whether a pull request is this task's merged fix: the agent's branch, only this image."""
+    return (
+        bool(pull.get("merged"))
+        and pull["head"]["ref"].startswith(f"agent/issue-{task}-")
+        and bool(files)
+        and all(file["filename"].startswith(f"{image}/") for file in files)
+    )
+
+
+def task_status(task: dict, merged: bool, now: float) -> str:
     """done, stuck (waits for an owner), overdue (goes to an owner now) or open."""
     if task["state"] == "closed" or merged:
         return "done"
     if any(label["name"] == "needs-owner" for label in task["labels"]):
         return "stuck"
-    # `pending` without a pull request: the image already has the change.
-    if outcome == "pending" and pull is None:
-        return "done"
     created = datetime.fromisoformat(task["created_at"].replace("Z", "+00:00")).timestamp()
     return "overdue" if now - created > OVERDUE_SECONDS else "open"
 
@@ -73,7 +88,8 @@ def plan(body: str, tasks: dict[str, str], budget: int) -> tuple[str, list[str],
     new_body = BOX.sub(
         lambda box: f"- [x] {box[2]}" if tasks.get(box[2]) == "done" else box[0], body
     )
-    unchecked = [image for mark, image in BOX.findall(new_body) if mark == " "]
+    # A line listed twice is one image.
+    unchecked = list(dict.fromkeys(image for mark, image in BOX.findall(new_body) if mark == " "))
     paused = sum(status in ("stuck", "overdue") for status in tasks.values()) >= STUCK_LIMIT
     start = [] if paused else [image for image in unchecked if image not in tasks][:budget]
     return new_body, start, paused, bool(BOX.search(new_body)) and not unchecked
@@ -98,6 +114,13 @@ def main() -> None:
     api = f"repos/{repository}"
     failed = False
 
+    def pull_request(number: str | int) -> dict:
+        # A number that is an issue, or does not exist, is no pull request.
+        try:
+            return json.loads(gh("api", f"{api}/pulls/{number}"))
+        except subprocess.CalledProcessError:
+            return {}
+
     def to_owner(number: int, reason: str) -> None:
         _ = gh("issue", "edit", str(number), "--repo", repository, "--add-label", "needs-owner", *owner)
         _ = gh("issue", "comment", str(number), "--repo", repository, "--body", reason)
@@ -115,7 +138,7 @@ def main() -> None:
             else f"{missing[0]} is not an image directory"
             if (missing := [image for image in images if not (ROOT / image).is_dir()])
             else "its exemplar is not a merged pull request"
-            if not json.loads(gh("api", f"{api}/pulls/{exemplar[0]}")).get("merged")
+            if not pull_request(exemplar[0]).get("merged")
             else ""
         )
         if problem:
@@ -126,13 +149,18 @@ def main() -> None:
         statuses: dict[str, str] = {}
         for task in all_tasks:
             marker = MARKER.search(task["body"] or "")
-            if not marker or int(marker[1]) != number:
+            # Only a task this sweep opened counts: anyone can open a look-alike issue.
+            if not marker or int(marker[1]) != number or task["user"]["login"] != "github-actions[bot]":
                 continue
-            outcome, pull, merged = None, None, False
-            if task["state"] == "open":
-                outcome, pull = agent_answer(pages(f"{api}/issues/{task['number']}/comments?per_page=100"))
-                merged = bool(pull and json.loads(gh("api", f"{api}/pulls/{pull}")).get("merged"))
-            status = statuses[marker[2]] = task_status(task, outcome, pull, merged, now)
+            merged = False
+            if task["state"] == "open" and (
+                pull := agent_pull(pages(f"{api}/issues/{task['number']}/comments?per_page=100"))
+            ):
+                merged = fixes(
+                    pull_request(pull), pages(f"{api}/pulls/{pull}/files?per_page=100"),
+                    task["number"], marker[2],
+                )
+            status = statuses[marker[2]] = task_status(task, merged, now)
             if status == "done" and task["state"] == "open":
                 _ = gh("issue", "close", str(task["number"]), "--repo", repository,
                        "--comment", f"Done for campaign #{number}.")
@@ -155,8 +183,13 @@ def main() -> None:
                           f"for campaign #{number}.\n\n<!-- campaign: {number} image: {image} -->\n",
             )
             # An issue written with GITHUB_TOKEN raises no event, so the agent is started here.
-            _ = gh("workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main",
-                   "-f", f"issue={url.rsplit('/', 1)[1]}")
+            task_number = url.rsplit("/", 1)[1]
+            try:
+                _ = gh("workflow", "run", "agent.yaml", "--repo", repository, "--ref", "main",
+                       "-f", f"issue={task_number}")
+            except subprocess.CalledProcessError:
+                to_owner(int(task_number), "The agent could not be started on this task. An owner takes it from here.")
+                failed = True
             print(f"campaign #{number}: started {image} as {url}")
         budget -= len(start)
     if failed:
