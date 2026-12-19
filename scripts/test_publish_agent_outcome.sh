@@ -344,6 +344,13 @@ mv "$work/out/outcome.json.new" "$work/out/outcome.json"
 retry_rejected "replies on a build retry" "replies are only allowed on a review revision"
 
 # A revision that changes nothing only comments and answers.
+# A failed reply does not stop the next thread's; the run still fails and names both.
+printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_a","body":"A."},{"thread":"PRRT_b","body":"B."}]}' \
+  > "$work/out/outcome.json"
+: > "$GH_LOG"
+if GH_FAIL='api graphql' review_env publish; then printf 'a failed thread reply passed\n' >&2; exit 1; fi
+grep -Fq 'could not answer or resolve review threads: PRRT_a PRRT_b' "$work/stderr"
+[[ $(grep -c 'addPullRequestReviewThreadReply(' "$GH_LOG") -eq 2 ]]
 # A thread a person opened gets its reply but stays open for that person to resolve.
 printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_b","body":"Intended."},{"thread":"PRRT_p","body":"Kept."}]}' \
   > "$work/out/outcome.json"

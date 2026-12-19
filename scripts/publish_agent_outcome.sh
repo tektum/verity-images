@@ -212,19 +212,27 @@ esac
 
 if [[ -n "$review" && ("$outcome" == fix || "$outcome" == pending) ]]; then
   # The comment is on the pull request. Each answered thread gets its reply, then is resolved.
-  for i in $(jq '.replies | keys[]' "$out/outcome.json"); do
-    thread=$(jq -r ".replies[$i].thread" "$out/outcome.json")
+  # Only a thread Shuni or Baz opened is resolved here; a person resolves their own, so the
+  # model cannot clear a maintainer's objection by arguing with it.
+  answer() {
+    local thread opener
+    thread=$(jq -r ".replies[$1].thread" "$out/outcome.json")
     # shellcheck disable=SC2016 # GraphQL variables, not shell
-    gh api graphql -f id="$thread" -f body="$(jq -r ".replies[$i].body" "$out/outcome.json")" -f query='mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }' > /dev/null
-    # Only a thread Shuni or Baz opened is resolved here; a person resolves their own, so the
-    # model cannot clear a maintainer's objection by arguing with it.
+    gh api graphql -f id="$thread" -f body="$(jq -r ".replies[$1].body" "$out/outcome.json")" -f query='mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }' > /dev/null || return 1
     # shellcheck disable=SC2016
     opener=$(gh api graphql -f id="$thread" -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { __typename login } } } } } }' \
-      --jq '.data.node.comments.nodes[0].author | "\(.__typename) \(.login)"')
-    [[ "$opener" == "Bot shuni-bot" || "$opener" == "Bot baz-reviewer" ]] || continue
+      --jq '.data.node.comments.nodes[0].author | "\(.__typename) \(.login)"') || return 1
+    [[ "$opener" == "Bot shuni-bot" || "$opener" == "Bot baz-reviewer" ]] || return 0
     # shellcheck disable=SC2016
     gh api graphql -f id="$thread" -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }' > /dev/null
+  }
+  # One failed call does not stop the others; the run still fails, naming what is left open.
+  # set -e does not apply inside a function called from ||, hence the explicit returns.
+  unanswered=""
+  for i in $(jq '.replies | keys[]' "$out/outcome.json"); do
+    (answer "$i") || unanswered+=" $(jq -r ".replies[$i].thread" "$out/outcome.json")"
   done
+  [[ -z "$unanswered" ]] || fail "could not answer or resolve review threads:${unanswered}"
 elif [[ -n "$retry" && "$outcome" == fix ]]; then
   gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md" ||
     printf 'warning: the issue comment failed after the retry was pushed\n' >&2

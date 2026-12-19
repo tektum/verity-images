@@ -51,7 +51,7 @@ reset() {
   export REPOSITORY=owner/repo PR_NUMBER=9 REVIEWER='shuni-bot[bot]' ISSUE='' GITHUB_RUN_ID=777
   export GH_PULL="{\"state\":\"open\",\"head\":{\"ref\":\"agent/issue-7-100\",\"sha\":\"$sha\",\"repo\":{\"full_name\":\"owner/repo\"}},\"user\":{\"login\":\"tektum[bot]\"}}"
   export GH_ISSUE='{"state":"OPEN","labels":[{"name":"main-failure"}]}'
-  GH_THREADS=$(threads "$(thread PRRT_a false Bot:shuni-bot User:visitor)" "$(thread PRRT_done true Bot:baz-reviewer)")
+  GH_THREADS=$(threads "$(thread PRRT_a false Bot:shuni-bot)" "$(thread PRRT_done true Bot:baz-reviewer)")
   export GH_THREADS
   export GH_PERMISSIONS='{"maintainer":"write","admin1":"admin"}'
   GH_COMMENTS=$(marker 0)
@@ -99,6 +99,12 @@ reset
 GH_THREADS=$(threads "$(thread PRRT_v false User:visitor)" "$(thread PRRT_a false Bot:shuni-bot)")
 route
 expect threads=PRRT_a
+# A trusted thread an untrusted account replied in waits for a person: the reply could steer the model.
+reset
+GH_THREADS=$(threads "$(thread PRRT_x false Bot:shuni-bot User:visitor)" "$(thread PRRT_a false Bot:shuni-bot Bot:tektum User:maintainer)")
+route
+expect threads=PRRT_a
+grep -Fq 'thread PRRT_x has a comment by visitor, so a person takes it' "$work/log"
 
 # A review from an untrusted account starts nothing, even with trusted threads open.
 reset; REVIEWER=visitor; skipped

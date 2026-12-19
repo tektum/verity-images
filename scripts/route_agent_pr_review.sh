@@ -75,6 +75,12 @@ while read -ra words; do
   ((${#words[@]})) && [[ "${trust[${words[1]:--}]:-false}" == true ]] || continue
   # The agent had the last word: the thread waits for its opener, not for another round.
   [[ "${words[-1]}" != "tektum[bot]" ]] || continue
+  # A thread anyone untrusted wrote in never reaches the model: it waits for a person.
+  untrusted=""
+  for login in "${words[@]:1}"; do
+    [[ "$login" == "tektum[bot]" || "${trust[$login]:-false}" == true ]] || untrusted=$login
+  done
+  [[ -z "$untrusted" ]] || { printf 'thread %s has a comment by %s, so a person takes it\n' "${words[0]}" "$untrusted"; continue; }
   [[ "${words[0]}" =~ ^PRRT_[A-Za-z0-9_-]+$ ]] || skip "thread id ${words[0]} is not a review thread"
   threads+=("${words[0]}")
   for login in "${words[@]:1}"; do
