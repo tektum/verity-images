@@ -1,6 +1,6 @@
 package:
   name: verity-deno
-  version: "2.9.8"  # renovate: datasource=github-releases depName=denoland/deno
+  version: "2.9.9"  # renovate: datasource=github-releases depName=denoland/deno
   epoch: 0
   description: A modern runtime for JavaScript and TypeScript.
   copyright:
@@ -38,16 +38,18 @@ pipeline:
     with:
       repository: https://github.com/denoland/deno
       tag: v${{package.version}}
-      expected-commit: fe7ed012d92c642fd8e5607ac5a45d517538b5c5
+      expected-commit: 2dd4b99cebf52880ce1a8549fb4bdb2b5850335f
   - uses: patch
     with:
-      patches: rand-pin-bump.patch hickory-0.26.patch rustls-zip-bump.patch
+      patches: rand-pin-bump.patch hickory-0.26.patch zip-bump.patch
   - runs: |
       cargo update -p rand@0.8.5 --precise 0.8.6 # renovate: datasource=crate depName=rand versioning=semver
       cargo update -p quinn-proto --precise 0.11.18 # renovate: datasource=crate depName=quinn-proto versioning=semver
       cargo update -p hickory-resolver \
         --precise 0.26.3 # renovate: datasource=crate depName=hickory-resolver versioning=semver
-      cargo update -p xxhash-rust --precise 0.8.16 # renovate: datasource=crate depName=xxhash-rust versioning=semver
+      # backhand 0.25.5 (via zip 9) requires xxhash-rust ^0.8.18; upstream 2.9.9
+      # already locks 0.8.21, which is clean, so the pin only needs to agree.
+      cargo update -p xxhash-rust --precise 0.8.21 # renovate: datasource=crate depName=xxhash-rust versioning=semver
   - uses: cargo/build
     with:
       output: deno
