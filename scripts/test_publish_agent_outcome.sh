@@ -128,6 +128,42 @@ GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
 GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"someone"}}') rejected "auto-merge a person enabled" "so a person reviews it"
 GH_ISSUE=${GH_ISSUE/github-actions/someone} GH_PULL=$(bot_pull "$pinned" '{"enabled_by":{"login":"renovate[bot]"}}') \
   rejected "a hand-made tracking issue" "not opened by the sweep"
+
+# On a pr-failure issue the fix is a new agent branch from the person's pinned head, proposed into
+# their branch with a link on their pull request: their branch never moves and nothing auto-merges.
+(
+  cd "$work/seed"
+  git checkout -q -b fix/person
+  printf 'version: 5\n' > images/demo/melange.yaml
+  git commit -qam person
+  git push -q "$work/remote.git" fix/person
+  git checkout -q -
+)
+person=$(git -C "$work/remote.git" rev-parse fix/person)
+export GH_ISSUE='{"user":{"login":"github-actions[bot]"},"title":"Pull request failing: #8","labels":[{"name":"pr-failure"}],
+  "body":"- Pull request: #8\n- Head: '"$person"'\n"}'
+person_pull() { jq -nc --arg sha "$1" --arg repo "${2:-owner/repo}" '{state: "open", head: {sha: $sha, ref: "fix/person", repo: {full_name: $repo}}, auto_merge: null}'; }
+PATCH_BASE=fix/person patch person sed -i 's/5/6/' images/demo/melange.yaml
+cp "$work/person.patch" "$work/out/changes.patch"
+GH_PULL=$(person_pull "$person") publish
+[[ $(git -C "$work/remote.git" rev-parse fix/person) == "$person" ]]
+[[ $(git -C "$work/remote.git" rev-parse agent/issue-42-1001^) == "$person" ]]
+[[ $(git -C "$work/remote.git" show agent/issue-42-1001:images/demo/melange.yaml) == "version: 6" ]]
+grep -Fq 'pr create --repo owner/repo --base fix/person --head agent/issue-42-1001 --title fix(demo): bump to 2' "$GH_LOG"
+grep -Fq 'pr comment 8 --repo owner/repo --body The maintenance agent proposes a fix for the failing checks tracked in #42: https://example.test/pull/7.' "$GH_LOG"
+if grep -q '^pr merge' "$GH_LOG"; then
+  printf 'auto-merge set on a pull request into a person'"'"'s branch\n' >&2
+  exit 1
+fi
+grep -Fq 'Pull request: https://example.test/pull/7' "$GH_COMMENT"
+git -C "$work/remote.git" branch -q -D agent/issue-42-1001
+moved=ffffffffffffffffffffffffffffffffffffffff
+GH_PULL=$(person_pull "$moved") rejected "a person's pull request that moved" "moved from the pinned head"
+GH_PULL=$(person_pull "$person" fork/repo) rejected "a pull request from a fork" "is not a branch of owner/repo"
+GH_PULL=$(person_pull "$person") GH_PULL_LATER=$(person_pull "$moved") \
+  rejected "a person's pull request that moved during publish" "moved from the pinned head"
+[[ $(git -C "$work/remote.git" rev-parse fix/person) == "$person" ]]
+cp "$work/good.patch" "$work/out/changes.patch"
 unset GH_ISSUE
 
 # A patch that touches a shared file is refused, also when a rename moves it in or out.

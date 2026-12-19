@@ -15,6 +15,10 @@
 # pull request with a marker that counts the revisions, pushes the commit of a fix, then
 # replies to each thread and resolves it.
 #
+# A fix for a pr-failure issue starts a new agent branch from the head of the person's pull request
+# that the issue pins, and is proposed into their branch with a link on their pull request. It is
+# never pushed to their branch and never set to auto-merge.
+#
 # usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]
 #   [REVIEW_THREADS="PRRT_... ..."]] publish_agent_outcome.sh OUTPUT_DIR
 set -euo pipefail
@@ -91,13 +95,17 @@ case "$outcome" in
     [[ -s "$out/changes.patch" ]] || fail "a fix needs a non-empty changes.patch"
     # A retry adds a commit to an existing pull request, so it has no body to write.
     [[ -n "$retry" || -n "$(field pr_body)" ]] || fail "a fix needs pr_body"
+    base=""
     if [[ -z "$retry" ]]; then
       # One agent pull request per issue: a failing one is revised by the retry, not duplicated.
       open=$(gh api "repos/${repository}/pulls?state=open&per_page=100" --paginate \
         --jq '.[] | select(.head.ref | startswith("agent/issue-'"$issue"'-")) | .number')
       [[ -z "$open" ]] || fail "agent pull request #${open//$'\n'/, #} for issue ${issue} is still open"
-      # A bot pull request the agent built on must still be at the head the sweep pinned.
-      "$(dirname "$0")/check_bot_pr_pin.sh" > /dev/null
+      # A pull request the agent built on must still be at the head the sweep pinned.
+      pin=$("$(dirname "$0")/check_bot_pr_pin.sh")
+      # A pr-failure issue names a person's pull request: the agent worked on its pinned head, and
+      # the fix becomes an agent branch from that head, proposed into the person's branch.
+      base=$(sed -n 's/^base=//p' <<< "$pin")
     fi
     if [[ -n "$retry" ]]; then
       git fetch -q origin "+refs/heads/$PR_BRANCH:refs/remotes/origin/$PR_BRANCH"
@@ -105,6 +113,11 @@ case "$outcome" in
       [[ -z "${PR_SHA:-}" || $(git rev-parse "origin/$PR_BRANCH") == "$PR_SHA" ]] ||
         fail "origin/$PR_BRANCH is not at $PR_SHA any more"
       git checkout -q -B "$PR_BRANCH" "origin/$PR_BRANCH"
+    elif [[ -n "$base" ]]; then
+      head=$(sed -n 's/^head=//p' <<< "$pin")
+      git fetch -q origin "+refs/heads/${base}:refs/remotes/origin/pinned"
+      [[ $(git rev-parse origin/pinned) == "$head" ]] || fail "${base} is not at ${head} any more"
+      git checkout -q --detach "$head"
     fi
     git apply --index "$out/changes.patch"
     # --no-renames lists both sides of a rename, so a file cannot leave or enter by one.
@@ -126,7 +139,7 @@ case "$outcome" in
       printf 'pull request #%s closed before the push, so the retry publishes nothing\n' "$retry"
       exit 0
     fi
-    # The bot pull request may have moved while the patch was checked: pin it again right before the push.
+    # The pull request may have moved while the patch was checked: pin it again right before the push.
     [[ -n "$retry" ]] || "$(dirname "$0")/check_bot_pr_pin.sh" > /dev/null
     # The marker comment goes first, so a revision that fails later still counts.
     [[ -z "$review" ]] || gh pr comment "$retry" --repo "$repository" --body-file "$work/comment.md"
@@ -135,8 +148,15 @@ case "$outcome" in
       # The commit is pushed: the comment below is only a notice, see the end of the script.
       printf '\nPull request #%s was revised with a new commit.\n' "$retry" >> "$work/comment.md"
     else
-      url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
-      gh pr merge "$url" --auto
+      if [[ -n "$base" ]]; then
+        # Nothing is pushed to or merged into the person's branch: they merge the proposal themselves.
+        url=$(gh pr create --repo "$repository" --base "$base" --head "$branch" --title "$title" --body-file "$work/body.md")
+        gh pr comment "$(sed -n 's/^pr=//p' <<< "$pin")" --repo "$repository" \
+          --body "The maintenance agent proposes a fix for the failing checks tracked in #${issue}: ${url}. Merge it into this branch if it is right."
+      else
+        url=$(gh pr create --repo "$repository" --head "$branch" --title "$title" --body-file "$work/body.md")
+        gh pr merge "$url" --auto
+      fi
       # A fix that follows an owner's `/agent` answer ends the wait for an owner.
       gh issue edit "$issue" --repo "$repository" --remove-label needs-owner
       printf '\nPull request: %s\n' "$url" >> "$work/comment.md"
