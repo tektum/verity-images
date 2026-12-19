@@ -1209,6 +1209,7 @@ def main() -> None:
         "      actions: write\n"
         "      contents: read\n"
         "      issues: write\n"
+        "      pull-requests: read\n"
         "    steps:\n"
         in dashboard_job
     )

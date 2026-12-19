@@ -202,6 +202,7 @@ jobs:
       actions: write
       contents: read
       issues: write
+      pull-requests: read
     steps:
       - name: Check out repository
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
@@ -222,6 +223,21 @@ jobs:
         run: |
           python3 scripts/build_image_dashboard.py dashboard-input "$REPOSITORY" \
             "$RUN_ID" "$RUN_ATTEMPT" image-dashboard.md image-dashboard.json
+
+      # Thirty days of pull requests and issues show how much maintenance ran
+      # without a person. The section is appended after the 60 KiB dashboard body.
+      - name: Append factory metrics
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          gh pr list --repo "$REPOSITORY" --state all --limit 5000 \
+            --json author,headRefName,state,createdAt,mergedAt > factory-pulls.json
+          gh issue list --repo "$REPOSITORY" --state all --limit 5000 \
+            --json labels,createdAt,closedAt > factory-issues.json
+          python3 scripts/factory_metrics.py factory-pulls.json factory-issues.json \
+            "$(date -u -d '30 days ago' +%F)" >> image-dashboard.md
 
       - name: Update pinned Image Dashboard
         env:
