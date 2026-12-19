@@ -1,0 +1,45 @@
+name: Campaigns
+
+# Applies one change, already merged for one image, to many images. A person
+# with write access opens an issue labelled `campaign` that names the merged
+# pull request and lists image directories as a checklist. This sweep opens one
+# campaign-task issue per image, starts the maintenance agent on each, ticks
+# the box when the agent's pull request merged, and pauses a campaign with three
+# tasks waiting for an owner. No model runs here, and at most five agent runs
+# start per sweep. scripts/campaign_sweep.py has the issue format.
+on:
+  schedule:
+    - cron: "47 9 * * *"
+  workflow_dispatch:
+
+permissions: {}
+
+concurrency:
+  group: campaigns
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    if: >-
+      github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
+      vars.AGENT_MODEL != ''
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-sweep/runner=1cpu-linux-x64
+    timeout-minutes: 15
+    permissions:
+      actions: write
+      contents: read
+      issues: write
+      pull-requests: read
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Open, close and dispatch campaign tasks
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPOSITORY: ${{ github.repository }}
+          MAX_DISPATCH: "5"
+          OWNER: ${{ vars.AUTOMATION_OWNER }}
+        run: python3 scripts/campaign_sweep.py
