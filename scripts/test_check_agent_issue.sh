@@ -53,6 +53,7 @@ GH_ISSUE=$(issue 'github-actions[bot]') SENDER='github-actions[bot]' refused 'a 
 GH_ISSUE=$(issue 'github-actions[bot]' bug) refused 'a bot issue that is not a maintenance issue'
 GH_ISSUE=$(issue reader bug) SENDER=writer refused 'a request a reader opened, even when a writer comments'
 GH_ISSUE=$(issue writer campaign) SENDER=writer refused 'a campaign issue, which the sweep works on'
+GH_ISSUE=$(issue writer image-dashboard) SENDER=writer refused 'the image dashboard, which a person opened and the monitor rewrites'
 GH_ISSUE=$(issue 'github-actions[bot]' main-failure closed) refused 'a closed issue'
 GH_ISSUE=$(issue 'github-actions[bot]') ISSUE='7;x' refused 'an issue that is not a number'
 

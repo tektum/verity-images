@@ -1,7 +1,7 @@
 #!/bin/bash
 # Decide whether the maintenance agent may run on an issue, for every way a run starts.
 #
-# The issue must be open, not a pull request and not a `campaign` issue, which the campaign sweep
+# The issue must be open, not a pull request, not the image dashboard and not a `campaign` issue, which the campaign sweep
 # works on. The agent reads its body, so its author must have write access, or be one of the
 # repository's own bots, whose issue must also carry a maintenance label (main-failure,
 # blocked-upstream, bot-pr-failure or campaign-task): a bot also writes dashboards that are no
@@ -18,7 +18,7 @@ issue=${ISSUE:?ISSUE is required}
 [[ "$issue" =~ ^[1-9][0-9]*$ ]] || { printf 'ISSUE is not a number\n' >&2; exit 1; }
 
 info=$(gh api "repos/${repository}/issues/${issue}" --jq '
-  [(.state == "open" and (.pull_request | not) and all(.labels[]; .name != "campaign")),
+  [(.state == "open" and (.pull_request | not) and all(.labels[]; .name | IN("campaign", "image-dashboard") | not)),
    any(.labels[]; .name | IN("main-failure", "blocked-upstream", "bot-pr-failure", "campaign-task")),
    .user.login] | @tsv')
 IFS=$'\t' read -r open maintenance author <<< "$info"
