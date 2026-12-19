@@ -12,7 +12,8 @@
     "enabled": true
   },
   "enabledManagers": [
-    "custom.regex"
+    "custom.regex",
+    "devbox"
   ],
   "customManagers": [
     {
@@ -165,6 +166,18 @@
       "matchStrings": [
         "(?m)^  LINKERD_CONTAINER_VERSION_OVERRIDE: (?:edge-)?[\\\"']?(?<currentValue>v?[0-9][0-9A-Za-z.+_-]*)[\\\"']?[ \\t]+#[ \\t]*renovate:[ \\t]*datasource=\\S+[ \\t]+depName=(?<depName>\\S+)(?:[ \\t]+versioning=(?<versioning>\\S+))?(?:[ \\t]+extractVersion=(?<extractVersion>\\S+))?[ \\t]*$"
       ]
+    },
+    {
+      "customType": "regex",
+      "description": "The maintenance agent's harness, installed from PyPI by agent.yaml.",
+      "managerFilePatterns": [
+        "/^\\.github/workflows/agent\\.yaml$/"
+      ],
+      "matchStrings": [
+        "(?m)^  FREEHAND_VERSION: (?<currentValue>[0-9][0-9A-Za-z.]*)$"
+      ],
+      "depNameTemplate": "freehand-ai",
+      "datasourceTemplate": "pypi"
     }
   ],
   "packageRules": [
@@ -302,6 +315,43 @@
       "schedule": [
         "* 0-6 * * 1"
       ]
+    },
+    {
+      "description": "The factory's own tools. A person reviews these: the agent harness runs with the model key, and the devbox tools gate every pull request. This rule follows the workflow automerge rule above, so it wins for agent.yaml.",
+      "matchDepNames": [
+        "freehand-ai"
+      ],
+      "automerge": false,
+      "platformAutomerge": false,
+      "minimumReleaseAge": "7 days",
+      "labels": [
+        "review-required"
+      ]
+    },
+    {
+      "description": "devbox.json tool pins move together in one weekly pull request with a regenerated devbox.lock.",
+      "matchManagers": [
+        "devbox"
+      ],
+      "automerge": false,
+      "platformAutomerge": false,
+      "groupName": "devbox tools",
+      "labels": [
+        "review-required"
+      ],
+      "schedule": [
+        "* 0-6 * * 1"
+      ]
+    },
+    {
+      "description": "jq moves with the checksum-pinned setup-jq action, and test_workflow_policy.py holds the two together. Update both by hand.",
+      "matchManagers": [
+        "devbox"
+      ],
+      "matchPackageNames": [
+        "jq"
+      ],
+      "enabled": false
     },
     {
       "description": "gitlab-runner-helper base-images-tag moves together with the gitlab-runner pin: the melange recipe guards that the tag matches the upstream runner pin, so Renovate must not bump it alone. Update both by hand.",

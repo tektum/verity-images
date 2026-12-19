@@ -177,7 +177,7 @@ def test_renovate_configuration() -> None:
     # floors remain visible in the dependency dashboard and eligible for OSV.
     assert renovate["vulnerabilityAlerts"] == {"enabled": True}
     assert all(manager["customType"] == "regex" for manager in managers)
-    assert len(managers) == 9
+    assert len(managers) == 10
     assert [manager["managerFilePatterns"] for manager in managers] == [
         [r"/^\.github/workflows/[^/]+\.ya?ml$/"],
         [r"/^\.github/workflows/[^/]+\.ya?ml$/"],
@@ -207,10 +207,26 @@ def test_renovate_configuration() -> None:
         [r"/^images/datadog-cluster-agent/tests/test\.sh$/"],
         [r"/^images/harbor-scanner-trivy/apko\.yaml$/"],
         [r"/^images/linkerd-proxy/apko\.yaml$/"],
+        [r"/^\.github/workflows/agent\.yaml$/"],
     ]
     assert [manager.get("datasourceTemplate") for manager in managers] == [
         "docker", "docker", "github-releases", None, "git-tags", "git-tags", "docker", "git-tags", "git-tags",
+        "pypi",
     ]
+    # The agent harness pin is found in the workflow, and a person reviews its bumps
+    # even though other workflow updates merge on their own.
+    agent_text = (ROOT / ".github/workflows/agent.yaml").read_text(encoding="utf-8")
+    harness = _extract(managers[9], agent_text)
+    assert [entry["depName"] for entry in harness] == ["freehand-ai"], harness
+    rules = renovate["packageRules"]
+    workflow_rule = next(i for i, rule in enumerate(rules) if rule.get("matchFileNames") == [".github/workflows/*.yaml"])
+    harness_rule = next(i for i, rule in enumerate(rules) if rule.get("matchDepNames") == ["freehand-ai"])
+    assert harness_rule > workflow_rule and rules[harness_rule]["automerge"] is False
+    assert renovate["enabledManagers"] == ["custom.regex", "devbox"]
+    devbox_rules = [rule for rule in rules if rule.get("matchManagers") == ["devbox"]]
+    assert devbox_rules[0]["automerge"] is False
+    # jq is pinned together with the setup-jq action, so the grouped update leaves it alone.
+    assert devbox_rules[1]["matchPackageNames"] == ["jq"] and devbox_rules[1]["enabled"] is False
     # This file-scoped Linkerd companion overlaps no generic pattern.
     linkerd_manager = managers[8]
     linkerd_text = (ROOT / "images/linkerd-proxy/apko.yaml").read_text(encoding="utf-8")
@@ -417,7 +433,7 @@ def test_peer_digests(renovate: dict) -> None:
     assert peer_manager["versioningTemplate"] == "docker"
     # Comes after the images/** rule that disables every ordinary update type,
     # so it re-enables digest updates only; tag updates stay disabled.
-    assert renovate["packageRules"][6:-1] == [
+    assert renovate["packageRules"][6:7] == [
         {
             "description": renovate["packageRules"][6]["description"],
             "matchDepTypes": ["test-peer"],
