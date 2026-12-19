@@ -21,6 +21,12 @@ from datetime import datetime
 from pathlib import Path
 from statistics import median
 
+# A git ref cannot contain a space, so no bot branch prefix collides with this.
+PERSON = "a person"
+# The section is appended to a dashboard body of up to 60 KiB, under GitHub's
+# 65536 character limit, so the table is bounded.
+ROWS = 20
+
 
 def hours(start: str, end: str) -> float:
     return (datetime.fromisoformat(end) - datetime.fromisoformat(start)).total_seconds() / 3600
@@ -40,7 +46,7 @@ def render(pulls: list[dict], issues: list[dict], since: str) -> str:
     for pull in pulls:
         if pull["createdAt"] >= since:
             bot = pull["author"]["is_bot"]
-            sources[pull["headRefName"].split("/")[0] if bot else "person"].append(pull)
+            sources[pull["headRefName"].split("/")[0] if bot else PERSON].append(pull)
     lines = [
         "## Factory",
         "",
@@ -49,15 +55,20 @@ def render(pulls: list[dict], issues: list[dict], since: str) -> str:
         "| Opened by | Opened | Merged | Closed unmerged | Median hours to merge |",
         "| --- | ---: | ---: | ---: | ---: |",
     ]
-    for source, opened in sorted(sources.items(), key=lambda item: (-len(item[1]), item[0])):
+    ranked = sorted(sources.items(), key=lambda item: (-len(item[1]), item[0]))
+    for source, opened in ranked[:ROWS]:
         merged = [hours(pull["createdAt"], pull["mergedAt"]) for pull in opened if pull["mergedAt"]]
         closed = sum(pull["state"] == "CLOSED" for pull in opened)
-        lines.append(f"| {source} | {len(opened)} | {len(merged)} | {closed} | {middle(merged)} |")
+        lines.append(
+            f"| {source[:40]} | {len(opened)} | {len(merged)} | {closed} | {middle(merged)} |"
+        )
+    if len(ranked) > ROWS:
+        lines += ["", f"Showing {ROWS} of {len(ranked)} openers; the totals below count all of them."]
 
     def merged_count(names: list[str]) -> int:
         return sum(bool(pull["mergedAt"]) for name in names for pull in sources[name])
 
-    bots = [name for name in sources if name != "person"]
+    bots = [name for name in sources if name != PERSON]
     agent_merged = merged_count(["agent"])
     agent_settled = sum(pull["state"] != "OPEN" for pull in sources["agent"])
 
@@ -75,7 +86,7 @@ def render(pulls: list[dict], issues: list[dict], since: str) -> str:
     ]
     lines += [
         "",
-        f"- Merged pull requests opened by a bot: {share(merged_count(bots), merged_count([*bots, 'person']))}",
+        f"- Merged pull requests opened by a bot: {share(merged_count(bots), merged_count([*bots, PERSON]))}",
         f"- Maintenance agent pull requests merged: {share(agent_merged, agent_settled)}",
         (
             f"- `main-failure` issues: {len(failures)} opened, {len(closed_failures)} closed, "

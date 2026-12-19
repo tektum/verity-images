@@ -226,7 +226,10 @@ jobs:
 
       # Thirty days of pull requests and issues show how much maintenance ran
       # without a person. The section is appended after the 60 KiB dashboard body.
+      # It is informational: a failure here leaves the body as built and must not
+      # stop the dashboard update or the remediation rebuilds.
       - name: Append factory metrics
+        continue-on-error: true
         env:
           GH_TOKEN: ${{ github.token }}
           REPOSITORY: ${{ github.repository }}

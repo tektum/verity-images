@@ -56,7 +56,7 @@ def main() -> None:
     for expected in (
         "| agent | 3 | 1 | 1 | 20.0 |",
         "| apko-lock | 2 | 2 | 0 | 2.0 |",
-        "| person | 1 | 1 | 0 | 2.0 |",
+        "| a person | 1 | 1 | 0 | 2.0 |",
         "opened by a bot: 75% (3 of 4)",
         # The open agent pull request has no outcome yet.
         "agent pull requests merged: 50% (1 of 2)",
@@ -64,6 +64,14 @@ def main() -> None:
         "`needs-owner` issues: 1 opened",
     ):
         assert expected in body, (expected, body)
+    # A bot branch under person/ is still a bot's.
+    collision = render([pull("person/x", "MERGED", merged=1)], [], "2026-12-05")
+    assert "| person | 1 | 1 | 0 | 1.0 |" in collision, collision
+    assert "opened by a bot: 100% (1 of 1)" in collision, collision
+    # Many bot prefixes cannot grow the dashboard body without bound.
+    many = render([pull(f"{'p' * 200}{n}/x", "MERGED", merged=1) for n in range(30)], [], "2026-12-05")
+    assert many.count("\n| p") == 20 and "Showing 20 of 30 openers" in many, many
+    assert "opened by a bot: 100% (30 of 30)" in many and len(many) < 3000, len(many)
     empty = render([], [], "2026-12-05")
     assert "opened by a bot: n/a" in empty and "median n/a hours" in empty, empty
 
