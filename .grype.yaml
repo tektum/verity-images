@@ -276,34 +276,14 @@ ignore:
   - vulnerability: CVE-2022-38725
     package:
       name: syslog-ng
-      version: 4.12.0
+      version: 4.13.1
       type: UnknownPackage
     reason: >-
       NVD's fix version 7.0.32 is syslog-ng Premium Edition numbering. The CVE text
       limits the open source edition to 3.0 through 3.37, and the fix shipped in
-      3.38.1 (GHSA-7932-4fc6-pvmc), so 4.12.0 is not affected. Scoped to the
+      3.38.1 (GHSA-7932-4fc6-pvmc), so 4.13.1 is not affected. Scoped to the
       scan-identity package declared by images/syslog-ng (cpe oneidentity:syslog-ng,
-      balabit:syslog-ng) at 4.12.0.
-  - vulnerability: CVE-2022-38725
-    package:
-      name: syslog-ng
-      version: 4.13.0
-      type: UnknownPackage
-    reason: >-
-      Same wrong match as 4.12.0: NVD's fix version 7.0.32 is syslog-ng Premium
-      Edition numbering, and the open source fix shipped in 3.38.1
-      (GHSA-7932-4fc6-pvmc). Scoped to the scan-identity package declared by
-      images/syslog-ng (cpe oneidentity:syslog-ng, balabit:syslog-ng) at 4.13.0.
-  - vulnerability: CVE-2022-38725
-    package:
-      name: syslog-ng
-      version: 4.13.1
-      type: UnknownPackage
-    reason: >-
-      Same wrong match as 4.12.0: NVD's fix version 7.0.32 is syslog-ng Premium
-      Edition numbering, and the open source fix shipped in 3.38.1
-      (GHSA-7932-4fc6-pvmc). Scoped to the scan-identity package declared by
-      images/syslog-ng (cpe oneidentity:syslog-ng, balabit:syslog-ng) at 4.13.1.
+      balabit:syslog-ng) at 4.13.1.
   - vulnerability: CVE-2025-15366
     package:
       name: python
