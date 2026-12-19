@@ -1,12 +1,13 @@
 # RabbitMQ builds Erlang against a vendored /opt/openssl, so Copa cannot patch
-# the binary. Build the immutable 3.5.10-dev commit carrying the five CVE fixes.
+# the binary. Build the immutable 3.5.10 release commit so the post-patch layer
+# keeps the OpenSSL version that carries the security fixes.
 ARG BASE=scratch
 
 FROM ${BASE} AS openssl-builder
 USER 0
 
-ARG OPENSSL_COMMIT=5fba8ad64875ff1aff6cd2ad111ca12c33fa6ba2
-ARG OPENSSL_SHA256=b6e5d334086e91e35476a95bcd6559a05b3d07de656b4b1cf24694e46beaa3c9
+ARG OPENSSL_COMMIT=938b2b47eb2a7c2d12fd0f23aa14b560249883ca
+ARG OPENSSL_SHA256=d02b6e969838d102887af8f3956e2710472dae2a070b4d943f5c76d1885a5672
 
 RUN set -eux; \
 	apt-get update; \
