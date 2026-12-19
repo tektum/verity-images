@@ -39,8 +39,8 @@ IFS=$'\t' read -r author bot pr head <<< "$info"
 [[ "$pr" != - && "$head" != - ]] || fail "the issue pins no pull request head"
 
 pull=$(gh api "repos/${repository}/pulls/${pr}" --jq '[.state, .head.sha, (.auto_merge.enabled_by.login // "-"),
-  .head.ref, .head.repo.full_name] | @tsv')
-IFS=$'\t' read -r state sha enabler ref repo <<< "$pull"
+  .head.ref, .head.repo.full_name, .user.login] | @tsv')
+IFS=$'\t' read -r state sha enabler ref repo opener <<< "$pull"
 [[ "$state" == open ]] || fail "#${pr} is ${state}"
 [[ "$sha" == "$head" ]] || fail "#${pr} moved from the pinned head ${head} to ${sha}"
 if [[ "$bot" == true ]]; then
@@ -49,5 +49,9 @@ if [[ "$bot" == true ]]; then
   printf 'head=%s\n' "$head"
 else
   [[ "$repo" == "$repository" ]] || fail "#${pr} is not a branch of ${repository}"
+  # Asked at the gate and again right before the push: access may have been removed in between.
+  permission=$(gh api "repos/${repository}/collaborators/${opener}/permission" --jq .permission)
+  [[ "$permission" == admin || "$permission" == maintain || "$permission" == write ]] ||
+    fail "${opener}, who opened #${pr}, has no write access"
   printf 'head=%s\npr=%s\nbase=%s\n' "$head" "$pr" "$ref"
 fi

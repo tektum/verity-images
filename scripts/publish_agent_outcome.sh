@@ -123,6 +123,13 @@ case "$outcome" in
     # --no-renames lists both sides of a rename, so a file cannot leave or enter by one.
     outside=$(git diff --cached --name-only --no-renames | grep -Ev '^(images|packages|patched)/' || true)
     [[ -z "$outside" ]] || fail "the patch changes files outside images/, packages/ and patched/: ${outside//$'\n'/ }"
+    if [[ -n "$base" ]]; then
+      # A proposal into a person's branch stays inside the image directories their pull request changes.
+      scope=$(gh api "repos/${repository}/pulls/$(sed -n 's/^pr=//p' <<< "$pin")/files?per_page=100" \
+        --jq '.[].filename | select(test("^(images|packages|patched)/[^/]+/")) | split("/")[:2] | join("/")' | sort -u)
+      outside=$(git diff --cached --name-only --no-renames | cut -d/ -f1-2 | grep -Fvx -f <(printf '%s\n' "$scope") || true)
+      [[ -z "$outside" ]] || fail "the patch changes directories the pull request does not: ${outside//$'\n'/ }"
+    fi
     if git diff --cached --no-renames --raw | grep -Eq '^:[0-7]+ 120000 '; then
       fail "the patch adds a symbolic link"
     fi

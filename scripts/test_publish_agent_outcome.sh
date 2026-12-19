@@ -20,6 +20,8 @@ case "$1 $2" in
   "api repos/owner/repo/pulls?"*) jq -r "${@: -1}" <<<"${GH_OPEN_PULLS:-[]}" ;;
   # GH_PULL is the bot pull request a bot-pr-failure issue names, GH_PULL_LATER what later reads
   # see; otherwise only a state is read.
+  "api repos/owner/repo/pulls/"*/files*) jq -r "${@: -1}" <<<"${GH_FILES:-[]}" ;;
+  "api repos/owner/repo/collaborators/"*) printf '%s\n' "${GH_PERMISSION:-write}" ;;
   "api repos/owner/repo/pulls/"*)
     if [[ -n "${GH_PULL_LATER:-}" && -e "$GH_LOG.read" ]]; then jq -r "${@: -1}" <<<"$GH_PULL_LATER"
     elif [[ -n "${GH_PULL:-}" ]]; then touch "$GH_LOG.read"; jq -r "${@: -1}" <<<"$GH_PULL"
@@ -142,9 +144,14 @@ GH_ISSUE=${GH_ISSUE/github-actions/someone} GH_PULL=$(bot_pull "$pinned" '{"enab
 person=$(git -C "$work/remote.git" rev-parse fix/person)
 export GH_ISSUE='{"user":{"login":"github-actions[bot]"},"title":"Pull request failing: #8","labels":[{"name":"pr-failure"}],
   "body":"- Pull request: #8\n- Head: '"$person"'\n"}'
-person_pull() { jq -nc --arg sha "$1" --arg repo "${2:-owner/repo}" '{state: "open", head: {sha: $sha, ref: "fix/person", repo: {full_name: $repo}}, auto_merge: null}'; }
+person_pull() { jq -nc --arg sha "$1" --arg repo "${2:-owner/repo}" '{state: "open", head: {sha: $sha, ref: "fix/person", repo: {full_name: $repo}}, auto_merge: null, user: {login: "maint"}}'; }
 PATCH_BASE=fix/person patch person sed -i 's/5/6/' images/demo/melange.yaml
 cp "$work/person.patch" "$work/out/changes.patch"
+# The proposal may touch only the image directories the person's pull request changes.
+GH_FILES='[{"filename":"images/other/apko.yaml"}]' GH_PULL=$(person_pull "$person") \
+  rejected "a proposal outside the person's image directories" "directories the pull request does not: images/demo"
+GH_PERMISSION=read GH_PULL=$(person_pull "$person") rejected "a person who lost write access" "maint, who opened #8, has no write access"
+export GH_FILES='[{"filename":"images/demo/melange.yaml"},{"filename":"README.md"}]'
 GH_PULL=$(person_pull "$person") publish
 [[ $(git -C "$work/remote.git" rev-parse fix/person) == "$person" ]]
 [[ $(git -C "$work/remote.git" rev-parse agent/issue-42-1001^) == "$person" ]]
