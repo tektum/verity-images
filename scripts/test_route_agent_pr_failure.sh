@@ -74,6 +74,20 @@ GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"mmm\",\"parents\
 route
 expect action=retry
 
+# A review revision's commit is not a build attempt: a build failure after it is still retried.
+reviewed="\"author\":null,\"commit\":{\"message\":\"fix(demo): rename\\n\\nAgent-Review: true\",\"author\":{\"email\":\"tektum[bot]@users.noreply.github.com\"}}"
+GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"rrr\",\"parents\":[{}],$reviewed}]"
+route
+expect action=retry
+# Only the trailer line counts, not the text in a subject.
+GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"rrr\",\"parents\":[{}],${reviewed/\\n\\nAgent-Review: true/ Agent-Review: true}}]"
+route
+expect action=escalate
+# A retry after a review revision is the second attempt: escalate.
+GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"rrr\",\"parents\":[{}],$reviewed},{\"sha\":\"bbb\",\"parents\":[{}],$bot}]"
+route
+expect action=escalate
+
 # Two bot commits: escalate with both run links.
 reset
 GH_COMMITS="[{\"sha\":\"aaa\",\"parents\":[{}],$bot},{\"sha\":\"bbb\",\"parents\":[{}],$bot}]"

@@ -9,8 +9,14 @@
 # the pull request first; pending and rebuild are refused. A pull request closed while
 # the retry ran is left alone and nothing is published.
 #
-# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]] \
-#   publish_agent_outcome.sh OUTPUT_DIR
+# A review revision is a retry that answers review threads. REVIEW_THREADS lists the
+# unresolved threads of trusted reviewers that the gate checked; the outcome's `replies`
+# may answer only those, each once. A fix or pending (no change) posts the comment on the
+# pull request with a marker that counts the revisions, pushes the commit of a fix, then
+# replies to each thread and resolves it.
+#
+# usage: REPOSITORY=owner/repo ISSUE=N RUN_ID=N [PR_NUMBER=N PR_BRANCH=agent/issue-N-M [PR_SHA=sha]
+#   [REVIEW_THREADS="PRRT_... ..."]] publish_agent_outcome.sh OUTPUT_DIR
 set -euo pipefail
 
 repository=${REPOSITORY:?REPOSITORY is required}
@@ -18,6 +24,7 @@ issue=${ISSUE:?ISSUE is required}
 run_id=${RUN_ID:?RUN_ID is required}
 out=${1:?usage: publish_agent_outcome.sh OUTPUT_DIR}
 retry=${PR_NUMBER:-}
+review=${REVIEW_THREADS:-}
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
@@ -42,10 +49,26 @@ field comment > "$work/comment.md"
 # text, so the last marker in a comment is always this one.
 printf '\n<!-- agent-outcome: %s -->\n' "$outcome" >> "$work/comment.md"
 
+if [[ -n "$review" ]]; then
+  [[ -n "$retry" ]] || fail "REVIEW_THREADS needs PR_NUMBER"
+  # Only the threads the gate checked, each once. Every other thread is refused.
+  jq -e --arg threads "$review" '($threads | split(" ")) as $ok | .replies // [] |
+    type == "array" and (map(.thread) | length == (unique | length)) and all(.[];
+      type == "object" and (.thread | IN($ok[])) and (.body | type == "string" and length > 0 and length < 60000))
+  ' "$out/outcome.json" >/dev/null || fail "replies may answer only the review threads the gate checked, each once"
+  # A thread left without an answer would hold the merge with no round left to answer it.
+  [[ "$outcome" != fix && "$outcome" != pending ]] ||
+    jq -e --arg threads "$review" '(.replies // [] | map(.thread) | sort) == ($threads | split(" ") | sort)' \
+      "$out/outcome.json" >/dev/null || fail "a review revision needs one reply per review thread the gate checked"
+  printf '<!-- agent-review -->\n' >> "$work/comment.md"
+elif jq -e 'has("replies")' "$out/outcome.json" >/dev/null; then
+  fail "replies are only allowed on a review revision"
+fi
+
 if [[ -n "$retry" ]]; then
   [[ "$retry" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
   [[ "${PR_BRANCH:-}" =~ ^agent/issue-"${issue}"-[0-9]+$ ]] || fail "PR_BRANCH is not an agent branch of issue ${issue}"
-  [[ "$outcome" != pending && "$outcome" != rebuild ]] || fail "$outcome is not allowed on a retry"
+  [[ "$outcome" != rebuild && ("$outcome" != pending || -n "$review") ]] || fail "$outcome is not allowed on a retry"
   pr_state=$(gh api "repos/${repository}/pulls/${retry}" --jq .state)
   if [[ "$pr_state" != open ]]; then
     printf 'pull request #%s is %s, so the retry publishes nothing\n' "$retry" "$pr_state"
@@ -96,7 +119,8 @@ case "$outcome" in
       branch="agent/issue-${issue}-${run_id}"
       git checkout -q -b "$branch"
     fi
-    git commit -q -m "$title"
+    # The trailer keeps a review revision out of the build retry's count of attempts.
+    git commit -q -m "$title" ${review:+-m "Agent-Review: true"}
     # The pull request may have closed while the patch was checked: ask again right before the push.
     if [[ -n "$retry" && $(gh api "repos/${repository}/pulls/${retry}" --jq .state) != open ]]; then
       printf 'pull request #%s closed before the push, so the retry publishes nothing\n' "$retry"
@@ -104,6 +128,8 @@ case "$outcome" in
     fi
     # The bot pull request may have moved while the patch was checked: pin it again right before the push.
     [[ -n "$retry" ]] || "$(dirname "$0")/check_bot_pr_pin.sh" > /dev/null
+    # The marker comment goes first, so a revision that fails later still counts.
+    [[ -z "$review" ]] || gh pr comment "$retry" --repo "$repository" --body-file "$work/comment.md"
     git push -q origin "$branch"
     if [[ -n "$retry" ]]; then
       # The commit is pushed: the comment below is only a notice, see the end of the script.
@@ -143,7 +169,9 @@ case "$outcome" in
     close_pr
     ;;
   pending)
-    # An open pull request already carries the fix: comment only.
+    # An open pull request already carries the fix: comment only. On a review revision the
+    # pull request stays as it is and only the replies are posted.
+    [[ -z "$review" ]] || gh pr comment "$retry" --repo "$repository" --body-file "$work/comment.md"
     ;;
   rebuild)
     # A pipeline fault, not an image fault: rebuild the issue's own image from main,
@@ -182,7 +210,30 @@ case "$outcome" in
     ;;
 esac
 
-if [[ -n "$retry" && "$outcome" == fix ]]; then
+if [[ -n "$review" && ("$outcome" == fix || "$outcome" == pending) ]]; then
+  # The comment is on the pull request. Each answered thread gets its reply, then is resolved.
+  # Only a thread Shuni or Baz opened is resolved here; a person resolves their own, so the
+  # model cannot clear a maintainer's objection by arguing with it.
+  answer() {
+    local thread opener
+    thread=$(jq -r ".replies[$1].thread" "$out/outcome.json")
+    # shellcheck disable=SC2016 # GraphQL variables, not shell
+    gh api graphql -f id="$thread" -f body="$(jq -r ".replies[$1].body" "$out/outcome.json")" -f query='mutation($id: ID!, $body: String!) { addPullRequestReviewThreadReply(input: {pullRequestReviewThreadId: $id, body: $body}) { comment { id } } }' > /dev/null || return 1
+    # shellcheck disable=SC2016
+    opener=$(gh api graphql -f id="$thread" -f query='query($id: ID!) { node(id: $id) { ... on PullRequestReviewThread { comments(first: 1) { nodes { author { __typename login } } } } } }' \
+      --jq '.data.node.comments.nodes[0].author | "\(.__typename) \(.login)"') || return 1
+    [[ "$opener" == "Bot shuni-bot" || "$opener" == "Bot baz-reviewer" ]] || return 0
+    # shellcheck disable=SC2016
+    gh api graphql -f id="$thread" -f query='mutation($id: ID!) { resolveReviewThread(input: {threadId: $id}) { thread { id } } }' > /dev/null
+  }
+  # One failed call does not stop the others; the run still fails, naming what is left open.
+  # set -e does not apply inside a function called from ||, hence the explicit returns.
+  unanswered=""
+  for i in $(jq '.replies | keys[]' "$out/outcome.json"); do
+    (answer "$i") || unanswered+=" $(jq -r ".replies[$i].thread" "$out/outcome.json")"
+  done
+  [[ -z "$unanswered" ]] || fail "could not answer or resolve review threads:${unanswered}"
+elif [[ -n "$retry" && "$outcome" == fix ]]; then
   gh issue comment "$issue" --repo "$repository" --body-file "$work/comment.md" ||
     printf 'warning: the issue comment failed after the retry was pushed\n' >&2
 else

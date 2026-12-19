@@ -542,6 +542,48 @@ def check_matrix_file_handoff(workflow: str) -> None:
         assert result.returncode == expected, count
 
 
+def check_agent_review_revision() -> None:
+    agent = (ROOT / ".github/workflows/agent.yaml").read_text(encoding="utf-8")
+    assert "  pull_request_review:\n    types: [submitted]\n" in agent
+    # A review event runs on the pull request's merge ref, so only the route job may start on it:
+    # the gate, and with it the model and the publish token, runs on main alone.
+    gate = between(agent, "\n  gate:\n", "\n  agent:\n")
+    assert "github.ref == 'refs/heads/main'" in gate
+    assert "if: inputs.pr != '' && !inputs.review\n" in gate
+    assert "if: inputs.pr != '' && inputs.review\n" in gate
+    assert "run: scripts/route_agent_pr_review.sh\n" in gate
+    # A review revision's commit is not a build attempt, for the gate as for the route script.
+    not_review = '((.commit.message // "") | split("\\n") | any(. == "Agent-Review: true") | not)'
+    assert not_review in gate
+    assert not_review in (ROOT / "scripts/route_agent_pr_failure.sh").read_text(encoding="utf-8")
+    # Review events must not share one concurrency group, or one would cancel another.
+    assert "format('wr-{0}', github.event.workflow_run.id || github.run_id)" in agent
+    model = between(agent, "\n  agent:\n", "\n  publish:\n")
+    # A review revision whose threads were answered meanwhile starts no model, not an issue run.
+    assert "    if: needs.gate.outputs.threads != '' || !inputs.review\n" in model
+    assert (
+        "    permissions:\n      actions: read\n      contents: read\n"
+        "      issues: read\n      pull-requests: read\n    steps:"
+    ) in model
+    assert "secrets." not in model.split("- name: Run agent", maxsplit=1)[1]
+    publish = between(agent, "\n  publish:\n", "\n  report-failure:\n")
+    assert "REVIEW_THREADS: ${{ needs.gate.outputs.threads }}\n" in publish
+    escalate_retry = between(agent, "\n  escalate-retry:\n", "\n  route:\n")
+    assert "inputs.pr != '' && !inputs.review &&" in escalate_retry
+    route = between(agent, "\n  route:\n", "\n  escalate:\n")
+    assert "secrets." not in route
+    assert "        with:\n          ref: main\n          persist-credentials: false\n" in route
+    # The publish job's own replies come from the app: only Shuni, Baz and people may start a revision.
+    assert (
+        "(github.event.sender.type != 'Bot' ||\n"
+        "          contains(fromJSON('[\"shuni-bot[bot]\", \"baz-reviewer[bot]\"]'), github.event.sender.login))"
+    ) in route
+    assert "REVIEWER: ${{ github.event.review.user.login }}\n" in route
+    assert "-f issue=\"$ROUTE_ISSUE\" -f pr=\"$ROUTE_PR\" -f review=true\n" in route
+    escalate = agent.split("\n  escalate:\n", maxsplit=1)[1]
+    assert "REASON: ${{ needs.route.outputs.reason }}\n" in escalate
+
+
 def main() -> None:
     action = (ROOT / ".github/actions/publish-image/action.yaml").read_text(
         encoding="utf-8"
@@ -1798,6 +1840,7 @@ def main() -> None:
     check_lock_refresh_policy(workflow)
     check_download_retries()
     check_matrix_file_handoff(workflow)
+    check_agent_review_revision()
 
 
 if __name__ == "__main__":

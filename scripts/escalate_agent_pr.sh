@@ -1,15 +1,27 @@
 #!/bin/bash
 # Hand a pull request the maintenance agent failed to fix twice over to a person:
 # close it, flag the issue needs-owner and say why, with both failing run links.
+# With REASON, another cause (reviews the agent could not settle) is handed over the
+# same way, with SECOND_RUN_URL as the one link.
 #
 # usage: REPOSITORY=owner/repo ISSUE=N PR_NUMBER=N FIRST_RUN_URL=URL SECOND_RUN_URL=URL escalate_agent_pr.sh
+#        REPOSITORY=owner/repo ISSUE=N PR_NUMBER=N REASON=TEXT SECOND_RUN_URL=URL escalate_agent_pr.sh
 set -euo pipefail
 
 repository=${REPOSITORY:?REPOSITORY is required}
 issue=${ISSUE:?ISSUE is required}
 pr=${PR_NUMBER:?PR_NUMBER is required}
-first=${FIRST_RUN_URL:?FIRST_RUN_URL is required}
 second=${SECOND_RUN_URL:?SECOND_RUN_URL is required}
+if [[ -n "${REASON:-}" ]]; then
+  reason=$REASON
+  first=$second
+  links="- Run: ${second}"
+else
+  reason="The agent could not get this to build in two attempts"
+  first=${FIRST_RUN_URL:?FIRST_RUN_URL is required}
+  links="- First failing run: ${first}
+- Second failing run: ${second}"
+fi
 
 fail() {
   printf '%s\n' "$1" >&2
@@ -19,6 +31,7 @@ fail() {
 [[ "$repository" =~ ^[A-Za-z0-9._-]+/[A-Za-z0-9._-]+$ ]] || fail "REPOSITORY is not owner/repo"
 [[ "$issue" =~ ^[1-9][0-9]*$ ]] || fail "ISSUE is not an issue number"
 [[ "$pr" =~ ^[1-9][0-9]*$ ]] || fail "PR_NUMBER is not a pull request number"
+[[ "$reason" != *$'\n'* ]] || fail "REASON is not one line"
 for url in "$first" "$second"; do
   [[ "$url" =~ ^https://[^[:space:]]+$ ]] || fail "run links must be https URLs"
 done
@@ -31,10 +44,9 @@ state=$(gh pr view "$pr" --repo "$repository" --json state --jq .state)
 labelled=$(gh issue view "$issue" --repo "$repository" --json labels --jq '[.labels[].name] | index("needs-owner") != null')
 [[ "$labelled" == false || "$state" == OPEN ]] || exit 0
 
-body="The agent could not get this to build in two attempts, so pull request #${pr} is closed and a person needs to take over #${issue}.
+body="${reason}, so pull request #${pr} is closed and a person needs to take over #${issue}.
 
-- First failing run: ${first}
-- Second failing run: ${second}"
+${links}"
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT

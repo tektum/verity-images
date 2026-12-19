@@ -9,8 +9,8 @@ mkdir "$work/bin" "$work/out"
 cat > "$work/bin/gh" <<'EOF'
 #!/bin/bash
 set -euo pipefail
-# Only writes are logged: `gh api` is used for reads alone.
-[[ "$1" == api ]] || printf '%s\n' "$*" >> "$GH_LOG"
+# Only writes are logged: `gh api` is used for reads alone, except the GraphQL mutations.
+[[ "$1" == api && ("$2" != graphql || "$*" != *mutation*) ]] || printf '%s\n' "$*" >> "$GH_LOG"
 [[ "$1 $2" != "${GH_FAIL:-}" ]] || exit 1
 case "$1 $2" in
   "pr create") printf 'https://example.test/pull/7\n' ;;
@@ -28,7 +28,9 @@ case "$1 $2" in
     issue=${GH_ISSUE:-$(jq -n --arg t "${GH_TITLE:-Main build failing: demo-jre}" '{title: $t, labels: []}')}
     jq -r "${@: -1}" <<<"$issue" ;;
   "workflow run") [[ "$*" != *"${GH_FAIL_STREAM:-none}"* ]] || exit 1 ;;
-  "issue comment") cp "${@: -1}" "$GH_COMMENT" ;;
+  # The opener of a review thread: Shuni opened PRRT_a and PRRT_b, a person PRRT_p.
+  "api graphql") [[ "$*" == *mutation* ]] || { [[ "$4" == id=PRRT_p ]] && printf 'User maintainer\n' || printf 'Bot shuni-bot\n'; } ;;
+  "issue comment" | "pr comment") cp "${@: -1}" "$GH_COMMENT" ;;
 esac
 EOF
 # The build matrix: one image with a flavor, and one image with two version directories.
@@ -300,6 +302,67 @@ if PR_NUMBER=0 PR_BRANCH=$branch publish; then
   exit 1
 fi
 [[ ! -s "$GH_LOG" ]]
+
+# A review revision comments on the pull request first, pushes its commit, then replies to and
+# resolves each thread the gate checked.
+review_env() { REVIEW_THREADS='PRRT_a PRRT_b' retry_env "$@"; }
+PATCH_BASE=$branch patch review sed -i 's/4/5/' images/demo/melange.yaml
+cp "$work/review.patch" "$work/out/changes.patch"
+replies='[{"thread":"PRRT_a","body":"Bumped to 5."},{"thread":"PRRT_b","body":"Does not apply."}]'
+jq -c --argjson r "$replies" '.pr_title = "fix(demo): bump to 5" | .replies = $r' <<<"$retryfix" > "$work/out/outcome.json"
+before=$(git -C "$work/remote.git" rev-parse "$branch")
+review_env publish
+[[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$before" ]]
+# The trailer keeps the revision out of the build retry's count of attempts.
+[[ $(git -C "$work/remote.git" log -1 --format=%B "$branch") == $'fix(demo): bump to 5\n\nAgent-Review: true' ]]
+calls 1 'pr comment 7 --repo owner/repo --body-file'
+calls 2 'api graphql -f id=PRRT_a -f body=Bumped to 5. -f query=mutation('
+calls 3 'api graphql -f id=PRRT_a -f query=mutation('
+calls 4 'api graphql -f id=PRRT_b -f body=Does not apply. -f query=mutation('
+calls 5 'api graphql -f id=PRRT_b -f query=mutation('
+[[ $(wc -l < "$GH_LOG") -eq 5 ]]
+[[ $(grep -c 'addPullRequestReviewThreadReply(' "$GH_LOG") -eq 2 && $(grep -c 'resolveReviewThread(' "$GH_LOG") -eq 2 ]]
+grep -Fxq '<!-- agent-review -->' "$GH_COMMENT"
+
+# A thread the gate did not check (an untrusted reviewer's, or a resolved one) is refused, as is a
+# thread answered twice, a revision without replies, and replies outside a review revision.
+PATCH_BASE=$branch patch review2 sed -i 's/5/6/' images/demo/melange.yaml
+cp "$work/review2.patch" "$work/out/changes.patch"
+jq -c '.pr_title = "fix(demo): bump to 6" | .replies = [{thread: "PRRT_v", body: "Done."}]' <<<"$retryfix" > "$work/out/outcome.json"
+REVIEW_THREADS='PRRT_a' retry_rejected "a reply to an unchecked thread" "replies may answer only the review threads"
+jq -c '.replies = [{thread: "PRRT_a", body: "Done."}, {thread: "PRRT_a", body: "Again."}]' "$work/out/outcome.json" > "$work/out/outcome.json.new"
+mv "$work/out/outcome.json.new" "$work/out/outcome.json"
+REVIEW_THREADS='PRRT_a' retry_rejected "a thread answered twice" "each once"
+jq -c 'del(.replies)' "$work/out/outcome.json" > "$work/out/outcome.json.new"
+mv "$work/out/outcome.json.new" "$work/out/outcome.json"
+REVIEW_THREADS='PRRT_a' retry_rejected "a revision without replies" "one reply per review thread"
+jq -c '.replies = [{thread: "PRRT_a", body: "Done."}]' "$work/out/outcome.json" > "$work/out/outcome.json.new"
+mv "$work/out/outcome.json.new" "$work/out/outcome.json"
+REVIEW_THREADS='PRRT_a PRRT_b' retry_rejected "a thread left unanswered" "one reply per review thread"
+jq -c '.replies = [{thread: "PRRT_a", body: "Done."}]' "$work/out/outcome.json" > "$work/out/outcome.json.new"
+mv "$work/out/outcome.json.new" "$work/out/outcome.json"
+retry_rejected "replies on a build retry" "replies are only allowed on a review revision"
+
+# A revision that changes nothing only comments and answers.
+# A failed reply does not stop the next thread's; the run still fails and names both.
+printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_a","body":"A."},{"thread":"PRRT_b","body":"B."}]}' \
+  > "$work/out/outcome.json"
+: > "$GH_LOG"
+if GH_FAIL='api graphql' review_env publish; then printf 'a failed thread reply passed\n' >&2; exit 1; fi
+grep -Fq 'could not answer or resolve review threads: PRRT_a PRRT_b' "$work/stderr"
+[[ $(grep -c 'addPullRequestReviewThreadReply(' "$GH_LOG") -eq 2 ]]
+# A thread a person opened gets its reply but stays open for that person to resolve.
+printf '%s\n' '{"outcome":"pending","comment":"Nothing to change.","replies":[{"thread":"PRRT_b","body":"Intended."},{"thread":"PRRT_p","body":"Kept."}]}' \
+  > "$work/out/outcome.json"
+before=$(git -C "$work/remote.git" rev-parse "$branch")
+REVIEW_THREADS='PRRT_b PRRT_p' retry_env publish
+[[ $(git -C "$work/remote.git" rev-parse "$branch") == "$before" ]]
+calls 1 'pr comment 7 --repo owner/repo --body-file'
+calls 2 'api graphql -f id=PRRT_b -f body=Intended. -f query=mutation('
+calls 3 'api graphql -f id=PRRT_b -f query=mutation('
+calls 4 'api graphql -f id=PRRT_p -f body=Kept. -f query=mutation('
+[[ $(wc -l < "$GH_LOG") -eq 4 ]]
+grep -Fxq '<!-- agent-review -->' "$GH_COMMENT"
 
 # A retry that gives up closes the pull request after validation and after the issue handoff.
 printf '%s\n' "$blocked" | jq -c '.blocked_body = "cause"' > "$work/out/outcome.json"
