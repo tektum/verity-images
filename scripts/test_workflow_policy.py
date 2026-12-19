@@ -1209,11 +1209,16 @@ def main() -> None:
         "      actions: write\n"
         "      contents: read\n"
         "      issues: write\n"
+        "      pull-requests: read\n"
         "    steps:\n"
         in dashboard_job
     )
     assert "pattern: monitor-[0-7]" in dashboard_job
     assert "python3 scripts/build_image_dashboard.py dashboard-input" in dashboard_job
+    assert (
+        "      - name: Append factory metrics\n        continue-on-error: true\n"
+        in dashboard_job
+    )
     assert ".title == \"Image Dashboard\"" in dashboard_job
     assert ".state == \"open\"" in dashboard_job
     assert "<!-- verity-image-dashboard/v1 -->" in dashboard_job
