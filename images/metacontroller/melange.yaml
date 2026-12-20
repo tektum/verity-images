@@ -18,6 +18,7 @@ package:
 
 vars:
   source-commit: 936a241e8ea84af0e86b6e16209979479cd94eac
+  x-net-floor: v0.64.0  # renovate: datasource=go depName=golang.org/x/net
 
 environment:
   contents:
@@ -42,6 +43,18 @@ pipeline:
       repository: https://github.com/metacontroller/metacontroller
       tag: v${{package.version}}
       expected-commit: ${{vars.source-commit}}
+
+  # Upstream replaces golang.org/x/net with v0.62.0. omnibump skips
+  # replace-pinned modules, so go/remediate cannot apply the GO-2026-7051 and
+  # GO-2026-7052 fix (v0.64.0). Drop the replacement and raise x/net to the
+  # floor with its current x/sys, x/term, x/text and x/crypto requirements.
+  - runs: |
+      export GOFLAGS="$GOFLAGS -mod=mod"
+      go mod edit -dropreplace golang.org/x/net
+      go get golang.org/x/net@${{vars.x-net-floor}}
+      test "$(go list -m -f '{{.Version}}' golang.org/x/net)" = '${{vars.x-net-floor}}'
+      go list -m -f '{{.Replace}}' golang.org/x/net | grep -Fx '<nil>'
+      go mod tidy
 
   - uses: go/remediate
     with:
