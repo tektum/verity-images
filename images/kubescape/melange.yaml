@@ -1,7 +1,7 @@
 package:
   name: kubescape-4.0
   # yamllint disable-line rule:line-length
-  version: "4.0.20"  # renovate: datasource=github-releases depName=kubescape/kubescape versioning=regex:^(?<major>4)\.(?<minor>0)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  version: "4.0.23"  # renovate: datasource=github-releases depName=kubescape/kubescape versioning=regex:^(?<major>4)\.(?<minor>0)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
   # Wolfi kubescape-4.0.20-r2 still ships golang.org/x/crypto v0.58.0 with
   # GO-2026-5932; go/remediate clears it in this source build.
   epoch: 0
@@ -16,7 +16,7 @@ package:
     memory: 16Gi
 
 vars:
-  source-commit: ec65d3184f6bab7d1ad6e5db9d970d452316d253
+  source-commit: 343cf6ad466cadaa1b004f7327feb90c3107c7ee
   go-getter-floor: v1.8.10  # renovate: datasource=go depName=github.com/hashicorp/go-getter
 
 environment:
