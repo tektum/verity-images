@@ -59,7 +59,7 @@ rejected("no new ignore", OLD, "adds no ignore")
 for field, value in [("name", "erlang/otp"), ("version", "28.5.0.10"), ("type", "UnknownPackage")]:
     for word in ("null", "NULL", "true", "No"):
         rejected(f"{field} {word}", OLD + ADD.replace(f"{field}: {value}", f"{field}: {word}"), "not pinned")
-for word in ("null", "~", "False"):
+for word in ("null", "~", "False", '""', "''", "# x", "null # x", "~ # x", "Wrong match # x", "!!str x", "*anchor"):
     rejected(f"reason {word}", OLD + ADD.split("    reason")[0] + f"    reason: {word}\n", "not pinned")
 accepted("a version that starts like a keyword", OLD + ADD.replace("28.5.0.10", "nullable-1.0"))
 print("passed scripts/test_check_grype_additions.py")
