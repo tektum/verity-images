@@ -41,6 +41,10 @@ grep -E '^golangci-lint[[:space:]]' "$work/list.txt" >/dev/null ||
 git -C "$work/repo" init -q
 git -C "$work/repo" config user.email smoke@example.invalid
 git -C "$work/repo" config user.name smoke
+# Keep git commit from spawning background auto-maintenance, whose transient
+# maintenance.lock can vanish under the recursive chmod below and fail it.
+git -C "$work/repo" config maintenance.auto false
+git -C "$work/repo" config gc.auto 0
 printf 'package main\n\nfunc main() {\n\told := 1\n}\n' >"$work/repo/main.go"
 git -C "$work/repo" add main.go
 git -C "$work/repo" commit -q -m initial
