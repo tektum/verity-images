@@ -1,6 +1,6 @@
 package:
   name: verity-logstash-exporter
-  version: "1.9.2"  # renovate: datasource=github-releases depName=kuskoman/logstash-exporter
+  version: "1.9.4"  # renovate: datasource=github-releases depName=kuskoman/logstash-exporter
   epoch: 0
   description: Prometheus exporter for the Logstash monitoring API
   copyright:
@@ -23,7 +23,7 @@ pipeline:
     with:
       repository: https://github.com/kuskoman/logstash-exporter
       tag: v${{package.version}}
-      expected-commit: ae7c433df2a80e8a6611f8e83fe4cd50e9e4bd53
+      expected-commit: 53ca1614b6bee1b48d401dcf3acc430c0ec1e09b
   - uses: go/remediate
     with:
       modroot: .
@@ -36,9 +36,9 @@ pipeline:
       ldflags: >-
         -X github.com/kuskoman/logstash-exporter/config.Version=v${{package.version}}
         -X github.com/kuskoman/logstash-exporter/config.SemanticVersion=v${{package.version}}
-        -X github.com/kuskoman/logstash-exporter/config.GitCommit=ae7c433df2a80e8a6611f8e83fe4cd50e9e4bd53
+        -X github.com/kuskoman/logstash-exporter/config.GitCommit=53ca1614b6bee1b48d401dcf3acc430c0ec1e09b
         -X github.com/prometheus/common/version.Version=${{package.version}}
-        -X github.com/prometheus/common/version.Revision=ae7c433df2a80e8a6611f8e83fe4cd50e9e4bd53
+        -X github.com/prometheus/common/version.Revision=53ca1614b6bee1b48d401dcf3acc430c0ec1e09b
         -X github.com/prometheus/common/version.Branch=HEAD
   - runs: |
       install -Dm644 LICENSE "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
