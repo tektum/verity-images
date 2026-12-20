@@ -38,6 +38,14 @@ pipeline:
       tag: ${{package.version}}
       expected-commit: 2641800501e077c835cc4059e39e5a251e8b1ccb
 
+  # serde_json 1.0.155 moved Number::from_string_unchecked behind the
+  # test-only NumberTestingExt trait. cargo/remediate raises serde_json to
+  # 1.0.157 (RUSTSEC), so port the one call site to Number::from_str as
+  # upstream did in 1f22b52387cab8f331677ccdc79c665395cef56d.
+  - uses: patch
+    with:
+      patches: serde-json-number-from-str.patch
+
   - uses: cargo/remediate
 
   - runs: |
