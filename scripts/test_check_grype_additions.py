@@ -56,4 +56,10 @@ rejected("a rule by fix state alone", OLD + "  - vulnerability: CVE-2026-2\n    
 rejected("a new top-level key", OLD + ADD + "only-fixed: true\n", "not pinned")
 rejected("a header change", "only-fixed: true\n" + OLD + ADD, "outside its ignore entries")
 rejected("no new ignore", OLD, "adds no ignore")
+for field, value in [("name", "erlang/otp"), ("version", "28.5.0.10"), ("type", "UnknownPackage")]:
+    for word in ("null", "NULL", "true", "No"):
+        rejected(f"{field} {word}", OLD + ADD.replace(f"{field}: {value}", f"{field}: {word}"), "not pinned")
+for word in ("null", "~", "False"):
+    rejected(f"reason {word}", OLD + ADD.split("    reason")[0] + f"    reason: {word}\n", "not pinned")
+accepted("a version that starts like a keyword", OLD + ADD.replace("28.5.0.10", "nullable-1.0"))
 print("passed scripts/test_check_grype_additions.py")

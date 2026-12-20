@@ -20,14 +20,17 @@ from pathlib import Path
 
 START = "  - vulnerability: "
 # One ignore: vulnerability, package name, exact version and type, then a reason,
-# either on one line or folded (>-) over lines indented by six spaces.
+# either on one line or folded (>-) over lines indented by six spaces. YAML reads
+# null, ~ and booleans as non-strings: Grype skips an empty package field when it
+# matches, so `version: null` would ignore every version. None of them is a value.
+SCALAR = r"(?!(?i:null|~|true|false|yes|no|on|off)\n)"
 RULE = re.compile(
     r"  - vulnerability: (?:CVE-\d{4}-\d+|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|GO-\d{4}-\d+)\n"
     r"    package:\n"
-    r"      name: [A-Za-z0-9][A-Za-z0-9._+/@-]*\n"
-    r"      version: [A-Za-z0-9][A-Za-z0-9._+~:-]*\n"
-    r"      type: [A-Za-z][A-Za-z-]*\n"
-    r"    reason: (?:>-\n(?:      \S.*\n)+|[^\s>|].*\n)"
+    r"      name: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+/@-]*\n"
+    r"      version: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+~:-]*\n"
+    r"      type: " + SCALAR + r"[A-Za-z][A-Za-z-]*\n"
+    r"    reason: (?:>-\n(?:      \S.*\n)+|" + SCALAR + r"[^\s>|].*\n)"
 )
 
 
