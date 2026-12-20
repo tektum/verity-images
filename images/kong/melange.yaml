@@ -17,6 +17,13 @@ package:
     memory: 16Gi
 
 environment:
+  environment:
+    # Bazel cannot clone lua-resty-lmdb's lmdb submodule from openldap's
+    # GitLab server, which returns 502. The official LMDB GitHub mirror serves
+    # the same pinned commit; only the transport changes.
+    GIT_CONFIG_COUNT: "1"
+    GIT_CONFIG_KEY_0: url.https://github.com/LMDB/lmdb.git.insteadOf
+    GIT_CONFIG_VALUE_0: https://git.openldap.org/openldap/openldap.git
   contents:
     repositories:
       - https://packages.wolfi.dev/os
