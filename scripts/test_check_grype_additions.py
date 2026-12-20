@@ -48,7 +48,8 @@ accepted("a one-line reason", OLD + ADD.replace(">-\n      Fixed", "Fixed"))
 accepted("a link as the reason", OLD + ADD.split("    reason")[0] + "    reason: https://example.test/a\n")
 rejected("a placeholder reason", OLD + ADD.split("    reason")[0] + "    reason: x\n", "cites no source")
 rejected("a reason with a short commit id", OLD + ADD.replace("5857c1940fe5db0521d8b938acd1813c89c1f0d2", "5857c194"), "cites no source")
-for text in ("Source: https://example.test/a", "See https://example.test/a for why:"):
+for text in ("Source: https://example.test/a", "Source:\thttps://example.test/a", "See https://example.test/a\t# x",
+             "See https://example.test/a for why:"):
     rejected(f"one-line reason {text}", OLD + ADD.split("    reason")[0] + f"    reason: {text}\n", "not pinned")
 rejected("a removed ignore", "ignore:\n" + ADD, "removes or edits an existing")
 rejected("a widened version", OLD.replace("1.3.2-r3", "1.3.2-r4") + ADD, "removes or edits an existing")

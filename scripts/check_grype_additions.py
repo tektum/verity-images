@@ -23,9 +23,9 @@ START = "  - vulnerability: "
 # either on one line or folded (>-) over lines indented by six spaces. YAML reads
 # null, ~ and booleans as non-strings: Grype skips an empty package field when it
 # matches, so `version: null` would ignore every version. None of them is a value.
-# A one-line reason starts with a letter or digit, has no ` #` comment and no trailing space,
+# A one-line reason starts with a letter or digit, has no ` #` comment and no trailing blank,
 # so it is never a quoted empty string, a comment or a padded null that YAML reads as no reason.
-# It has no `: ` and does not end in `:`, which YAML would read as a mapping and refuse.
+# It has no `: ` or `:<tab>` and does not end in `:`, which YAML reads as a mapping and refuses.
 SCALAR = r"(?!(?i:null|~|true|false|yes|no|on|off)\n)"
 RULE = re.compile(
     r"  - vulnerability: (?:CVE-\d{4}-\d+|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|GO-\d{4}-\d+)\n"
@@ -33,7 +33,7 @@ RULE = re.compile(
     r"      name: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+/@-]*\n"
     r"      version: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+~:-]*\n"
     r"      type: " + SCALAR + r"[A-Za-z][A-Za-z-]*\n"
-    r"    reason: (?:>-\n(?:      \S.*\n)+|" + SCALAR + r"(?![^\n]*(?: #|: |:\n))[A-Za-z0-9](?:[^\n]*\S)?\n)"
+    r"    reason: (?:>-\n(?:      \S.*\n)+|" + SCALAR + r"(?![^\n]*(?:[ \t]#|:[ \t]|:\n))[A-Za-z0-9](?:[^\n]*\S)?\n)"
 )
 # The reason cites its evidence: an https link or a full commit id.
 SOURCE = re.compile(r"https://\S+|\b[0-9a-f]{40}\b")
