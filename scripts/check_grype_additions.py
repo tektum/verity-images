@@ -25,6 +25,7 @@ START = "  - vulnerability: "
 # matches, so `version: null` would ignore every version. None of them is a value.
 # A one-line reason starts with a letter or digit, has no ` #` comment and no trailing space,
 # so it is never a quoted empty string, a comment or a padded null that YAML reads as no reason.
+# It has no `: ` and does not end in `:`, which YAML would read as a mapping and refuse.
 SCALAR = r"(?!(?i:null|~|true|false|yes|no|on|off)\n)"
 RULE = re.compile(
     r"  - vulnerability: (?:CVE-\d{4}-\d+|GHSA(?:-[23456789cfghjmpqrvwx]{4}){3}|GO-\d{4}-\d+)\n"
@@ -32,8 +33,10 @@ RULE = re.compile(
     r"      name: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+/@-]*\n"
     r"      version: " + SCALAR + r"[A-Za-z0-9][A-Za-z0-9._+~:-]*\n"
     r"      type: " + SCALAR + r"[A-Za-z][A-Za-z-]*\n"
-    r"    reason: (?:>-\n(?:      \S.*\n)+|" + SCALAR + r"(?![^\n]* #)[A-Za-z0-9](?:[^\n]*\S)?\n)"
+    r"    reason: (?:>-\n(?:      \S.*\n)+|" + SCALAR + r"(?![^\n]*(?: #|: |:\n))[A-Za-z0-9](?:[^\n]*\S)?\n)"
 )
+# The reason cites its evidence: an https link or a full commit id.
+SOURCE = re.compile(r"https://\S+|\b[0-9a-f]{40}\b")
 
 
 def split(text: str) -> tuple[str, list[str]]:
@@ -54,6 +57,9 @@ def main(old_path: str, new_path: str) -> None:
         if not RULE.fullmatch(block):
             first = block.splitlines()[0].strip()
             raise SystemExit(f"the new ignore '{first}' is not pinned to one package version with a reason")
+        if not SOURCE.search(block.split("\n    reason: ", 1)[1]):
+            first = block.splitlines()[0].strip()
+            raise SystemExit(f"the new ignore '{first}' cites no source: give an https link or a full commit id")
     if not added.total():
         raise SystemExit("the change to .grype.yaml adds no ignore")
 

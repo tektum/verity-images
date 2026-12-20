@@ -184,7 +184,7 @@ patch moved git mv scripts/tool.sh images/demo/tool.sh
 cp "$work/moved.patch" "$work/out/changes.patch"
 rejected "rename out of scripts/" "outside images/, packages/ and patched/: scripts/tool.sh"
 # .grype.yaml may only gain ignores pinned to one version with a reason; the checker has its own cases.
-ignore='  - vulnerability: CVE-2026-2\n    package:\n      name: demo\n      version: 1.0\n      type: apk\n    reason: Backported.\n'
+ignore='  - vulnerability: CVE-2026-2\n    package:\n      name: demo\n      version: 1.0\n      type: apk\n    reason: Backported, see https://example.test/fix.\n'
 patch widen sed -i 's/1.3.2-r3/1.3.2-r4/' .grype.yaml
 cp "$work/widen.patch" "$work/out/changes.patch"
 rejected "an edited ignore" "the .grype.yaml change is refused"

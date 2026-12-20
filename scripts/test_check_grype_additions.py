@@ -19,7 +19,7 @@ ADD = """  - vulnerability: CVE-2026-133565
       version: 28.5.0.10
       type: UnknownPackage
     reason: >-
-      Fixed by commit 5857c194, which tag OTP-28.5.0.10 contains.
+      Fixed by commit 5857c1940fe5db0521d8b938acd1813c89c1f0d2, which tag OTP-28.5.0.10 contains.
 """
 
 
@@ -45,7 +45,11 @@ def rejected(name: str, new: str, reason: str) -> None:
 accepted("a pinned ignore with a folded reason", OLD + ADD)
 accepted("a pinned ignore before the existing one", "ignore:\n" + ADD + OLD.removeprefix("ignore:\n"))
 accepted("a one-line reason", OLD + ADD.replace(">-\n      Fixed", "Fixed"))
-accepted("a one-character reason", OLD + ADD.split("    reason")[0] + "    reason: x\n")
+accepted("a link as the reason", OLD + ADD.split("    reason")[0] + "    reason: https://example.test/a\n")
+rejected("a placeholder reason", OLD + ADD.split("    reason")[0] + "    reason: x\n", "cites no source")
+rejected("a reason with a short commit id", OLD + ADD.replace("5857c1940fe5db0521d8b938acd1813c89c1f0d2", "5857c194"), "cites no source")
+for text in ("Source: https://example.test/a", "See https://example.test/a for why:"):
+    rejected(f"one-line reason {text}", OLD + ADD.split("    reason")[0] + f"    reason: {text}\n", "not pinned")
 rejected("a removed ignore", "ignore:\n" + ADD, "removes or edits an existing")
 rejected("a widened version", OLD.replace("1.3.2-r3", "1.3.2-r4") + ADD, "removes or edits an existing")
 rejected("a range", OLD + ADD.replace("28.5.0.10\n", "< 29\n"), "not pinned to one package version")
