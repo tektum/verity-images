@@ -1,7 +1,7 @@
 package:
   name: verity-bat
   version: "0.26.1"
-  epoch: 1
+  epoch: 2
   description: Syntax-highlighting cat replacement
   copyright:
     - license: MIT OR Apache-2.0
@@ -30,6 +30,13 @@ pipeline:
       repository: https://github.com/sharkdp/bat
       tag: v${{package.version}}
       expected-commit: 979ba22628bc9d8171f2cffca2bd5c90c9fc0a9e
+  # Upstream locks time 0.3.37 and time-core 0.1.2 to each other with exact
+  # `=` requirements. omnibump 0.23.10 raises plist's new time ^0.3.47 floor first
+  # and then tries to pin time-core 0.1.2 to 0.1.8 while time 0.3.37 still
+  # requires =0.1.2, so cargo refuses. Raising time directly lets cargo move
+  # time-core and time-macros with it before omnibump bumps plist.
+  - runs: |
+      cargo update -p time --precise 0.3.47 # renovate: datasource=crate depName=time versioning=semver
   - runs: |
       omnibump --language rust --dir . \
         --packages "plist@1.7.0=1.10.0 git2@0.20.2=0.21.0" \
