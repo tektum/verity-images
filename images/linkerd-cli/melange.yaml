@@ -1,7 +1,7 @@
 package:
   name: verity-linkerd-cli
   # yamllint disable-line rule:line-length
-  version: "26.11.2"  # renovate: datasource=github-tags depName=linkerd/linkerd2 versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^edge-(?<version>.+)$
+  version: "26.11.3"  # renovate: datasource=github-tags depName=linkerd/linkerd2 versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^edge-(?<version>.+)$
   epoch: 0
   description: Linkerd service mesh command line utility built from the pinned upstream edge release.
   copyright:
@@ -36,7 +36,7 @@ pipeline:
     with:
       repository: https://github.com/linkerd/linkerd2
       tag: edge-${{package.version}}
-      expected-commit: 76f5e82dff7c0ead5390db7dd00266db9f6f93e1
+      expected-commit: ea2cdc1388b9132e9c991dfa873082ec19304a6e
 
   - uses: go/remediate
     with:
