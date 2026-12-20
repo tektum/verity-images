@@ -1,6 +1,6 @@
 package:
   name: verity-kube-controller-manager-1.37
-  version: "1.37.2"  # renovate: datasource=github-releases depName=kubernetes/kubernetes
+  version: "1.37.4"  # renovate: datasource=github-releases depName=kubernetes/kubernetes
   epoch: 0
   description: Kubernetes controller manager
   copyright:
@@ -35,7 +35,7 @@ pipeline:
     with:
       repository: https://github.com/kubernetes/kubernetes
       tag: v${{package.version}}
-      expected-commit: c50e5395f1ae2d4a2c05f28fdcc38c0916cc1a32
+      expected-commit: f1f5c455cad34a306c94bf844cc68f5feb1ee861
   - uses: go/remediate
     with:
       modroot: .
