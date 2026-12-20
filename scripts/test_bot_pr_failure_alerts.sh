@@ -346,8 +346,8 @@ cp "$DATA/x.json" "$DATA/checks-sha8.json"
 sweep
 [[ $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 ]] || fail "a gate that may still start was called missing"
 
-# MAX_DISPATCH caps the runs of one sweep; a pull request past the budget gets no issue yet. Stale
-# maintenance issues share the budget, after the bot pull requests.
+# MAX_DISPATCH caps the new issues of one sweep; a pull request past the budget gets no issue yet.
+# Stale maintenance issues have a budget of their own, so new red pull requests cannot starve them.
 reset
 list=""
 for n in 11 12 13; do
@@ -362,8 +362,8 @@ for n in 11 12 13; do
   printf '{"state":"open","merged_at":null,"head":{"sha":"sha%s","ref":"apko-lock/images-%s"}}\n' "$n" "$n" > "$DATA/pr-$n.json"
 done
 printf '[]\n' | tee "$DATA/comments-101.json" > "$DATA/comments-102.json"
-[[ $(dispatches) -eq 2 && $(grep -c '^issue create' "$GH_LOG") -eq 2 ]] || fail "MAX_DISPATCH not enforced"
-grep -Fq 'issue=40' "$GH_LOG" && fail "stale issue went before bot pull requests"
+[[ $(dispatches) -eq 3 && $(grep -c '^issue create' "$GH_LOG") -eq 2 ]] || fail "MAX_DISPATCH not enforced"
+grep -Fq 'issue=40' "$GH_LOG" || fail "a stale issue was starved by new bot pull requests"
 MAX_DISPATCH=0 sweep
 [[ $(dispatches) -eq 0 && $(grep -c '^issue create' "$GH_LOG" || true) -eq 0 ]] || fail "MAX_DISPATCH=0 dispatched"
 # Under the budget the oldest red pull requests go first, whatever order GitHub lists them in

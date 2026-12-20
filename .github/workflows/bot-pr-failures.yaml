@@ -12,8 +12,8 @@ name: Bot pull request failures
 # `Supersedes #N` closes the bot pull request, any other merged agent fix asks
 # Renovate to rebase it. The same sweep restarts the agent on main-failure,
 # code-scanning and due blocked-upstream issues it has not run on for 24 hours,
-# and hands stuck ones to an owner. No model runs here, and at most five agent
-# runs start per sweep, four sweeps a day.
+# and hands stuck ones to an owner. No model runs here. At most five agent runs
+# start per sweep for new issues and five for restarts, four sweeps a day.
 on:
   schedule:
     - cron: "17 */6 * * *"

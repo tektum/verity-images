@@ -794,7 +794,8 @@ A Cargo image resolves fixable crate advisories with the shared
   hours, unless the latest answer names a `blocked-upstream` issue that is not due.
   An issue whose agent pull request has been open for 24 hours, or with three agent
   answers and no merged fix, goes to an owner (`needs-owner`) instead. At most
-  five agent runs start per sweep.
+  five agent runs start per sweep for new issues, and five more for these
+  restarts, so new red pull requests cannot starve an older issue.
 - `.github/workflows/campaigns.yaml` applies one change, already merged for one
   image, to many. Open an issue labelled `campaign` with one `Exemplar: #N` line
   naming the merged pull request and a checklist of image directories
