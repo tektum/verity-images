@@ -45,6 +45,7 @@ def rejected(name: str, new: str, reason: str) -> None:
 accepted("a pinned ignore with a folded reason", OLD + ADD)
 accepted("a pinned ignore before the existing one", "ignore:\n" + ADD + OLD.removeprefix("ignore:\n"))
 accepted("a one-line reason", OLD + ADD.replace(">-\n      Fixed", "Fixed"))
+accepted("a one-character reason", OLD + ADD.split("    reason")[0] + "    reason: x\n")
 rejected("a removed ignore", "ignore:\n" + ADD, "removes or edits an existing")
 rejected("a widened version", OLD.replace("1.3.2-r3", "1.3.2-r4") + ADD, "removes or edits an existing")
 rejected("a range", OLD + ADD.replace("28.5.0.10\n", "< 29\n"), "not pinned to one package version")
@@ -59,7 +60,7 @@ rejected("no new ignore", OLD, "adds no ignore")
 for field, value in [("name", "erlang/otp"), ("version", "28.5.0.10"), ("type", "UnknownPackage")]:
     for word in ("null", "NULL", "true", "No"):
         rejected(f"{field} {word}", OLD + ADD.replace(f"{field}: {value}", f"{field}: {word}"), "not pinned")
-for word in ("null", "~", "False", '""', "''", "# x", "null # x", "~ # x", "Wrong match # x", "!!str x", "*anchor"):
+for word in ("null", "~", "False", '""', "''", "# x", "null # x", "~ # x", "Wrong match # x", "!!str x", "*anchor", "null ", "~\t", "No "):
     rejected(f"reason {word}", OLD + ADD.split("    reason")[0] + f"    reason: {word}\n", "not pinned")
 accepted("a version that starts like a keyword", OLD + ADD.replace("28.5.0.10", "nullable-1.0"))
 print("passed scripts/test_check_grype_additions.py")
