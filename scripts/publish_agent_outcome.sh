@@ -121,8 +121,13 @@ case "$outcome" in
     fi
     git apply --index "$out/changes.patch"
     # --no-renames lists both sides of a rename, so a file cannot leave or enter by one.
-    outside=$(git diff --cached --name-only --no-renames | grep -Ev '^(images|packages|patched)/' || true)
+    # The one shared file a fix may change is .grype.yaml, and only to add pinned ignores.
+    outside=$(git diff --cached --name-only --no-renames | grep -Ev '^((images|packages|patched)/|\.grype\.yaml$)' || true)
     [[ -z "$outside" ]] || fail "the patch changes files outside images/, packages/ and patched/: ${outside//$'\n'/ }"
+    if ! git diff --cached --quiet -- .grype.yaml; then
+      python3 "$(dirname "$0")/check_grype_additions.py" <(git show HEAD:.grype.yaml) .grype.yaml ||
+        fail "the .grype.yaml change is refused"
+    fi
     if [[ -n "$base" ]]; then
       # A proposal into a person's branch stays inside the image directories their pull request changes.
       scope=$(gh api --paginate "repos/${repository}/pulls/$(sed -n 's/^pr=//p' <<< "$pin")/files?per_page=100" \

@@ -6,7 +6,10 @@
 #   renovate-apk/*      exact Wolfi APK pins and their regenerated APKO locks
 #   agent/issue-N-RUN   a maintenance agent fix inside one image, package or
 #                       patched directory, at most 200 changed lines, that
-#                       leaves the image's own tests alone
+#                       leaves the image's own tests alone. It may also add
+#                       lines to .grype.yaml: publish_agent_outcome.sh admits
+#                       only pinned ignores with a reason, and no line removed
+#                       here means no ignore was edited or dropped.
 # Everything else waits for a reviewer. This only decides who may approve: the
 # required checks, resolved threads and the merge queue still gate the merge.
 #
@@ -55,9 +58,14 @@ jq -ner --arg repository "$repository" --arg expected "$expected" \
     then $p.head.sha
     else refuse("an APK update may change only apko.yaml and apko.lock.json files") end
   elif $p.head.ref | test("^agent/issue-[0-9]+-[0-9]+$") then
-    if ([$paths[] | capture("^(?<dir>(?:images|packages|patched)/[^/]+)/").dir] | unique | length) != 1 or
-        any($paths[]; test("^(?:images|packages|patched)/[^/]+/") | not) then
+    ([$paths[] | capture("^(?<dir>(?:images|packages|patched)/[^/]+)/").dir] | unique | length) as $dirs |
+    any($paths[]; . == ".grype.yaml") as $grype |
+    if $dirs > 1 or ($dirs == 0 and ($grype | not)) or
+        any($paths[]; test("^(?:images|packages|patched)/[^/]+/") or . == ".grype.yaml" | not) then
       refuse("an agent fix must stay inside one image, package or patched directory")
+    elif any($f[]; (.filename == ".grype.yaml" or .previous_filename == ".grype.yaml") and
+        (.status != "modified" or .deletions > 0)) then
+      refuse("an agent fix may only add .grype.yaml ignores")
     elif any($paths[]; test("/tests/")) then
       # The smoke test is what reviews an agent fix, and a change to tests alone builds nothing.
       refuse("an agent fix that changes an image test needs a reviewer")

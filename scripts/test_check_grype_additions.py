@@ -1,0 +1,59 @@
+#!/usr/bin/env python3
+import subprocess
+import sys
+import tempfile
+from pathlib import Path
+
+SCRIPT = Path(__file__).with_name("check_grype_additions.py")
+OLD = """ignore:
+  - vulnerability: CVE-2025-1
+    package:
+      name: zlib
+      version: 1.3.2-r3
+      type: apk
+    reason: Advisory applies to RubyGems zlib.
+"""
+ADD = """  - vulnerability: CVE-2026-133565
+    package:
+      name: erlang/otp
+      version: 28.5.0.10
+      type: UnknownPackage
+    reason: >-
+      Fixed by commit 5857c194, which tag OTP-28.5.0.10 contains.
+"""
+
+
+def run(old: str, new: str) -> subprocess.CompletedProcess[str]:
+    with tempfile.TemporaryDirectory() as work:
+        Path(work, "old").write_text(old)
+        Path(work, "new").write_text(new)
+        return subprocess.run(
+            [sys.executable, SCRIPT, Path(work, "old"), Path(work, "new")], capture_output=True, text=True
+        )
+
+
+def accepted(name: str, new: str) -> None:
+    result = run(OLD, new)
+    assert result.returncode == 0, f"{name}: {result.stderr}"
+
+
+def rejected(name: str, new: str, reason: str) -> None:
+    result = run(OLD, new)
+    assert result.returncode != 0 and reason in result.stderr, f"{name}: {result.stderr}"
+
+
+accepted("a pinned ignore with a folded reason", OLD + ADD)
+accepted("a pinned ignore before the existing one", "ignore:\n" + ADD + OLD.removeprefix("ignore:\n"))
+accepted("a one-line reason", OLD + ADD.replace(">-\n      Fixed", "Fixed"))
+rejected("a removed ignore", "ignore:\n" + ADD, "removes or edits an existing")
+rejected("a widened version", OLD.replace("1.3.2-r3", "1.3.2-r4") + ADD, "removes or edits an existing")
+rejected("a range", OLD + ADD.replace("28.5.0.10\n", "< 29\n"), "not pinned to one package version")
+rejected("no version", OLD + ADD.replace("      version: 28.5.0.10\n", ""), "not pinned to one package version")
+rejected("no reason", OLD + ADD.split("    reason")[0], "not pinned to one package version")
+rejected("an empty folded reason", OLD + ADD.split("    reason")[0] + "    reason: >-\n", "not pinned")
+rejected("an extra key", OLD + ADD.replace("    reason", "    fix-state: unknown\n    reason"), "not pinned")
+rejected("a rule by fix state alone", OLD + "  - vulnerability: CVE-2026-2\n    fix-state: unknown\n", "not pinned")
+rejected("a new top-level key", OLD + ADD + "only-fixed: true\n", "not pinned")
+rejected("a header change", "only-fixed: true\n" + OLD + ADD, "outside its ignore entries")
+rejected("no new ignore", OLD, "adds no ignore")
+print("passed scripts/test_check_grype_additions.py")

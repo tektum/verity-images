@@ -766,7 +766,10 @@ A Cargo image resolves fixable crate advisories with the shared
   says what an owner has to decide. A comment that starts with `/agent` from a
   person with write access is the owner's decision: the agent runs again and
   carries it out, also on an issue labelled `needs-owner`. Changes outside
-  `images/`, `packages/` and `patched/` are still refused.
+  `images/`, `packages/` and `patched/` are still refused, except new
+  `.grype.yaml` ignores: `scripts/check_grype_additions.py` admits only added
+  entries pinned to one package version with a reason, and an agent pull request
+  that removes a `.grype.yaml` line needs a reviewer.
 - `.github/workflows/bot-pr-failures.yaml` sweeps every six hours, oldest first, for red bot pull requests
   (`renovate/`, `renovate-apk/`, `apko-lock/`, `local-package-revision/`) that a known
   bot opened, whose commits are all GitHub-signed bot commits, that are at least six

@@ -99,6 +99,18 @@ write agent/issue-12-345 '["images/crane/melange.yaml","images/crane/tests/smoke
 refused 'an agent fix that edits the smoke test' 'changes an image test'
 write agent/issue-12-345 '["images/crane/tests/smoke.sh"]'
 refused 'an agent fix of tests alone' 'changes an image test'
+# .grype.yaml may only gain lines; publish_agent_outcome.sh checks what the lines are.
+ignore='{"filename":".grype.yaml","status":"modified","additions":7,"deletions":0}'
+write agent/issue-12-345 "[$ignore]"
+approved 'an agent fix that only adds an ignore'
+write agent/issue-12-345 "[\"images/crane/melange.yaml\",$ignore]"
+approved 'an agent fix with an ignore'
+write agent/issue-12-345 "[${ignore/\"deletions\":0/\"deletions\":1}]"
+refused 'an agent fix that edits an ignore' 'only add .grype.yaml ignores'
+write agent/issue-12-345 "[${ignore/modified/removed}]"
+refused 'an agent fix that deletes .grype.yaml' 'only add .grype.yaml ignores'
+write agent/issue-12-345 "[\"images/crane/melange.yaml\",\"images/restic/melange.yaml\",$ignore]"
+refused 'an agent fix with an ignore across two images' 'inside one image'
 crane() { printf '[{"filename":"images/crane/melange.yaml","additions":150,"deletions":%s}%s]' "$1" "${2:-}"; }
 write agent/issue-12-345 "$(crane 51)"
 refused 'a large agent fix' 'over 200 changed lines'

@@ -35,9 +35,12 @@ case "$1 $2" in
 esac
 EOF
 # The build matrix: one image with a flavor, and one image with two version directories.
-cat > "$work/bin/python3" <<'EOF'
+# Any other script runs on the real interpreter.
+real_python=$(python3 -c 'import sys; print(sys.executable)')
+cat > "$work/bin/python3" <<EOF
 #!/bin/bash
-[[ "$1" == */gen_matrix.py && "$2" == --all ]] || exit 1
+[[ "\$1" == */gen_matrix.py ]] || exec "$real_python" "\$@"
+[[ "\$2" == --all ]] || exit 1
 printf '%s\n' '{"include":[
   {"build_name":"demo","name":"demo","tag_version":"25"},
   {"build_name":"demo-jre","name":"demo","tag_version":"25-jre"},
@@ -59,6 +62,7 @@ git init -q "$work/seed"
   mkdir -p images/demo scripts
   printf 'version: 1\n' > images/demo/melange.yaml
   printf 'echo ok\n' > scripts/tool.sh
+  printf 'ignore:\n  - vulnerability: CVE-2025-1\n    package:\n      name: zlib\n      version: 1.3.2-r3\n      type: apk\n    reason: Wrong match.\n' > .grype.yaml
   git add -A
   git commit -q -m seed
   git push -q "$work/remote.git" HEAD:main
@@ -179,6 +183,19 @@ rejected "shared file" "outside images/, packages/ and patched/: scripts/tool.sh
 patch moved git mv scripts/tool.sh images/demo/tool.sh
 cp "$work/moved.patch" "$work/out/changes.patch"
 rejected "rename out of scripts/" "outside images/, packages/ and patched/: scripts/tool.sh"
+# .grype.yaml may only gain ignores pinned to one version with a reason; the checker has its own cases.
+ignore='  - vulnerability: CVE-2026-2\n    package:\n      name: demo\n      version: 1.0\n      type: apk\n    reason: Backported.\n'
+patch widen sed -i 's/1.3.2-r3/1.3.2-r4/' .grype.yaml
+cp "$work/widen.patch" "$work/out/changes.patch"
+rejected "an edited ignore" "the .grype.yaml change is refused"
+patch unpinned sh -c "printf '  - vulnerability: CVE-2026-2\\n    fix-state: unknown\\n' >> .grype.yaml"
+cp "$work/unpinned.patch" "$work/out/changes.patch"
+rejected "an ignore without a version" "the .grype.yaml change is refused"
+patch ignore sh -c "printf '$ignore' >> .grype.yaml && sed -i 's/1/2/' images/demo/melange.yaml"
+cp "$work/ignore.patch" "$work/out/changes.patch"
+publish
+[[ $(git -C "$work/remote.git" show agent/issue-42-1001:.grype.yaml | grep -c vulnerability) == 2 ]]
+git -C "$work/remote.git" branch -q -D agent/issue-42-1001
 patch link ln -s /etc/passwd images/demo/link
 cp "$work/link.patch" "$work/out/changes.patch"
 rejected "symbolic link" "adds a symbolic link"
