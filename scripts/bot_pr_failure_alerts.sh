@@ -26,8 +26,9 @@
 #    dispatched again, unless its latest answer points to a blocked-upstream issue that is open and
 #    not due. An issue goes to an owner (needs-owner) instead when its agent pull request has been
 #    open for 24 hours, or when three agent answers brought no merged fix.
-# At most MAX_DISPATCH agent runs start per sweep; a pull request beyond the budget gets its issue
-# on a later sweep, ahead of newer ones.
+# At most MAX_DISPATCH agent runs start per sweep for new issues (steps 1 and 2), and as many again
+# for the restarts of step 3, so a stream of red pull requests cannot starve a stale issue. A pull
+# request beyond the budget gets its issue on a later sweep, ahead of newer ones.
 #
 # usage: REPOSITORY=owner/repo [MAX_DISPATCH=5] [NOW=epoch] [OWNER=login] bot_pr_failure_alerts.sh
 set -euo pipefail
@@ -259,7 +260,10 @@ while IFS=$'\t' read -r kind pr branch sha created auto user; do
   dispatch "${url##*/}"
 done <<< "$pulls"
 
-# 3. Dispatch maintenance issues the agent has not run on in 24 hours, oldest first.
+# 3. Dispatch maintenance issues the agent has not run on in 24 hours, oldest first, on a budget of
+# their own: a run that stopped without an answer is restarted even when new issues took the first.
+opened=$dispatched
+dispatched=0
 declare -A agent_pull
 while read -r issue number created; do
   [[ -z "$issue" ]] || agent_pull[$issue]="$number $created"
@@ -313,4 +317,4 @@ for issue in $stale; do
   fi
   dispatch "$issue" || break
 done
-printf '%s of %s agent runs started\n' "$dispatched" "$max_dispatch"
+printf '%s new and %s restarted agent runs started, at most %s each\n' "$opened" "$dispatched" "$max_dispatch"
