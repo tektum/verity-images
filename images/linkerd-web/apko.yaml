@@ -9,7 +9,7 @@ contents:
     - ca-certificates-bundle
     - verity-linkerd-web@local
 
-# Mirror cr.l5d.io/linkerd/web:edge-26.11.2 (workdir /linkerd, entrypoint
+# Mirror cr.l5d.io/linkerd/web:edge-26.11.3 (workdir /linkerd, entrypoint
 # ./web). Upstream sets no user and the linkerd-viz chart runs the dashboard as
 # 2103:2103 with a read-only root filesystem, so run as that identity by default.
 accounts:
@@ -33,5 +33,5 @@ entrypoint:
 # test fails when they differ.
 environment:
   PATH: /usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin
-  LINKERD_CONTAINER_VERSION_OVERRIDE: edge-26.11.2
+  LINKERD_CONTAINER_VERSION_OVERRIDE: edge-26.11.3
   SSL_CERT_FILE: /etc/ssl/certs/ca-certificates.crt
