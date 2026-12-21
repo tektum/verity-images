@@ -2,7 +2,7 @@ package:
   name: verity-linkerd-web
   # Linkerd edge releases are tagged edge-YY.M.N; the APK version is YY.M.N.
   # yamllint disable-line rule:line-length
-  version: "26.11.2"  # renovate: datasource=github-tags depName=linkerd/linkerd2 versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^edge-(?<version>.+)$
+  version: "26.11.3"  # renovate: datasource=github-tags depName=linkerd/linkerd2 versioning=regex:^(?<major>\d+)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^edge-(?<version>.+)$
   epoch: 0
   description: Linkerd viz dashboard web server with its bundled web UI
   copyright:
@@ -18,7 +18,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: 76f5e82dff7c0ead5390db7dd00266db9f6f93e1
+  source-commit: ea2cdc1388b9132e9c991dfa873082ec19304a6e
 
 environment:
   contents:
