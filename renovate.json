@@ -329,7 +329,7 @@
       ]
     },
     {
-      "description": "devbox.json tool pins move together in one weekly pull request with a regenerated devbox.lock.",
+      "description": "devbox.json tool pins move together in one weekly pull request with a regenerated devbox.lock. python keeps \"patch\": \"never\": devbox's glibc patch moved Python 3.15 onto an older glibc and broke lint. The lint script pins ruff's rule set, so a ruff bump cannot add rules.",
       "matchManagers": [
         "devbox"
       ],
