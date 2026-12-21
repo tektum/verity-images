@@ -2,7 +2,7 @@
   "version": "v1",
   "config": {
     "name": "images/helm/apko.yaml",
-    "checksum": "sha256-D8LAJbzbCBc4qJuG5ac5Qm4peVd4XNIIdaz55omBQOw="
+    "checksum": "sha256-Vdmj4k9MOk/pclC4y6jfTciTM8Om8HOMgTTOPvJiUCQ="
   },
   "contents": {
     "keyring": [
@@ -66,23 +66,42 @@
         "checksum": "Q1MBPRPk9vWcZci2HFWoBf5wFjCng="
       },
       {
-        "name": "helm-4",
-        "url": "https://packages.wolfi.dev/os/x86_64/helm-4-4.3.3-r4.apk",
-        "version": "4.3.3-r4",
+        "name": "helm-4-base",
+        "url": "https://packages.wolfi.dev/os/x86_64/helm-4-base-4.3.3-r5.apk",
+        "version": "4.3.3-r5",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16486",
-          "checksum": "sha1-UUhJyY8cdt1HySZb8/Qhtg6/Bsg="
+          "range": "bytes=0-16838",
+          "checksum": "sha1-cjORon2xBhO4qAN+aq0uNi8qqWU="
         },
         "data": {
-          "range": "bytes=16487-22811230",
-          "checksum": "sha256-MG8bnbhNInOnWhg8hHHhpmHApgG4EjGqluKDJxV2wbQ="
+          "range": "bytes=16839-22809987",
+          "checksum": "sha256-9V0tApQCQElL7QzX7AkkR4s9BcpbHNqxYfjbqxfLbDA="
         },
-        "checksum": "Q1UUhJyY8cdt1HySZb8/Qhtg6/Bsg="
+        "checksum": "Q1cjORon2xBhO4qAN+aq0uNi8qqWU="
+      },
+      {
+        "name": "helm-4",
+        "url": "https://packages.wolfi.dev/os/x86_64/helm-4-4.3.3-r5.apk",
+        "version": "4.3.3-r5",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-16805",
+          "checksum": "sha1-Dg5RAxzVlhaTnAmAiDhnTfvy/+c="
+        },
+        "data": {
+          "range": "bytes=16806-18157",
+          "checksum": "sha256-I68bVPhIoreR6RosaJzzhOFf+KMxjEq0euBHPLXD2Ao="
+        },
+        "checksum": "Q1Dg5RAxzVlhaTnAmAiDhnTfvy/+c="
       },
       {
         "name": "wolfi-baselayout",
@@ -123,23 +142,42 @@
         "checksum": "Q1Ck5zIcB9TB4TLDRMUYW1vUXaeCY="
       },
       {
-        "name": "helm-4",
-        "url": "https://packages.wolfi.dev/os/aarch64/helm-4-4.3.3-r4.apk",
-        "version": "4.3.3-r4",
+        "name": "helm-4-base",
+        "url": "https://packages.wolfi.dev/os/aarch64/helm-4-base-4.3.3-r5.apk",
+        "version": "4.3.3-r5",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-16517",
-          "checksum": "sha1-kH4W5pSxm//5Oc1AhejNvcuAsw4="
+          "range": "bytes=0-16879",
+          "checksum": "sha1-B1pl62vjmfAk0cWUsZ8Nn+avPP4="
         },
         "data": {
-          "range": "bytes=16518-20269164",
-          "checksum": "sha256-yEYu2S33V829j/I3iivyh1+ltQ6jfCbniR/blnI7ESM="
+          "range": "bytes=16880-20267797",
+          "checksum": "sha256-E1tlrNSF+tzi5nEgBHt5Pt6QDscC9CBkNwJUiwxQW7w="
         },
-        "checksum": "Q1kH4W5pSxm//5Oc1AhejNvcuAsw4="
+        "checksum": "Q1B1pl62vjmfAk0cWUsZ8Nn+avPP4="
+      },
+      {
+        "name": "helm-4",
+        "url": "https://packages.wolfi.dev/os/aarch64/helm-4-4.3.3-r5.apk",
+        "version": "4.3.3-r5",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-16842",
+          "checksum": "sha1-5dfh3g1exjrdXzxAKMNFp8tNads="
+        },
+        "data": {
+          "range": "bytes=16843-18192",
+          "checksum": "sha256-nwF2XzNHeNzCGsreipbbM3bTkJms0Yge1h/ULsz1q4I="
+        },
+        "checksum": "Q15dfh3g1exjrdXzxAKMNFp8tNads="
       }
     ]
   }
