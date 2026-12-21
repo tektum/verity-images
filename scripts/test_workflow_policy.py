@@ -1327,7 +1327,7 @@ def main() -> None:
     assert "GITHUB_PATH" not in jq_setup
     assert "$RUNNER_TEMP/verity-tools" in jq_setup
     assert "squawk-tools" not in jq_setup
-    assert '"jq@1.8.2"' in (ROOT / "devbox.json").read_text(encoding="utf-8")
+    assert json.loads((ROOT / "devbox.json").read_text(encoding="utf-8"))["packages"]["jq"] == "1.8.2"
 
     # Exact assignment lines, so the verified publisher cannot be widened to a
     # prefix, a suffix, or a second identity.
