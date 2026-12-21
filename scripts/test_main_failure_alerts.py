@@ -526,7 +526,11 @@ def test_job_names_stay_parseable() -> None:
 def test_workflow() -> None:
     workflow = (ROOT / ".github/workflows/main-failures.yaml").read_text(encoding="utf-8")
     assert "\n  schedule:\n" in workflow and "\n  workflow_dispatch:\n" in workflow
-    for trigger in ("pull_request", "push:", "workflow_run", "merge_group"):
+    assert ("  workflow_run:\n    workflows: [Build images]\n    types: [completed]\n"
+            "    branches: [main]\n") in workflow
+    assert ("contains(fromJSON('[\"push\", \"workflow_dispatch\"]'), github.event.workflow_run.event) &&\n"
+            "        github.event.workflow_run.head_repository.full_name == github.repository") in workflow
+    for trigger in ("pull_request", "push:", "merge_group"):
         assert trigger not in workflow, trigger
     assert "\npermissions: {}\n" in workflow
     assert ("    permissions:\n      actions: write\n      contents: read\n      issues: write\n"

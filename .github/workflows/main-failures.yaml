@@ -7,10 +7,16 @@ name: Main build failures
 # build-gate only warns when a main run publishes some images but not others.
 # Other workflows failing on main get one issue per workflow by the same rule, and
 # each open CodeQL code scanning alert gets one code-scanning issue.
+# It also runs after every main Build, so a merged fix closes its issue, and a
+# third failure opens one, within minutes instead of at the next daily run.
 on:
   schedule:
     - cron: "41 4 * * *"
   workflow_dispatch:
+  workflow_run:
+    workflows: [Build images]
+    types: [completed]
+    branches: [main]
 
 permissions: {}
 
@@ -20,7 +26,13 @@ concurrency:
 
 jobs:
   alert:
-    if: github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main'
+    # A workflow_run event only counts for a trusted main Build: never a pull request,
+    # merge queue or fork run, which also reports head_branch main.
+    if: >-
+      github.repository == 'tektum/verity-images' && github.ref == 'refs/heads/main' &&
+      (github.event_name != 'workflow_run' ||
+        contains(fromJSON('["push", "workflow_dispatch"]'), github.event.workflow_run.event) &&
+        github.event.workflow_run.head_repository.full_name == github.repository)
     runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-alert/runner=1cpu-linux-x64
     timeout-minutes: 30
     permissions:
