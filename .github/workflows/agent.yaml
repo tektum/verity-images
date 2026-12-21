@@ -114,7 +114,7 @@ concurrency:
   cancel-in-progress: false
 
 env:
-  FREEHAND_VERSION: 0.1.3
+  FREEHAND_VERSION: 0.1.5
   ISSUE: ${{ inputs.issue || github.event.issue.number }}
   PROXY_PORT: "8377"
 
