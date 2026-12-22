@@ -24,6 +24,7 @@ vars:
   npm-version: "12.0.2"  # renovate: datasource=npm depName=npm
   ip-address-version: "10.7.4"  # renovate: datasource=npm depName=ip-address
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
+  http-cache-semantics-version: "4.3.0"  # renovate: datasource=npm depName=http-cache-semantics
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
   postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
   # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
@@ -95,6 +96,13 @@ pipeline:
     with:
       uri: https://registry.npmjs.org/undici/-/undici-${{vars.undici-version}}.tgz
       expected-sha256: 29c4b8e0b2d86cb8795571c1959012ce057a14ecfd34858335f47c31e770a04f
+      extract: false
+
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://registry.npmjs.org/http-cache-semantics/-/http-cache-semantics-${{vars.http-cache-semantics-version}}.tgz
+      expected-sha256: d75e1e6a11587954da5e2f0e2b5c4b397a16d28cc2f7bdf64e9027fc2fe593ee
       extract: false
 
   - uses: fetch
@@ -183,6 +191,7 @@ pipeline:
       for spec in \
         "ip-address ${{vars.ip-address-version}}" \
         "undici ${{vars.undici-version}}" \
+        "http-cache-semantics ${{vars.http-cache-semantics-version}}" \
         "brace-expansion ${{vars.brace-expansion-version}}" \
         "postcss-selector-parser ${{vars.postcss-selector-parser-version}}" \
         "tar ${{vars.tar-version}}" \
