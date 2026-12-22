@@ -2,7 +2,7 @@ package:
   name: verity-mariadb-12.3
   # yamllint disable-line rule:line-length
   version: "12.3.3"  # renovate: datasource=github-tags depName=MariaDB/server versioning=regex:^(?<major>12)\.(?<minor>3)\.(?<patch>\d+)$ extractVersion=^mariadb-(?<version>.+)$
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: MariaDB 12.3 server and client built from the upstream release
   copyright:
     - license: GPL-2.0-only

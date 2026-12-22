@@ -4,7 +4,7 @@ package:
   # equalled the patch number on every 8.4 release since 8.4.2-2.
   # yamllint disable-line rule:line-length
   version: "8.4.13"  # renovate: datasource=github-tags depName=percona/percona-server versioning=regex:^(?<major>8)\.(?<minor>4)\.(?<patch>\d+)$ extractVersion=^Percona-Server-(?<version>8\.4\.\d+)-\d+$
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: Percona Server for MySQL 8.4 LTS server and client built from the upstream release
   copyright:
     - license: GPL-2.0-only

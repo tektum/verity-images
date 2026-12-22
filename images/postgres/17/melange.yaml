@@ -3,7 +3,7 @@ package:
   # references, and the vulnerability feed match stay the same as before.
   name: postgresql-17
   version: "17.12"  # renovate: datasource=docker depName=postgres versioning=docker
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: PostgreSQL 17 server built from the official source release
   copyright:
     - license: PostgreSQL
