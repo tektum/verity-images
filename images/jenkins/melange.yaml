@@ -3,7 +3,7 @@ package:
   # Tracks the LTS line: only three-component jenkinsci/docker tags are LTS releases.
   # yamllint disable-line rule:line-length
   version: "2.580.3"  # renovate: datasource=github-tags depName=jenkinsci/docker versioning=regex:^(?<major>2)\.(?<minor>\d+)\.(?<patch>\d+)$
-  epoch: 0
+  epoch: 1  # rebuild with Wolfi git-lfs 3.8.1-r5 (golang.org/x/net 0.64.0)
   description: Jenkins automation server web archive
   copyright:
     - license: MIT
