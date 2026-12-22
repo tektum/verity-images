@@ -32,6 +32,9 @@ vars:
   # stopped publishing dotnet-10 at 10.0.114.
   # yamllint disable-line rule:line-length
   dotnet-runtime-version: "10.0.16"  # renovate: datasource=dotnet-version depName=dotnet-runtime versioning=regex:^(?<major>10)\.(?<minor>0)\.(?<patch>\d+)$
+  # KubernetesClient 19.0.2 restores YamlDotNet 16.3.0 transitively;
+  # GHSA-r5w3-c3gf-w53h is fixed in 18.1.2.
+  yamldotnet-version: "18.1.2"  # renovate: datasource=nuget depName=YamlDotNet versioning=semver
 
 environment:
   contents:
@@ -62,10 +65,26 @@ pipeline:
       # workspace because .NET creates mode 0700 state there that the
       # workspace export cannot read.
       export HOME="$(mktemp -d)"
+      # KubernetesClient 19.0.2 restores YamlDotNet 16.3.0 transitively. Promote
+      # the fixed release through central transitive pinning so it replaces the
+      # vulnerable assembly in the publish output.
+      yd="${{vars.yamldotnet-version}}"
+      sed -i \
+        -e 's|PinningEnabled>false<|PinningEnabled>true<|' \
+        -e '/<\/Project>/d' \
+        Directory.Packages.props
+      cat >> Directory.Packages.props <<EOF
+        <ItemGroup>
+          <PackageVersion Include="YamlDotNet" Version="${{vars.yamldotnet-version}}" />
+        </ItemGroup>
+      </Project>
+      EOF
+      grep -Fq 'CentralPackageTransitivePinningEnabled>true<' Directory.Packages.props
       dotnet publish src/ES.Kubernetes.Reflector/ES.Kubernetes.Reflector.csproj \
         -c Release \
         -o publish \
         /p:UseAppHost=false
+      grep -Fq "\"YamlDotNet/$yd\"" publish/ES.Kubernetes.Reflector.deps.json
       install -d "${{targets.destdir}}/app"
       cp -a publish/. "${{targets.destdir}}/app/"
       find "${{targets.destdir}}/app" -type d -exec chmod 0755 {} +
@@ -116,6 +135,7 @@ test:
     - runs: |
         test -s /app/ES.Kubernetes.Reflector.dll
         test -s /app/ES.Kubernetes.Reflector.deps.json
+        grep -Fq '"YamlDotNet/${{vars.yamldotnet-version}}"' /app/ES.Kubernetes.Reflector.deps.json
         grep -F '"Microsoft.AspNetCore.App"' /app/ES.Kubernetes.Reflector.runtimeconfig.json
         if find /app -name 'Microsoft.AspNetCore.App.Runtime*' -o -name 'System.Private.CoreLib.dll' | grep .; then
           echo 'a bundled .NET runtime leaked into the application directory' >&2
