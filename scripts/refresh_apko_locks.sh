@@ -74,15 +74,15 @@ open_pull_requests() {
 issue_label=main-failure
 issues_file="$work/issues.tsv"
 
-# True when Code Quality never started or only failed on this commit. GitHub can drop those runs
+# True when Code Quality never started or did not pass on this commit. GitHub can drop those runs
 # when many pull requests open at once, they fail when the API rate limit runs out, and they
 # cannot be rerun, so the branch ruleset holds the pull request until a new commit starts them.
 # A failed lookup is not evidence.
 not_scanned() {
   local runs
   runs=$(gh api "repos/${repository}/actions/runs?head_sha=$1&event=dynamic&per_page=100" \
-    --jq '[.workflow_runs[] | select((.name | startswith("Code Quality")) and .conclusion != "failure")] |
-      length' 2>/dev/null) &&
+    --jq '[.workflow_runs[] | select((.name | startswith("Code Quality")) and
+      (.conclusion | IN(null, "success", "neutral", "skipped")))] | length' 2>/dev/null) &&
     [[ "$runs" == 0 ]]
 }
 

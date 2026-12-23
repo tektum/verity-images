@@ -292,13 +292,15 @@ if mutated; then
   exit 1
 fi
 
-# Code Quality never ran or failed on this head, although CodeQL passed, so the ruleset would hold
-# its pull request forever: the same proposal is published again on a new commit, in the same pull
-# request.
-printf '{"workflow_runs":[{"name":"PR #1","conclusion":"success"},{"name":"Code Quality: PR #1","conclusion":"failure"}]}\n' \
-  >"$STATE/scans.json"
-PR_OPEN=1 refresh >"$work/output.txt"
-grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+# Code Quality never ran or did not pass on this head, although CodeQL passed, so the ruleset would
+# hold its pull request forever: the same proposal is published again on a new commit, in the same
+# pull request.
+for conclusion in failure cancelled timed_out; do
+  printf '{"workflow_runs":[{"name":"PR #1","conclusion":"success"},{"name":"Code Quality: PR #1","conclusion":"%s"}]}\n' \
+    "$conclusion" >"$STATE/scans.json"
+  PR_OPEN=1 refresh >"$work/output.txt"
+  grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+done
 : >"$GH_LOG"
 printf '{"workflow_runs":[{"name":"PR #1","conclusion":"success"}]}\n' >"$STATE/scans.json"
 PR_OPEN=1 refresh >"$work/output.txt"
