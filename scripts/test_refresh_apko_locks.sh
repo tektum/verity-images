@@ -91,7 +91,7 @@ case "$*" in
     cat "$file"
     ;;
   "api repos/"*"/actions/runs?head_sha=old-commit&event=dynamic"*)
-    cat "$STATE/scans"
+    jq -r "$4" "$STATE/scans.json"
     ;;
   "api --method POST repos/"*"/git/trees "*)
     cat "$6" >>"$STATE/tree-bodies.json"
@@ -277,16 +277,16 @@ if mutated; then
   printf 'an already published proposal was pushed again after a failed scan lookup\n' >&2
   exit 1
 fi
-printf '2\n' >"$STATE/scans"
+printf '{"workflow_runs":[{"name":"PR #1"},{"name":"Code Quality: PR #1"}]}\n' >"$STATE/scans.json"
 PR_OPEN=1 refresh >"$work/output.txt"
 if mutated; then
   printf 'an already published and scanned proposal was pushed again\n' >&2
   exit 1
 fi
 
-# GitHub never scanned this head, so the ruleset would hold its pull request forever: the
-# same proposal is published again on a new commit, in the same pull request.
-printf '0\n' >"$STATE/scans"
+# Code Quality never ran on this head, although CodeQL did, so the ruleset would hold its pull
+# request forever: the same proposal is published again on a new commit, in the same pull request.
+printf '{"workflow_runs":[{"name":"PR #1"}]}\n' >"$STATE/scans.json"
 PR_OPEN=1 refresh >"$work/output.txt"
 grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
 grep -Fq 'api --method PATCH repos/owner/repo/git/refs/heads/apko-lock/images-alpha -f sha=new-commit -F force=true' "$GH_LOG"

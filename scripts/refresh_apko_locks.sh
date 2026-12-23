@@ -74,13 +74,14 @@ open_pull_requests() {
 issue_label=main-failure
 issues_file="$work/issues.tsv"
 
-# True when GitHub never started code scanning on this commit. It can drop those runs when
+# True when GitHub never started Code Quality on this commit. It can drop those runs when
 # many pull requests open at once, and the branch ruleset then holds the pull request forever
 # without a failing check; only a new commit starts them. A failed lookup is not evidence.
 never_scanned() {
   local runs
-  runs=$(gh api "repos/${repository}/actions/runs?head_sha=$1&event=dynamic&per_page=1" \
-    --jq .total_count 2>/dev/null) && [[ "$runs" == 0 ]]
+  runs=$(gh api "repos/${repository}/actions/runs?head_sha=$1&event=dynamic&per_page=100" \
+    --jq '[.workflow_runs[] | select(.name | startswith("Code Quality"))] | length' 2>/dev/null) &&
+    [[ "$runs" == 0 ]]
 }
 
 issue_title() {
@@ -266,7 +267,7 @@ for image in "${images[@]}"; do
         queue_automerge "$branch" "$head_sha"
         continue
       fi
-      printf '%s: code scanning never ran on %s; publishing a new commit.\n' "$context" "$head_sha"
+      printf '%s: Code Quality never ran on %s; publishing a new commit.\n' "$context" "$head_sha"
     fi
   fi
 
