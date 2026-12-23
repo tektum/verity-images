@@ -2,7 +2,7 @@
   "version": "v1",
   "config": {
     "name": "images/docker-credential-gcr/apko.yaml",
-    "checksum": "sha256-oBSjdENg1w8CNjuJ6g2mMlU6jYDS+DUiCAErEpdd5cc="
+    "checksum": "sha256-fImiBYUlT/8TeVXWbL5nKGYW+JiA71jDxvqsiR+gVQI="
   },
   "contents": {
     "keyring": [
@@ -67,22 +67,22 @@
       },
       {
         "name": "docker-credential-gcr",
-        "url": "https://packages.wolfi.dev/os/x86_64/docker-credential-gcr-2.2.3-r1.apk",
-        "version": "2.2.3-r1",
+        "url": "https://packages.wolfi.dev/os/x86_64/docker-credential-gcr-2.2.4-r0.apk",
+        "version": "2.2.4-r0",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-18672",
-          "checksum": "sha1-mDgfI/qZ0eLoG1ohVhQ2iaJd2Cc="
+          "range": "bytes=0-18714",
+          "checksum": "sha1-wcfPSUuFGxc/XO8TZQmH4qdakBU="
         },
         "data": {
-          "range": "bytes=18673-3941954",
-          "checksum": "sha256-hPUn84mWAPrfug9UE1oe29JUsXQlH6rbES+g73jPBKc="
+          "range": "bytes=18715-3947673",
+          "checksum": "sha256-RO/d0IGoJKRTtMfbqdOP4YbbExHweJROu/Ga1c5yNfM="
         },
-        "checksum": "Q1mDgfI/qZ0eLoG1ohVhQ2iaJd2Cc="
+        "checksum": "Q1wcfPSUuFGxc/XO8TZQmH4qdakBU="
       },
       {
         "name": "wolfi-baselayout",
@@ -124,22 +124,22 @@
       },
       {
         "name": "docker-credential-gcr",
-        "url": "https://packages.wolfi.dev/os/aarch64/docker-credential-gcr-2.2.3-r1.apk",
-        "version": "2.2.3-r1",
+        "url": "https://packages.wolfi.dev/os/aarch64/docker-credential-gcr-2.2.4-r0.apk",
+        "version": "2.2.4-r0",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-18705",
-          "checksum": "sha1-K1rRZM6M/XZm5SuF/oiSmVsvcRU="
+          "range": "bytes=0-18747",
+          "checksum": "sha1-J2oj2oFPyU5xxS87/aFO9p2CZhs="
         },
         "data": {
-          "range": "bytes=18706-3557110",
-          "checksum": "sha256-KFhFNX/G54I5TtxhX0tCWmE5OH7NNoKz1Ix3mhCSc90="
+          "range": "bytes=18748-3565629",
+          "checksum": "sha256-4kQ2OCYuGSr/4ZKfxgMI0Hqf7VbwHi2zOWbZ1h5ur60="
         },
-        "checksum": "Q1K1rRZM6M/XZm5SuF/oiSmVsvcRU="
+        "checksum": "Q1J2oj2oFPyU5xxS87/aFO9p2CZhs="
       }
     ]
   }
