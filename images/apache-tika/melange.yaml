@@ -1,9 +1,9 @@
 package:
   name: verity-apache-tika
   # yamllint disable-line rule:line-length
-  version: "3.3.3"  # renovate: datasource=maven depName=org.apache.tika:tika-core versioning=regex:^(?<major>3)\.(?<minor>\d+)\.(?<patch>\d+)$
+  version: "3.4.0"  # renovate: datasource=maven depName=org.apache.tika:tika-core versioning=regex:^(?<major>3)\.(?<minor>\d+)\.(?<patch>\d+)$
   epoch: 0
-  description: Apache Tika server (tika-server-standard) built from the pinned release tag
+  description: Apache Tika server (tika-server-standard) built from the pinned release source archive
   copyright:
     - license: Apache-2.0
   dependencies:
@@ -18,15 +18,11 @@ package:
     memory: 8Gi
 
 vars:
-  source-commit: f82f5d34ffab24069ca222fe4f8888a9d07f9062
-  # Security floors for the server transport Tika 3.3.3 pins below its fixed
-  # releases. CXF 4.0.x has no fix for CVE-2026-49875 and CVE-2026-50645, and
-  # Jetty 11 has none for CVE-2024-6763; CXF 4.1 runs on Jetty 12.0 and
-  # requires Java 17 bytecode, so the build targets release 17.
-  # yamllint disable rule:line-length
-  cxf-version: 4.1.9  # renovate: datasource=maven depName=org.apache.cxf:cxf-core versioning=regex:^(?<major>4)\.(?<minor>1)\.(?<patch>\d+)$
-  jetty-version: 12.0.41  # renovate: datasource=maven depName=org.eclipse.jetty:jetty-server versioning=regex:^(?<major>12)\.(?<minor>0)\.(?<patch>\d+)$
-  # yamllint enable rule:line-length
+  # SHA-512 Apache publishes for tika-3.4.0-src.zip. Apache publishes no 3.4.0
+  # git tag (only 3.4.0-rc1 and 3.4.0-rc2), so the signed release archive is
+  # fetched and verified instead of checking out a tag.
+  # yamllint disable-line rule:line-length
+  source-sha512: 5f68ce8774940d96f5c34c86cd28637f782a0ac61caf0212d2ea1c164006e0560935c8bbecdbce463560be2a7e961f347dfef2b37f430ce7749a09a6e7a3f83a
 
 environment:
   contents:
@@ -37,31 +33,34 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
-      - git
+      - curl
       - maven
       - openjdk-17-default-jdk
+      - unzip
   environment:
     JAVA_HOME: /usr/lib/jvm/java-17-openjdk
 
 pipeline:
-  - uses: git-checkout
-    with:
-      repository: https://github.com/apache/tika
-      tag: ${{package.version}}
-      expected-commit: ${{vars.source-commit}}
+  - name: Fetch the Tika release source
+    runs: |
+      src=tika-${{package.version}}-src.zip
+      # closer.lua redirects to the Apache CDN while the release is current and to
+      # archive.apache.org once it is superseded.
+      curl -fsSL --retry 5 --retry-all-errors -o "$src" \
+        "https://www.apache.org/dyn/closer.lua/tika/${{package.version}}/$src?action=download"
+      printf '%s  %s\n' "${{vars.source-sha512}}" "$src" | sha512sum -c
+      unzip -q "$src"
+      test -f "tika-${{package.version}}/pom.xml"
 
   - name: Build tika-server-standard
     runs: |
+      cd tika-${{package.version}}
       # Release-only checks (RAT, checkstyle, forbidden APIs, OSS Index, and
-      # dependency convergence against the raised floors) do not change the
-      # shipped jar.
+      # dependency convergence) do not change the shipped jar.
       mvn -B --no-transfer-progress -DskipTests install \
         -pl tika-server/tika-server-standard -am \
         -Dmaven.javadoc.skip=true -Drat.skip=true -Dcheckstyle.skip=true \
-        -Dforbiddenapis.skip=true -Dossindex.skip=true -Denforcer.skip=true \
-        -Dmaven.compiler.release=17 \
-        -Dcxf.version=${{vars.cxf-version}} \
-        -Djetty.version=${{vars.jetty-version}}
+        -Dforbiddenapis.skip=true -Dossindex.skip=true -Denforcer.skip=true
       jar=tika-server/tika-server-standard/target/tika-server-standard-${{package.version}}.jar
       test -s "$jar"
       install -Dm644 "$jar" "${{targets.destdir}}/opt/tika/tika-server-standard.jar"
