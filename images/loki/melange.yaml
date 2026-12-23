@@ -1,6 +1,6 @@
 package:
   name: loki-3.6
-  version: "3.6.23"  # renovate: datasource=github-releases depName=grafana/loki
+  version: "3.6.24"  # renovate: datasource=github-releases depName=grafana/loki
   epoch: 0
   description: Like Prometheus, but for logs
   copyright:
@@ -17,7 +17,7 @@ package:
     memory: 1Gi
 
 vars:
-  source-commit: 0b8787ca3a4d282601b38d7477d7c484182e185c
+  source-commit: e153165148f9dc49a288731d3b64d6cb5a9dd554
   grpc-floor: v1.83.2  # renovate: datasource=go depName=google.golang.org/grpc
   otel-floor: v1.47.0  # renovate: datasource=go depName=go.opentelemetry.io/otel
 
