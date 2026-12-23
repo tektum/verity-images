@@ -2,7 +2,7 @@ package:
   name: pgbouncer
   # yamllint disable-line rule:line-length
   # renovate: datasource=github-releases depName=pgbouncer/pgbouncer versioning=regex:^(?<major>\d+)[._](?<minor>\d+)[._](?<patch>\d+)$ extractVersion=^pgbouncer_(?<version>.*)$
-  version: "1.26.1"
+  version: "1.26.2"
   epoch: 0
   description: Lightweight connection pooler for PostgreSQL
   copyright:
@@ -24,12 +24,12 @@ environment:
       - pkgconf
 
 pipeline:
-  # pgbouncer_1_26_1 resolves to c4a9e336a75bb7a05bec8661a724704170efe251.
+  # pgbouncer_1_26_2 resolves to b346c7d623d50fd0e681ef4b9fded0da249a2d78.
   - uses: fetch
     with:
       uri: "https://github.com/pgbouncer/pgbouncer/releases/download/pgbouncer_\
         ${{vars.mangled-package-version}}/pgbouncer-${{package.version}}.tar.gz"
-      expected-sha256: 00886a2994b4844cd37110970df777772cfc42a74c400522c82fba509a3f42d9
+      expected-sha256: bc3c7241160cda1648d34a89bea317b2a0be5db0a276b4232b4a880d603956d7
 
   - runs: |
       ./configure \
