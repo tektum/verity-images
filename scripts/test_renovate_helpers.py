@@ -232,7 +232,11 @@ def test_renovate_configuration() -> None:
     linkerd_text = (ROOT / "images/linkerd-proxy/apko.yaml").read_text(encoding="utf-8")
     expected = [{"depName": "linkerd/linkerd2", "currentValue": "26.11.2",
                  "extractVersion": r"^edge-(?<version>.+)$"}]
-    assert _extract(linkerd_manager, linkerd_text) == expected
+    # The shipped version moves with every Linkerd release, so only its shape is checked here;
+    # the image smoke test checks that it matches melange.yaml.
+    shipped = _extract(linkerd_manager, linkerd_text)
+    assert len(shipped) == 1 and re.fullmatch(r"\d+\.\d+\.\d+", shipped[0]["currentValue"])
+    assert [{**shipped[0], "currentValue": "26.11.2"}] == expected
     prefix = "  LINKERD_CONTAINER_VERSION_OVERRIDE: "
     suffix = "  # renovate: datasource=github-tags depName=linkerd/linkerd2 extractVersion=^edge-(?<version>.+)$"
     assert _extract(linkerd_manager, prefix + "26.11.2" + suffix) == expected
