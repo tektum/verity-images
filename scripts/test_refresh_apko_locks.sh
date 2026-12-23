@@ -90,6 +90,9 @@ case "$*" in
     fi
     cat "$file"
     ;;
+  "api repos/"*"/actions/runs?head_sha=old-commit&event=dynamic"*)
+    cat "$STATE/scans"
+    ;;
   "api --method POST repos/"*"/git/trees "*)
     cat "$6" >>"$STATE/tree-bodies.json"
     printf 'new-tree\n'
@@ -271,7 +274,24 @@ PR_OPEN=1 refresh >"$work/output.txt"
 grep -Fxq 'proposed 0 image lock refresh(es)' "$work/output.txt"
 grep -Fq "api repos/owner/repo/compare/${BASE_SHA}...apko-lock/images-alpha" "$GH_LOG"
 if mutated; then
-  printf 'an already published proposal was pushed again\n' >&2
+  printf 'an already published proposal was pushed again after a failed scan lookup\n' >&2
+  exit 1
+fi
+printf '2\n' >"$STATE/scans"
+PR_OPEN=1 refresh >"$work/output.txt"
+if mutated; then
+  printf 'an already published and scanned proposal was pushed again\n' >&2
+  exit 1
+fi
+
+# GitHub never scanned this head, so the ruleset would hold its pull request forever: the
+# same proposal is published again on a new commit, in the same pull request.
+printf '0\n' >"$STATE/scans"
+PR_OPEN=1 refresh >"$work/output.txt"
+grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+grep -Fq 'api --method PATCH repos/owner/repo/git/refs/heads/apko-lock/images-alpha -f sha=new-commit -F force=true' "$GH_LOG"
+if grep -q 'pr create' "$GH_LOG"; then
+  printf 'an unscanned pull request was duplicated\n' >&2
   exit 1
 fi
 

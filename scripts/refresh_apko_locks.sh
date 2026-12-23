@@ -74,6 +74,15 @@ open_pull_requests() {
 issue_label=main-failure
 issues_file="$work/issues.tsv"
 
+# True when GitHub never started code scanning on this commit. It can drop those runs when
+# many pull requests open at once, and the branch ruleset then holds the pull request forever
+# without a failing check; only a new commit starts them. A failed lookup is not evidence.
+never_scanned() {
+  local runs
+  runs=$(gh api "repos/${repository}/actions/runs?head_sha=$1&event=dynamic&per_page=1" \
+    --jq .total_count 2>/dev/null) && [[ "$runs" == 0 ]]
+}
+
 issue_title() {
   printf 'Lock refresh failing: %s' "${1#images/}"
 }
@@ -245,16 +254,19 @@ for image in "${images[@]}"; do
       continue
     fi
     if proposal_published "$branch" "$entries"; then
-      if [[ "$open" -eq 1 ]]; then
+      if [[ "$open" -eq 0 ]]; then
+        # The branch already carries this proposal but lost its pull request, so the
+        # pull request is recreated without a redundant commit or ref update.
+        create_pull_request "$branch" "$context" "$summary" "$message" "$head_sha"
+        printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
+        proposed=$((proposed + 1))
+        continue
+      fi
+      if ! never_scanned "$head_sha"; then
         queue_automerge "$branch" "$head_sha"
         continue
       fi
-      # The branch already carries this proposal but lost its pull request, so the
-      # pull request is recreated without a redundant commit or ref update.
-      create_pull_request "$branch" "$context" "$summary" "$message" "$head_sha"
-      printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
-      proposed=$((proposed + 1))
-      continue
+      printf '%s: code scanning never ran on %s; publishing a new commit.\n' "$context" "$head_sha"
     fi
   fi
 
