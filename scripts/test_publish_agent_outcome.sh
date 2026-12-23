@@ -307,12 +307,13 @@ publish
 old=$(git -C "$work/remote.git" rev-parse "$branch")
 PATCH_BASE=$branch patch retry sed -i 's/2/3/' images/demo/melange.yaml
 cp "$work/retry.patch" "$work/out/changes.patch"
-jq -c '.pr_title = "fix(demo): bump to 3"' <<<"$retryfix" > "$work/out/outcome.json"
+# A fix that only changes an image test may say so in its title.
+jq -c '.pr_title = "test(demo): bump to 3"' <<<"$retryfix" > "$work/out/outcome.json"
 RUN_ID=1002 retry_env publish
 [[ $(git -C "$work/remote.git" rev-list --count "main..$branch") -eq 2 ]]
 git -C "$work/remote.git" merge-base --is-ancestor "$old" "$branch"
 [[ $(git -C "$work/remote.git" rev-parse "$branch^") == "$old" ]]
-[[ $(git -C "$work/remote.git" log -1 --format=%s "$branch") == "fix(demo): bump to 3" ]]
+[[ $(git -C "$work/remote.git" log -1 --format=%s "$branch") == "test(demo): bump to 3" ]]
 [[ $(git -C "$work/remote.git" show "$branch:images/demo/melange.yaml") == "version: 3" ]]
 [[ $(git -C "$work/remote.git" branch --format='%(refname:short)' --list 'agent/*') == "$branch" ]]
 [[ $(grep -vc '^issue comment' "$GH_LOG") -eq 0 ]]
