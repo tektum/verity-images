@@ -90,6 +90,9 @@ case "$*" in
     fi
     cat "$file"
     ;;
+  "api repos/"*"/actions/runs?head_sha=old-commit&event=dynamic"*)
+    jq -r "$4" "$STATE/scans.json"
+    ;;
   "api --method POST repos/"*"/git/trees "*)
     cat "$6" >>"$STATE/tree-bodies.json"
     printf 'new-tree\n'
@@ -271,7 +274,24 @@ PR_OPEN=1 refresh >"$work/output.txt"
 grep -Fxq 'proposed 0 image lock refresh(es)' "$work/output.txt"
 grep -Fq "api repos/owner/repo/compare/${BASE_SHA}...apko-lock/images-alpha" "$GH_LOG"
 if mutated; then
-  printf 'an already published proposal was pushed again\n' >&2
+  printf 'an already published proposal was pushed again after a failed scan lookup\n' >&2
+  exit 1
+fi
+printf '{"workflow_runs":[{"name":"PR #1"},{"name":"Code Quality: PR #1"}]}\n' >"$STATE/scans.json"
+PR_OPEN=1 refresh >"$work/output.txt"
+if mutated; then
+  printf 'an already published and scanned proposal was pushed again\n' >&2
+  exit 1
+fi
+
+# Code Quality never ran on this head, although CodeQL did, so the ruleset would hold its pull
+# request forever: the same proposal is published again on a new commit, in the same pull request.
+printf '{"workflow_runs":[{"name":"PR #1"}]}\n' >"$STATE/scans.json"
+PR_OPEN=1 refresh >"$work/output.txt"
+grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+grep -Fq 'api --method PATCH repos/owner/repo/git/refs/heads/apko-lock/images-alpha -f sha=new-commit -F force=true' "$GH_LOG"
+if grep -q 'pr create' "$GH_LOG"; then
+  printf 'an unscanned pull request was duplicated\n' >&2
   exit 1
 fi
 
