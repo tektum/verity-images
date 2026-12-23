@@ -25,7 +25,7 @@ vars:
   ip-address-version: "10.7.4"  # renovate: datasource=npm depName=ip-address
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
-  postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
+  postcss-selector-parser-version: "7.1.8"  # renovate: datasource=npm depName=postcss-selector-parser
   # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
   # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
   # yamllint disable-line rule:line-length
@@ -107,7 +107,7 @@ pipeline:
     with:
       # yamllint disable-line rule:line-length
       uri: https://registry.npmjs.org/postcss-selector-parser/-/postcss-selector-parser-${{vars.postcss-selector-parser-version}}.tgz
-      expected-sha256: 48c903f98c5591d8d26f16f389d5cb3435459474c645209a79f6241bf4b657b6
+      expected-sha256: be2f20b744f4324c5b28d83cdc31d1ea3560e9202a14e9e50253d40380d309ff
       extract: false
 
   - uses: fetch
