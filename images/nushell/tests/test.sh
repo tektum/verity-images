@@ -60,7 +60,8 @@ out=$(run -c 'open people.json | where age > 30 | sort-by age --reverse | get na
   fail 'JSON pipeline failed'
 test "$out" = '["cy","ada"]' || fail "unexpected JSON pipeline output: $out"
 
-out=$(run -c 'open sales.csv | group-by region --to-table | each {|g| {region: $g.region, total: ($g.items.amount | math sum)} } | sort-by region | to csv') ||
+# CSV fields are text since nushell 0.118, so the column is converted first.
+out=$(run -c 'open sales.csv | group-by region --to-table | each {|g| {region: $g.region, total: ($g.items.amount | into int | math sum)} } | sort-by region | to csv') ||
   fail 'CSV aggregation failed'
 expected=$(printf 'region,total\nnorth,17\nsouth,5')
 test "$out" = "$expected" || fail "unexpected CSV aggregation: $out"
