@@ -284,9 +284,23 @@ if mutated; then
   exit 1
 fi
 
-# Code Quality never ran on this head, although CodeQL did, so the ruleset would hold its pull
-# request forever: the same proposal is published again on a new commit, in the same pull request.
-printf '{"workflow_runs":[{"name":"PR #1"}]}\n' >"$STATE/scans.json"
+# A scan that is still running has no conclusion yet and is waited for.
+printf '{"workflow_runs":[{"name":"Code Quality: PR #1","conclusion":null}]}\n' >"$STATE/scans.json"
+PR_OPEN=1 refresh >"$work/output.txt"
+if mutated; then
+  printf 'a proposal was pushed again while its scan was running\n' >&2
+  exit 1
+fi
+
+# Code Quality never ran or failed on this head, although CodeQL passed, so the ruleset would hold
+# its pull request forever: the same proposal is published again on a new commit, in the same pull
+# request.
+printf '{"workflow_runs":[{"name":"PR #1","conclusion":"success"},{"name":"Code Quality: PR #1","conclusion":"failure"}]}\n' \
+  >"$STATE/scans.json"
+PR_OPEN=1 refresh >"$work/output.txt"
+grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+: >"$GH_LOG"
+printf '{"workflow_runs":[{"name":"PR #1","conclusion":"success"}]}\n' >"$STATE/scans.json"
 PR_OPEN=1 refresh >"$work/output.txt"
 grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
 grep -Fq 'api --method PATCH repos/owner/repo/git/refs/heads/apko-lock/images-alpha -f sha=new-commit -F force=true' "$GH_LOG"
