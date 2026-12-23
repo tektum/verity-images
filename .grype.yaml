@@ -483,3 +483,16 @@ ignore:
       Debian marks 8:7.1.2.38 fixed (https://security-tracker.debian.org/tracker/CVE-2017-5506).
       Scoped to the scan-identity package declared by images/imagemagick
       (cpe imagemagick:imagemagick) at 7.1.2-38.
+  - vulnerability: CVE-2026-133565
+    package:
+      name: erlang/otp
+      version: 28.5.0.11
+      type: UnknownPackage
+    reason: >-
+      Wrong match: OTP 28.5.0.11 already contains the fix commit
+      5857c1940fe5db0521d8b938acd1813c89c1f0d2 (an ancestor of tag OTP-28.5.0.11),
+      whose plen > INT_MAX - hlen guard is at
+      https://github.com/erlang/otp/blob/OTP-28.5.0.11/erts/emulator/beam/packet_parser.c#L542,
+      while the EEF CNA range lists 28.5.0.6 to before 29.0 as affected. Scoped to
+      the scan-identity package declared by images/erlang (cpe erlang:erlang/otp) at
+      28.5.0.11.
