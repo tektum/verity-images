@@ -300,7 +300,8 @@ calls() { [[ $(sed -n "$1p" "$GH_LOG") == "$2"* ]]; }
 
 # A retry fix is a second commit on the existing branch: a fast-forward, with no new pull request.
 # A retry fix carries only what the retry prompt asks for: no pr_body.
-retryfix='{"outcome":"fix","comment":"Bumped demo.","pr_title":"fix(demo): bump to 2"}'
+# A fix that only changes an image test may say so in its title.
+retryfix='{"outcome":"fix","comment":"Bumped demo.","pr_title":"test(demo): bump to 2"}'
 cp "$work/good.patch" "$work/out/changes.patch"
 printf '%s\n' "$fix" > "$work/out/outcome.json"
 publish

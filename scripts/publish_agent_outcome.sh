@@ -89,7 +89,7 @@ close_pr() {
 case "$outcome" in
   fix)
     title=$(field pr_title)
-    [[ "$title" != *$'\n'* && "$title" =~ ^(fix|feat|chore)\([a-z0-9./_-]+\):\ .{1,120}$ ]] ||
+    [[ "$title" != *$'\n'* && "$title" =~ ^(fix|feat|chore|test)\([a-z0-9./_-]+\):\ .{1,120}$ ]] ||
       fail "pr_title is not a one-line semantic commit subject"
     field pr_body > "$work/body.md"
     [[ -s "$out/changes.patch" ]] || fail "a fix needs a non-empty changes.patch"
