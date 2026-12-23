@@ -74,13 +74,15 @@ open_pull_requests() {
 issue_label=main-failure
 issues_file="$work/issues.tsv"
 
-# True when GitHub never started Code Quality on this commit. It can drop those runs when
-# many pull requests open at once, and the branch ruleset then holds the pull request forever
-# without a failing check; only a new commit starts them. A failed lookup is not evidence.
-never_scanned() {
+# True when Code Quality never started or did not pass on this commit. GitHub can drop those runs
+# when many pull requests open at once, they fail when the API rate limit runs out, and they
+# cannot be rerun, so the branch ruleset holds the pull request until a new commit starts them.
+# A failed lookup is not evidence.
+not_scanned() {
   local runs
   runs=$(gh api "repos/${repository}/actions/runs?head_sha=$1&event=dynamic&per_page=100" \
-    --jq '[.workflow_runs[] | select(.name | startswith("Code Quality"))] | length' 2>/dev/null) &&
+    --jq '[.workflow_runs[] | select((.name | startswith("Code Quality")) and
+      (.conclusion | IN(null, "success", "neutral", "skipped")))] | length' 2>/dev/null) &&
     [[ "$runs" == 0 ]]
 }
 
@@ -263,11 +265,11 @@ for image in "${images[@]}"; do
         proposed=$((proposed + 1))
         continue
       fi
-      if ! never_scanned "$head_sha"; then
+      if ! not_scanned "$head_sha"; then
         queue_automerge "$branch" "$head_sha"
         continue
       fi
-      printf '%s: Code Quality never ran on %s; publishing a new commit.\n' "$context" "$head_sha"
+      printf '%s: Code Quality has no usable run on %s; publishing a new commit.\n' "$context" "$head_sha"
     fi
   fi
 
