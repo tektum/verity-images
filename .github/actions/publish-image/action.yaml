@@ -187,7 +187,13 @@ runs:
         references=()
         for arch in amd64 arm64; do
           docker tag "${CANDIDATE}-${arch}" "${TARGET}:${transport}-${arch}"
-          pushed=$(docker push "${TARGET}:${transport}-${arch}")
+          # GHCR intermittently rejects a push with "unknown blob"; pushing the same tag again is safe.
+          for attempt in 1 2 3; do
+            pushed=$(docker push "${TARGET}:${transport}-${arch}") && break
+            [[ "$attempt" -lt 3 ]] || exit 1
+            printf '::warning title=Push retried::%s-%s: attempt %s failed.\n' "$TARGET" "$arch" "$attempt"
+            sleep $((attempt * 15))
+          done
           digest=$(printf '%s\n' "$pushed" | scripts/parse_push_digest.sh)
           references+=("${TARGET}@${digest}")
         done
