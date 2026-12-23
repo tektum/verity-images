@@ -88,11 +88,12 @@ for tool in iptables iptables-save ip6tables ip6tables-save \
   iptables-nft iptables-nft-save ip6tables-nft ip6tables-nft-save sysctl nsenter; do
   sh_in "command -v $tool" >/dev/null || fail "$tool is missing"
 done
-# Plain mode runs the unversioned names, which resolve to legacy in Wolfi.
+# Plain mode runs the unversioned names, which resolve to nft in Wolfi since iptables 1.8.13-r7,
+# as in the upstream image.
 for tool in iptables-legacy iptables-nft ip6tables-legacy ip6tables-nft iptables ip6tables; do
   case $tool in
-    *-nft) variant=nf_tables ;;
-    *) variant=legacy ;;
+    *-legacy) variant=legacy ;;
+    *) variant=nf_tables ;;
   esac
   # The nft backend opens a netlink socket even for --version, which
   # qemu-user does not emulate ("Protocol not supported").
@@ -312,11 +313,11 @@ if grep -Fq PROXY_INIT "$work/legacy-after-nft"; then
   fail "--iptables-mode nft wrote legacy rules: $(cat "$work/legacy-after-nft")"
 fi
 
-# plain runs the unversioned iptables names; in this image they are legacy.
+# plain runs the unversioned iptables names; in this image they are nft.
 setup_in plain '--ipv6=false' iptables-legacy-save iptables-nft-save
-check_nat iptables-legacy-save
-if grep -Fq PROXY_INIT "$work/iptables-nft-save"; then
-  fail "--iptables-mode plain wrote nft rules: $(cat "$work/iptables-nft-save")"
+check_nat iptables-nft-save
+if grep -Fq PROXY_INIT "$work/iptables-legacy-save"; then
+  fail "--iptables-mode plain wrote legacy rules: $(cat "$work/iptables-legacy-save")"
 fi
 
 printf 'SMOKE PASS image=%s version=%s\n' "$image" "$expected_version"
