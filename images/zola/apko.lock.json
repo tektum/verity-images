@@ -2,7 +2,7 @@
   "version": "v1",
   "config": {
     "name": "images/zola/apko.yaml",
-    "checksum": "sha256-zm85oL0tHDP+IYhzcJIk0WOcp0Bw38Krkr8L/3JTOa8="
+    "checksum": "sha256-XYaWpfDCfLCSLcGgW1Lq6Kr9sW4A1lS+HntB4wG1G3Q="
   },
   "contents": {
     "keyring": [
@@ -64,6 +64,44 @@
           "checksum": "sha256-imgL92UKNyFdGNODQ0mh0/SdPA9Jomjx16kYsEX9CeQ="
         },
         "checksum": "Q1MBPRPk9vWcZci2HFWoBf5wFjCng="
+      },
+      {
+        "name": "PQC-MLDSA",
+        "url": "https://packages.wolfi.dev/os/x86_64/PQC-MLDSA-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1157",
+          "checksum": "sha1-q258WxARLrRuaevYQHSWnYmartM="
+        },
+        "data": {
+          "range": "bytes=1158-2484",
+          "checksum": "sha256-FZB20U//sF3fzafzxT7r5ioIhSw61OCEEkbg7+87nBM="
+        },
+        "checksum": "Q1q258WxARLrRuaevYQHSWnYmartM="
+      },
+      {
+        "name": "PQC-MLKEM",
+        "url": "https://packages.wolfi.dev/os/x86_64/PQC-MLKEM-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1158",
+          "checksum": "sha1-SqDvOUqXV8nKihqSWZfDoodOZMM="
+        },
+        "data": {
+          "range": "bytes=1159-2488",
+          "checksum": "sha256-lg9NH+YgVzDvjEzSbVG6amGztPvRH0+kQ09yycPJZIw="
+        },
+        "checksum": "Q1SqDvOUqXV8nKihqSWZfDoodOZMM="
       },
       {
         "name": "glibc-2.44-locale-posix",
@@ -143,22 +181,22 @@
       },
       {
         "name": "zola",
-        "url": "https://packages.wolfi.dev/os/x86_64/zola-0.23.6-r7.apk",
-        "version": "0.23.6-r7",
+        "url": "https://packages.wolfi.dev/os/x86_64/zola-0.23.6-r8.apk",
+        "version": "0.23.6-r8",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-17644",
-          "checksum": "sha1-cFDKADY59loQCzetolKtCqrit0o="
+          "range": "bytes=0-17736",
+          "checksum": "sha1-P+tBgRCZl6cm3X+EW5a9axXwajM="
         },
         "data": {
-          "range": "bytes=17645-17722133",
-          "checksum": "sha256-98jMELrNqZM9pZOs77fJR5RIP1RaruMJ3CGx1Wa9Uak="
+          "range": "bytes=17737-17714234",
+          "checksum": "sha256-XaX8djYRVAo+CooPkvdz+9VXHa7fxoc4hTutoZ0Ncxw="
         },
-        "checksum": "Q1cFDKADY59loQCzetolKtCqrit0o="
+        "checksum": "Q1P+tBgRCZl6cm3X+EW5a9axXwajM="
       },
       {
         "name": "wolfi-baselayout",
@@ -197,6 +235,44 @@
           "checksum": "sha256-eqrjR4NDRWg1YMUSitXBnyJD9dM1IcTPPTo6UsHZ+q0="
         },
         "checksum": "Q1Ck5zIcB9TB4TLDRMUYW1vUXaeCY="
+      },
+      {
+        "name": "PQC-MLDSA",
+        "url": "https://packages.wolfi.dev/os/aarch64/PQC-MLDSA-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1183",
+          "checksum": "sha1-amyrAOXoojnZ9v3XH2wpiX8OX6E="
+        },
+        "data": {
+          "range": "bytes=1184-2507",
+          "checksum": "sha256-vsmjRAFI6mpBpyNUppAXg4E4+o4Jvn1Dcbq22IZiGmY="
+        },
+        "checksum": "Q1amyrAOXoojnZ9v3XH2wpiX8OX6E="
+      },
+      {
+        "name": "PQC-MLKEM",
+        "url": "https://packages.wolfi.dev/os/aarch64/PQC-MLKEM-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1193",
+          "checksum": "sha1-319cIeSgbDtICG0AXoWnUIcH3cs="
+        },
+        "data": {
+          "range": "bytes=1194-2522",
+          "checksum": "sha256-ZYsSoqpQDWRpXINlwMN2G32iX2zPtueBtBBNqEv+kTc="
+        },
+        "checksum": "Q1319cIeSgbDtICG0AXoWnUIcH3cs="
       },
       {
         "name": "ld-linux-2.44",
@@ -276,22 +352,22 @@
       },
       {
         "name": "zola",
-        "url": "https://packages.wolfi.dev/os/aarch64/zola-0.23.6-r7.apk",
-        "version": "0.23.6-r7",
+        "url": "https://packages.wolfi.dev/os/aarch64/zola-0.23.6-r8.apk",
+        "version": "0.23.6-r8",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-17680",
-          "checksum": "sha1-KiywTaA7zFoUgzhQ/ce1fbmPhhY="
+          "range": "bytes=0-17768",
+          "checksum": "sha1-emtODWQCHfaIquf0Qj72AoSEpPo="
         },
         "data": {
-          "range": "bytes=17681-16615178",
-          "checksum": "sha256-enVUlB88jI94U0TJZ2rj5su+nohvo9gqS05vA5/ir1A="
+          "range": "bytes=17769-16609400",
+          "checksum": "sha256-9aW25nzuwRZnKmYubXG1ybUgUzPV3YzsStesidlt5LE="
         },
-        "checksum": "Q1KiywTaA7zFoUgzhQ/ce1fbmPhhY="
+        "checksum": "Q1emtODWQCHfaIquf0Qj72AoSEpPo="
       }
     ]
   }
