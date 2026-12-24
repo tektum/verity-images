@@ -3,7 +3,8 @@ package:
   version: "3.5.13"  # renovate: datasource=github-releases depName=argoproj/argo-cd
   # r1 rebuilds the same upstream release with the go-1.27 toolchain, whose
   # 1.27.5 standard library carries the fix for GO-2026-7038 (CVE-2026-97050).
-  epoch: 1
+  # r2 bundles helm 3.21.4, which carries the fix for GHSA-5gjx-96wq-c8r2.
+  epoch: 2
   description: Declarative GitOps continuous delivery controller.
   copyright:
     - license: Apache-2.0
@@ -24,6 +25,9 @@ package:
 vars:
   x-net-floor: v0.64.0  # renovate: datasource=go depName=golang.org/x/net
   x-text-floor: v0.41.0  # renovate: datasource=go depName=golang.org/x/text
+  # yamllint disable-line rule:line-length
+  helm-version: "3.21.4"  # renovate: datasource=github-releases depName=helm/helm versioning=regex:^(?<major>3)\.(?<minor>21)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
+  helm-commit: 813176c51bb5c181dbbd7901298ddcc104cd3417
 
 environment:
   contents:
@@ -58,8 +62,8 @@ pipeline:
   - uses: git-checkout
     with:
       repository: https://github.com/helm/helm
-      tag: v3.21.3
-      expected-commit: 1ad6e68924fdf6fb0c7dcef8e9e1dfc0f36eaed6
+      tag: v${{vars.helm-version}}
+      expected-commit: ${{vars.helm-commit}}
       destination: third_party/helm
 
   - uses: git-checkout
@@ -110,7 +114,7 @@ pipeline:
 
       helm_commit=$(git -C third_party/helm rev-parse HEAD)
       make -C third_party/helm build \
-        VERSION=v3.21.3 \
+        VERSION=v${{vars.helm-version}} \
         GIT_COMMIT="$helm_commit" \
         GIT_DIRTY=dirty \
         GOFLAGS="-p=4 -buildvcs=false"
@@ -177,7 +181,7 @@ pipeline:
       printf '%s\n' "$version_output" | grep -F 'argocd: v${{package.version}}+'
       printf '%s\n' "$version_output" | grep -F "GitCommit: $source_commit"
       printf '%s\n' "$version_output" | grep -F 'GitTreeState: dirty'
-      "${{targets.destdir}}/usr/bin/helm" version --short | grep -F 'v3.21.3+'
+      "${{targets.destdir}}/usr/bin/helm" version --short | grep -F 'v${{vars.helm-version}}+'
       "${{targets.destdir}}/usr/bin/helm" version | grep -F 'GitTreeState:"dirty"'
       "${{targets.destdir}}/usr/bin/git-lfs" version | grep -F 'git-lfs/3.7.1 ('
       git_lfs_build_info=$(go version -m "${{targets.destdir}}/usr/bin/git-lfs")
@@ -212,7 +216,7 @@ test:
         test -L /usr/local/bin/argocd-server
         test -x /usr/local/bin/entrypoint.sh
         test -s /usr/share/licenses/${{package.name}}/LICENSE
-        /usr/bin/helm version --short | grep -F 'v3.21.3+'
+        /usr/bin/helm version --short | grep -F 'v${{vars.helm-version}}+'
         /usr/bin/helm version | grep -F 'GitTreeState:"dirty"'
         /usr/bin/git-lfs version | grep -F 'git-lfs/3.7.1 ('
 
