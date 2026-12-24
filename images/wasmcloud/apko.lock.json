@@ -2,7 +2,7 @@
   "version": "v1",
   "config": {
     "name": "images/wasmcloud/apko.yaml",
-    "checksum": "sha256-ZGitUxIrZgqTvRGp6STzeuVIxQP3UqUKM+ji+0JE7Wc="
+    "checksum": "sha256-KsKS9FwduZ+hsU+7CUZI4RfKgFcfT2UHNWMIz6qwgIM="
   },
   "contents": {
     "keyring": [
@@ -64,6 +64,44 @@
           "checksum": "sha256-imgL92UKNyFdGNODQ0mh0/SdPA9Jomjx16kYsEX9CeQ="
         },
         "checksum": "Q1MBPRPk9vWcZci2HFWoBf5wFjCng="
+      },
+      {
+        "name": "PQC-MLDSA",
+        "url": "https://packages.wolfi.dev/os/x86_64/PQC-MLDSA-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1157",
+          "checksum": "sha1-q258WxARLrRuaevYQHSWnYmartM="
+        },
+        "data": {
+          "range": "bytes=1158-2484",
+          "checksum": "sha256-FZB20U//sF3fzafzxT7r5ioIhSw61OCEEkbg7+87nBM="
+        },
+        "checksum": "Q1q258WxARLrRuaevYQHSWnYmartM="
+      },
+      {
+        "name": "PQC-MLKEM",
+        "url": "https://packages.wolfi.dev/os/x86_64/PQC-MLKEM-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "x86_64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1158",
+          "checksum": "sha1-SqDvOUqXV8nKihqSWZfDoodOZMM="
+        },
+        "data": {
+          "range": "bytes=1159-2488",
+          "checksum": "sha256-lg9NH+YgVzDvjEzSbVG6amGztPvRH0+kQ09yycPJZIw="
+        },
+        "checksum": "Q1SqDvOUqXV8nKihqSWZfDoodOZMM="
       },
       {
         "name": "glibc-2.44-locale-posix",
@@ -143,22 +181,22 @@
       },
       {
         "name": "wasmcloud",
-        "url": "https://packages.wolfi.dev/os/x86_64/wasmcloud-2.14.0-r0.apk",
-        "version": "2.14.0-r0",
+        "url": "https://packages.wolfi.dev/os/x86_64/wasmcloud-2.14.0-r1.apk",
+        "version": "2.14.0-r1",
         "architecture": "x86_64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15371",
-          "checksum": "sha1-7NfQQK4khNBbPkv1eqEmNAfII5w="
+          "range": "bytes=0-15438",
+          "checksum": "sha1-w7fq9gnh88jSt+Af7G3cz7tiUAg="
         },
         "data": {
-          "range": "bytes=15372-44141634",
-          "checksum": "sha256-sZZWM/JmdP7jDU0IL1Wh046NKt4CyLp4k7GJTLfAIMU="
+          "range": "bytes=15439-44141542",
+          "checksum": "sha256-Hl8pNdhp1rn20vzj4sHaVZ1ZpOI9qIsfdT3MXgkTgbc="
         },
-        "checksum": "Q17NfQQK4khNBbPkv1eqEmNAfII5w="
+        "checksum": "Q1w7fq9gnh88jSt+Af7G3cz7tiUAg="
       },
       {
         "name": "wolfi-baselayout",
@@ -197,6 +235,44 @@
           "checksum": "sha256-eqrjR4NDRWg1YMUSitXBnyJD9dM1IcTPPTo6UsHZ+q0="
         },
         "checksum": "Q1Ck5zIcB9TB4TLDRMUYW1vUXaeCY="
+      },
+      {
+        "name": "PQC-MLDSA",
+        "url": "https://packages.wolfi.dev/os/aarch64/PQC-MLDSA-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1183",
+          "checksum": "sha1-amyrAOXoojnZ9v3XH2wpiX8OX6E="
+        },
+        "data": {
+          "range": "bytes=1184-2507",
+          "checksum": "sha256-vsmjRAFI6mpBpyNUppAXg4E4+o4Jvn1Dcbq22IZiGmY="
+        },
+        "checksum": "Q1amyrAOXoojnZ9v3XH2wpiX8OX6E="
+      },
+      {
+        "name": "PQC-MLKEM",
+        "url": "https://packages.wolfi.dev/os/aarch64/PQC-MLKEM-1-r0.apk",
+        "version": "1-r0",
+        "architecture": "aarch64",
+        "signature": {
+          "range": "",
+          "checksum": ""
+        },
+        "control": {
+          "range": "bytes=0-1193",
+          "checksum": "sha1-319cIeSgbDtICG0AXoWnUIcH3cs="
+        },
+        "data": {
+          "range": "bytes=1194-2522",
+          "checksum": "sha256-ZYsSoqpQDWRpXINlwMN2G32iX2zPtueBtBBNqEv+kTc="
+        },
+        "checksum": "Q1319cIeSgbDtICG0AXoWnUIcH3cs="
       },
       {
         "name": "ld-linux-2.44",
@@ -276,22 +352,22 @@
       },
       {
         "name": "wasmcloud",
-        "url": "https://packages.wolfi.dev/os/aarch64/wasmcloud-2.14.0-r0.apk",
-        "version": "2.14.0-r0",
+        "url": "https://packages.wolfi.dev/os/aarch64/wasmcloud-2.14.0-r1.apk",
+        "version": "2.14.0-r1",
         "architecture": "aarch64",
         "signature": {
           "range": "",
           "checksum": ""
         },
         "control": {
-          "range": "bytes=0-15400",
-          "checksum": "sha1-6jk6JVS6rUeMorZSVBCKF8skXGE="
+          "range": "bytes=0-15464",
+          "checksum": "sha1-eMH6RxT/UrxWxP2S3wk1NQ1xIMY="
         },
         "data": {
-          "range": "bytes=15401-46400412",
-          "checksum": "sha256-uP0HkaDlnjNF042MrX7mTmCEglNLZA2/FPRqh9o0NjI="
+          "range": "bytes=15465-46401497",
+          "checksum": "sha256-/j+8Or5kc85VVP84+uixAIAzcYLNZcJVE0tY4pu65qs="
         },
-        "checksum": "Q16jk6JVS6rUeMorZSVBCKF8skXGE="
+        "checksum": "Q1eMH6RxT/UrxWxP2S3wk1NQ1xIMY="
       }
     ]
   }
