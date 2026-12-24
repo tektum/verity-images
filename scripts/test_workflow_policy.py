@@ -1151,7 +1151,7 @@ def main() -> None:
     dashboard_job = monitor.split("\n  dashboard:\n", maxsplit=1)[1]
 
     assert "    if: github.repository == 'tektum/verity-images'\n" in snapshot_job
-    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64"
+    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64/spot=false"
     assert "\n    timeout-minutes: 10\n" in snapshot_job
     assert "\n    permissions:\n      contents: read\n    steps:\n" in snapshot_job
     snapshot_steps = (
@@ -1246,7 +1246,7 @@ def main() -> None:
     assert "needs.monitor.result == 'success'" in dashboard_job
     assert "needs.snapshot.outputs.full == 'true'" in dashboard_job
     assert "github.ref == 'refs/heads/main'" in dashboard_job
-    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64"
+    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64/spot=false"
     assert (
         "\n    permissions:\n"
         "      actions: write\n"
@@ -1431,11 +1431,11 @@ def main() -> None:
     assert runner(catalog) == f"{RUNS_ON_PREFIX}catalog/runner=4cpu-linux-x64"
     assert runner(deploy_job) == f"{RUNS_ON_PREFIX}deploy/runner=4cpu-linux-x64"
     assert runner(lint) == f"{RUNS_ON_PREFIX}lint/runner=4cpu-linux-x64"
-    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64"
+    assert runner(snapshot_job) == f"{RUNS_ON_PREFIX}snapshot/runner=1cpu-linux-x64/spot=false"
     assert runner(monitor_job) == (
-        f"{RUNS_ON_PREFIX}monitor-${{{{ matrix.shard }}}}/runner=4cpu-linux-x64"
+        f"{RUNS_ON_PREFIX}monitor-${{{{ matrix.shard }}}}/runner=4cpu-linux-x64/spot=false"
     )
-    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64"
+    assert runner(dashboard_job) == f"{RUNS_ON_PREFIX}dashboard/runner=1cpu-linux-x64/spot=false"
     assert "\n    timeout-minutes: 300\n" in publish_job and "\n    timeout-minutes: 60\n" in validate_job
     assert "\n    timeout-minutes: 10\n" in matrix_job
     assert "\n    timeout-minutes: 10\n" in build_gate_job

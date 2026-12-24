@@ -35,7 +35,7 @@ env:
 jobs:
   snapshot:
     if: github.repository == 'tektum/verity-images'
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-snapshot/runner=1cpu-linux-x64
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-snapshot/runner=1cpu-linux-x64/spot=false
     timeout-minutes: 10
     outputs:
       full: ${{ steps.scope.outputs.full }}
@@ -104,7 +104,7 @@ jobs:
 
   monitor:
     needs: snapshot
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-monitor-${{ matrix.shard }}/runner=4cpu-linux-x64
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-monitor-${{ matrix.shard }}/runner=4cpu-linux-x64/spot=false  # yamllint disable-line rule:line-length
     timeout-minutes: 60
     permissions:
       contents: read
@@ -196,7 +196,7 @@ jobs:
       needs.snapshot.outputs.full == 'true' &&
       needs.snapshot.result == 'success' && needs.monitor.result == 'success'
     needs: [snapshot, monitor]
-    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-dashboard/runner=1cpu-linux-x64
+    runs-on: runs-on=${{ github.run_id }}-${{ github.run_attempt }}-dashboard/runner=1cpu-linux-x64/spot=false
     timeout-minutes: 10
     permissions:
       actions: write
