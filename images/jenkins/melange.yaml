@@ -14,6 +14,15 @@ package:
     cpu: "1"
     memory: 2Gi
 
+# The Jenkins war bundles spring-security-web 7.1.2, which is vulnerable to
+# GHSA-jvvm-h938-83p5 (CVE-2026-59273); the fixed module from Maven Central replaces it.
+vars:
+  # yamllint disable-line rule:line-length
+  spring-security-version: 7.1.3  # renovate: datasource=maven depName=org.springframework.security:spring-security-web versioning=regex:^(?<major>7)\.(?<minor>1)\.(?<patch>\d+)$
+  # SHA-256 Maven Central publishes for spring-security-web-7.1.3.jar.
+  # yamllint disable-line rule:line-length
+  spring-security-sha256: 921e3baaf6994ab9f3b9da191a589890cd0072ed74925e6495735cdc380f0bd6
+
 environment:
   contents:
     repositories:
@@ -23,7 +32,9 @@ environment:
     packages:
       - busybox
       - ca-certificates-bundle
+      - unzip
       - wolfi-baselayout
+      - zip
 
 pipeline:
   - uses: fetch
@@ -31,9 +42,76 @@ pipeline:
       uri: https://get.jenkins.io/war-stable/${{package.version}}/jenkins.war
       expected-sha256: 39f69dbd41d78b050183684f81e2eb581bf032ed1c529e5d8fa8884b5fd062e2
       extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/org/springframework/security/spring-security-web/${{vars.spring-security-version}}/spring-security-web-${{vars.spring-security-version}}.jar
+      expected-sha256: ${{vars.spring-security-sha256}}
+      extract: false
   - runs: |
+      floor=${{vars.spring-security-version}}
+      # True when dotted version $1 is lower than $2.
+      lower() {
+        a=$1 b=$2
+        while [ -n "$a" ]; do
+          x=${a%%.*} y=${b%%.*}
+          [ "$x" -lt "$y" ] && return 0
+          [ "$x" -gt "$y" ] && return 1
+          case "$a" in *.*) a=${a#*.} ;; *) a= ;; esac
+          case "$b" in *.*) b=${b#*.} ;; *) b= ;; esac
+        done
+        return 1
+      }
+      shipped_jar() {
+        listed=$(unzip -l jenkins.war 'WEB-INF/lib/spring-security-web-*.jar' |
+          sed -n 's|.* \(WEB-INF/lib/spring-security-web-[^ ]*\.jar\)$|\1|p')
+        count=$(printf '%s\n' "$listed" | grep -c . || true)
+        [ "$count" -eq 1 ] || { echo "expected one spring-security-web jar in jenkins.war" >&2; exit 1; }
+        printf '%s\n' "$listed"
+      }
+      shipped=$(shipped_jar)
+      version=${shipped#WEB-INF/lib/spring-security-web-}
+      version=${version%.jar}
+      # Replace only when the war ships a module older than the floor; a later
+      # Jenkins release that already carries the fix keeps its own copy.
+      if lower "$version" "$floor"; then
+        new=WEB-INF/lib/spring-security-web-$floor.jar
+        rm -rf .war-patch
+        mkdir -p .war-patch/WEB-INF/lib
+        cp "spring-security-web-$floor.jar" ".war-patch/$new"
+        zip -q -d jenkins.war "$shipped"
+        (cd .war-patch && zip -q ../jenkins.war "$new")
+        rm -rf .war-patch
+        [ "$(shipped_jar)" = "$new" ] ||
+          { echo "replacement spring-security-web jar was not packed into jenkins.war" >&2; exit 1; }
+        unzip -p jenkins.war "$new" | sha256sum | grep -Fq "${{vars.spring-security-sha256}}"
+      elif [ "$version" != "$floor" ]; then
+        echo "jenkins.war ships spring-security-web $version, newer than floor $floor" >&2
+      fi
       install -Dm644 jenkins.war "${{targets.destdir}}/usr/share/jenkins/jenkins.war"
 
 test:
+  environment:
+    contents:
+      packages:
+        - busybox
+        - unzip
   pipeline:
-    - runs: test -s /usr/share/jenkins/jenkins.war
+    - runs: |
+        test -s /usr/share/jenkins/jenkins.war
+        listed=$(unzip -l /usr/share/jenkins/jenkins.war 'WEB-INF/lib/spring-security-web-*.jar' |
+          sed -n 's|.* \(WEB-INF/lib/spring-security-web-[^ ]*\.jar\)$|\1|p')
+        [ "$(printf '%s\n' "$listed" | grep -c . || true)" -eq 1 ]
+        installed=${listed#WEB-INF/lib/spring-security-web-}
+        installed=${installed%.jar}
+        floor=${{vars.spring-security-version}}
+        # Installed module must be the floor or newer.
+        a=$installed b=$floor
+        while [ "$a" != "$b" ] && [ -n "$a" ]; do
+          x=${a%%.*} y=${b%%.*}
+          if [ "$x" -gt "$y" ]; then break; fi
+          [ "$x" -eq "$y" ] || { echo "installed $installed is older than $floor" >&2; exit 1; }
+          case "$a" in *.*) a=${a#*.} ;; *) a= ;; esac
+          case "$b" in *.*) b=${b#*.} ;; *) b= ;; esac
+        done
+        unzip -tq /usr/share/jenkins/jenkins.war
