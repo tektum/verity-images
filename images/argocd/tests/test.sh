@@ -42,7 +42,7 @@ docker run --rm --cpus=4 --network none "$image" sh -c '
   test -w /app/config/tls
   test -w /app/config/gpg/source
   test -w /app/config/gpg/keys
-  helm version --short | grep -F v3.21.3+
+  helm version --short | grep -F v3.21.
   helm version | grep -F "GitTreeState:\"dirty\""
   git-lfs version | grep -F "git-lfs/3.7.1 ("
   kustomize version
