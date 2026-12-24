@@ -46,6 +46,8 @@ vars:
   thrift-version: 0.25.0  # renovate: datasource=maven depName=org.apache.thrift:libthrift versioning=regex:^(?<major>0)\.(?<minor>\d+)\.(?<patch>\d+)$
   # yamllint disable-line rule:line-length
   bouncycastle-version: 1.85  # renovate: datasource=maven depName=org.bouncycastle:bcprov-jdk18on versioning=regex:^(?<major>1)\.(?<minor>\d+)$
+  # yamllint disable-line rule:line-length
+  kafka-version: 4.2.2  # renovate: datasource=maven depName=org.apache.kafka:kafka-clients versioning=regex:^(?<major>4)\.(?<minor>2)\.(?<patch>\d+)$
 
 environment:
   contents:
@@ -74,6 +76,11 @@ pipeline:
       # pulsar-client (Bouncy Castle). libthrift pulls in the Apache HttpComponents client for its HTTP
       # transport only; the scribe collector speaks framed TCP, so exclude it.
       cat > pins.xml <<'XML'
+            <dependency>
+              <groupId>org.apache.kafka</groupId>
+              <artifactId>kafka-clients</artifactId>
+              <version>${{vars.kafka-version}}</version>
+            </dependency>
             <dependency>
               <groupId>at.yawk.lz4</groupId>
               <artifactId>lz4-java</artifactId>
@@ -142,6 +149,7 @@ pipeline:
         -Dactivemq.version=${{vars.activemq-version}} \
         -Damqp-client.version=${{vars.amqp-client-version}} \
         -Dpulsar-client.version=${{vars.pulsar-version}} \
+        -Dkafka.version=${{vars.kafka-version}} \
         package -pl :zipkin-server --am
   - runs: |
       install -d "${{targets.destdir}}/zipkin" "${{targets.destdir}}/usr/local/bin" "${{targets.destdir}}/licenses"
@@ -160,6 +168,7 @@ pipeline:
         activemq-client-${{vars.activemq-version}} \
         amqp-client-${{vars.amqp-client-version}} \
         pulsar-client-${{vars.pulsar-version}} \
+        kafka-clients-${{vars.kafka-version}} \
         lz4-java-${{vars.lz4-version}} \
         snappy-java-${{vars.snappy-version}} \
         libthrift-${{vars.thrift-version}} \
