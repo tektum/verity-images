@@ -1,7 +1,7 @@
 package:
   name: verity-eksctl
   # yamllint disable-line rule:line-length
-  version: "0.231.0"  # renovate: datasource=github-releases depName=eksctl-io/eksctl extractVersion=^v(?<version>.+)$
+  version: "0.234.0"  # renovate: datasource=github-releases depName=eksctl-io/eksctl extractVersion=^v(?<version>.+)$
   epoch: 0
   description: The official CLI for Amazon EKS
   copyright:
@@ -15,7 +15,7 @@ package:
     memory: 11Gi
 
 vars:
-  source-commit: f671416a1ca0f8eb407dd0056de22044283926b2
+  source-commit: b2b0d187ddda4bc531668a97df173bb1bc4d956b
 
 environment:
   contents:
