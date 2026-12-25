@@ -2,7 +2,7 @@ package:
   name: verity-jenkins-inbound-agent
   # APK version of the remoting build number; the full remoting version is vars.upstream-version.
   version: "3386"
-  epoch: 0
+  epoch: 1  # rebuild with Wolfi git-lfs 3.8.1-r5 (golang.org/x/net 0.64.0)
   description: Jenkins inbound agent (remoting agent.jar and the jenkins-agent launcher)
   copyright:
     - license: MIT
