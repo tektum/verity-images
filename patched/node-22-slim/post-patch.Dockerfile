@@ -5,12 +5,16 @@ ARG NPM_VERSION=12.0.2 # renovate: datasource=npm depName=npm
 ARG IP_ADDRESS_VERSION=10.7.4 # renovate: datasource=npm depName=ip-address
 ARG UNDICI_VERSION=6.29.1 # renovate: datasource=npm depName=undici
 ARG BRACE_EXPANSION_VERSION=5.0.12 # renovate: datasource=npm depName=brace-expansion
-ARG POSTCSS_SELECTOR_PARSER_VERSION=7.1.6 # renovate: datasource=npm depName=postcss-selector-parser
+ARG POSTCSS_SELECTOR_PARSER_VERSION=7.1.8 # renovate: datasource=npm depName=postcss-selector-parser
+ARG SEMVER_VERSION=7.8.6 # renovate: datasource=npm depName=semver
+ARG HTTP_CACHE_SEMANTICS_VERSION=4.3.0 # renovate: datasource=npm depName=http-cache-semantics
 # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
-# which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
+# which is outside npm's tar ^7 range; 7.5.21 is the newest 7.x without it.
+# The advisories 7.5.21 does carry are ignored in .grype.yaml until npm moves
+# to tar 8, so a tar bump here must update those entries too.
 ARG TAR_VERSION=7.5.21 # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
 ARG GLOB_VERSION=14.0.6 # renovate: datasource=npm depName=glob
-ARG MINIMATCH_VERSION=11.0.8 # renovate: datasource=npm depName=minimatch
+ARG MINIMATCH_VERSION=11.0.10 # renovate: datasource=npm depName=minimatch
 ARG PATH_SCURRY_VERSION=3.0.0 # renovate: datasource=npm depName=path-scurry
 ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.0 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
@@ -28,6 +32,8 @@ RUN set -eux; \
       "ip-address@${IP_ADDRESS_VERSION}" "undici@${UNDICI_VERSION}" \
       "brace-expansion@${BRACE_EXPANSION_VERSION}" \
       "postcss-selector-parser@${POSTCSS_SELECTOR_PARSER_VERSION}" \
+      "semver@${SEMVER_VERSION}" \
+      "http-cache-semantics@${HTTP_CACHE_SEMANTICS_VERSION}" \
       "tar@${TAR_VERSION}" "glob@${GLOB_VERSION}" \
       "minimatch@${MINIMATCH_VERSION}" "path-scurry@${PATH_SCURRY_VERSION}" \
       "@isaacs/nonrecursive-glob-match@${NONRECURSIVE_GLOB_MATCH_VERSION}"; \
@@ -36,6 +42,8 @@ RUN set -eux; \
       "undici ${UNDICI_VERSION}" \
       "brace-expansion ${BRACE_EXPANSION_VERSION}" \
       "postcss-selector-parser ${POSTCSS_SELECTOR_PARSER_VERSION}" \
+      "semver ${SEMVER_VERSION}" \
+      "http-cache-semantics ${HTTP_CACHE_SEMANTICS_VERSION}" \
       "tar ${TAR_VERSION}" \
       "glob ${GLOB_VERSION}" \
       "minimatch ${MINIMATCH_VERSION}" \
