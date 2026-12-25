@@ -1,7 +1,7 @@
 package:
   name: verity-zookeeper-3.9
   version: "3.9.7"  # renovate: datasource=maven depName=org.apache.zookeeper:zookeeper versioning=maven
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: Apache ZooKeeper distributed coordination service
   copyright:
     - license: Apache-2.0
