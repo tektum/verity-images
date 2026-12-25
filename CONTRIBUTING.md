@@ -292,7 +292,10 @@ Before creating parallel image branches:
   implementation. When both plain and FIPS flavors are supported, they must use
   the same source version and preserve the same user-facing runtime contract.
 
-Do not publish or waive a fixable finding. The gate proves only that the pinned
+Do not publish or waive a fixable finding. The one owner-approved exception is
+the version-pinned `.grype.yaml` ignores for the `tar` 7.5.21 that npm bundles in
+`nodejs` 22 and `node-22-slim`, until npm supports `tar` 8. Any other exception
+needs the owner's decision. The gate proves only that the pinned
 Grype run reported zero findings with an available fix for the candidate digest
 and platforms; it is not a zero-CVE claim.
 
