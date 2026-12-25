@@ -2,7 +2,7 @@ package:
   name: verity-flink-2.1
   # yamllint disable-line rule:line-length
   version: "2.1.3"  # renovate: datasource=maven depName=org.apache.flink:flink-core versioning=regex:^(?<major>2)\.(?<minor>1)\.(?<patch>\d+)$
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: Apache Flink stream and batch processing framework
   copyright:
     - license: Apache-2.0

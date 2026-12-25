@@ -2,7 +2,7 @@ package:
   name: verity-mysql-9.7
   # yamllint disable-line rule:line-length
   version: "9.7.4"  # renovate: datasource=github-tags depName=mysql/mysql-server versioning=regex:^(?<major>9)\.(?<minor>7)\.(?<patch>\d+)$ extractVersion=^mysql-(?<version>.+)$
-  epoch: 0
+  epoch: 1  # rebuild to consume the current Wolfi gosu package built with the fixed Go standard library
   description: MySQL 9.7 LTS server and client built from the upstream release
   copyright:
     - license: GPL-2.0-only
