@@ -1,6 +1,6 @@
 package:
   name: verity-nodejs-22
-  version: "22.23.5"  # renovate: datasource=github-releases depName=nodejs/node
+  version: "22.24.0"  # renovate: datasource=github-releases depName=nodejs/node
   epoch: 0
   description: Node.js 22 built from the official source release, with npm and corepack.
   copyright:
@@ -25,15 +25,19 @@ vars:
   ip-address-version: "10.7.4"  # renovate: datasource=npm depName=ip-address
   undici-version: "6.29.1"  # renovate: datasource=npm depName=undici
   brace-expansion-version: "5.0.12"  # renovate: datasource=npm depName=brace-expansion
-  postcss-selector-parser-version: "7.1.6"  # renovate: datasource=npm depName=postcss-selector-parser
+  postcss-selector-parser-version: "7.1.8"  # renovate: datasource=npm depName=postcss-selector-parser
+  semver-version: "7.8.6"  # renovate: datasource=npm depName=semver
+  http-cache-semantics-version: "4.3.0"  # renovate: datasource=npm depName=http-cache-semantics
   # tar 7.5.22 through 7.5.24 carry GHSA-25mm-r35j-6hgm, fixed only in 8.0.0,
-  # which is outside npm's tar ^7 range; 7.5.21 is the newest unaffected 7.x.
+  # which is outside npm's tar ^7 range; 7.5.21 is the newest 7.x without it.
+  # The advisories 7.5.21 does carry are ignored in .grype.yaml until npm moves
+  # to tar 8, so a tar bump here must update those entries too.
   # yamllint disable-line rule:line-length
   tar-version: "7.5.21"  # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
   # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
   glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.8"  # renovate: datasource=npm depName=minimatch
+  minimatch-version: "11.0.10"  # renovate: datasource=npm depName=minimatch
   path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
   nonrecursive-glob-match-version: "1.1.0"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
@@ -74,7 +78,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://nodejs.org/dist/v${{package.version}}/node-v${{package.version}}.tar.gz
-      expected-sha256: 5ae198a2ec0513ea8b7ef28f71094c9a7931a44e4db17b1734d76fe958e0ff36
+      expected-sha256: 5101757e07cb75fc6daf35acad97d46ec4358c1e04782213f75a2821a0ba809e
 
   # npm registry tarballs, kept as files and unpacked in the install step. The
   # SHA-256 values are of the registry tarballs; the registry also publishes a
@@ -107,7 +111,20 @@ pipeline:
     with:
       # yamllint disable-line rule:line-length
       uri: https://registry.npmjs.org/postcss-selector-parser/-/postcss-selector-parser-${{vars.postcss-selector-parser-version}}.tgz
-      expected-sha256: 48c903f98c5591d8d26f16f389d5cb3435459474c645209a79f6241bf4b657b6
+      expected-sha256: be2f20b744f4324c5b28d83cdc31d1ea3560e9202a14e9e50253d40380d309ff
+      extract: false
+
+  - uses: fetch
+    with:
+      uri: https://registry.npmjs.org/semver/-/semver-${{vars.semver-version}}.tgz
+      expected-sha256: c6584c324e8b1e5d0403c6c16ee2b25dd61567c13f0449a58820350c21cd71bf
+      extract: false
+
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://registry.npmjs.org/http-cache-semantics/-/http-cache-semantics-${{vars.http-cache-semantics-version}}.tgz
+      expected-sha256: d75e1e6a11587954da5e2f0e2b5c4b397a16d28cc2f7bdf64e9027fc2fe593ee
       extract: false
 
   - uses: fetch
@@ -125,7 +142,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 1dc838a033c6105308d3d49c1881f9304b2b6821683dfe4815c37f8e19e7956a
+      expected-sha256: d40cebf4cdc8685dc7d4dad80e9da37e37d40a182d23232a9468062a46304258
       extract: false
 
   - uses: fetch
@@ -185,6 +202,8 @@ pipeline:
         "undici ${{vars.undici-version}}" \
         "brace-expansion ${{vars.brace-expansion-version}}" \
         "postcss-selector-parser ${{vars.postcss-selector-parser-version}}" \
+        "semver ${{vars.semver-version}}" \
+        "http-cache-semantics ${{vars.http-cache-semantics-version}}" \
         "tar ${{vars.tar-version}}" \
         "glob ${{vars.glob-version}}" \
         "minimatch ${{vars.minimatch-version}}" \
