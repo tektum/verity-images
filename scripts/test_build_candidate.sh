@@ -306,3 +306,47 @@ if grep -q -- '--keyring-append [^ ]*/melange.rsa.pub' "$APKO_ARGS_LOG"; then
 fi
 grep -q '^lock ' "$APKO_ARGS_LOG"
 grep -q '^build ' "$APKO_ARGS_LOG"
+
+# Patched track: trivy-library.yaml holds a library back from Copa; without it Copa patches the library.
+mkdir -p "$work/patched-bin" "$work/slim"
+export COPA_LOG="$work/copa.log"
+cat >"$work/patched-bin/docker" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+[[ "$1 ${2:-}" == "buildx imagetools" ]] || exit 0
+jq -n '{manifests: [("amd64", "arm64") | {digest: ("sha256:" + .), platform: {os: "linux", architecture: .}}]}'
+EOF
+# Reports one fixable library, unless the image's own config skips it.
+cat >"$work/patched-bin/trivy" <<'EOF'
+#!/bin/bash
+set -euo pipefail
+output=
+findings='[]'
+[[ "$*" != *"--pkg-types library"* || "$*" == *"--config $CONTEXT/trivy-library.yaml"* ]] \
+  || findings='[{"PkgName": "tar"}]'
+while [[ $# -gt 0 ]]; do
+  [[ "$1" != --output ]] || output=$2
+  shift
+done
+jq -n --argjson findings "$findings" '{Results: [{Vulnerabilities: $findings}]}' >"$output"
+EOF
+cat >"$work/patched-bin/copa" <<'EOF'
+#!/bin/sh
+printf '%s\n' "$*" >>"$COPA_LOG"
+EOF
+cat >"$work/patched-bin/syft" <<'EOF'
+#!/bin/sh
+printf '{}\n' >"${3#spdx-json=}"
+EOF
+chmod +x "$work/patched-bin/"*
+printf 'image: docker.io/library/node:22-slim\ndigest: sha256:index\n' >"$work/slim/source.yaml"
+run_patched() {
+  : >"$COPA_LOG"
+  (cd "$work" && PATH="$work/patched-bin:$PATH" GITHUB_SHA=test CONTEXT="$work/slim" \
+    "$script" "$work/slim" slim plain patched 22)
+}
+run_patched
+[[ $(grep -c -- '--pkg-types library' "$COPA_LOG") -eq 2 ]]
+: >"$work/slim/trivy-library.yaml"
+run_patched
+[[ ! -s "$COPA_LOG" ]]
