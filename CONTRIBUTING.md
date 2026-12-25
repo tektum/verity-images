@@ -403,6 +403,10 @@ Keep external sources in these layouts:
   tag. No Renovate manager reads this file; a new upstream digest is an
   image-local pull request. This file is authoritative for the upstream image
   and published version; do not duplicate either field in `metadata.yaml`.
+  An optional `patched/<name>/trivy-library.yaml` is a Trivy config for the
+  library scan that feeds Copa. Use its `scan.skip-files` to keep a library
+  version that `post-patch.Dockerfile` pins on purpose. It does not affect the
+  image gate, which scans with Grype.
 - A source-built Wolfi image keeps `package.version` with an inline
   `# renovate: datasource=... depName=...` annotation, and exactly one
   `git-checkout` step consumes that version: an HTTPS `repository:`, then a

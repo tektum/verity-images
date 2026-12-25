@@ -118,6 +118,10 @@ digest=$pinned
   > "${output}/source-resolved.json"
 
 repository=${image%:*}
+# An image can hold back a library from the Copa step below, for example a version its
+# post-patch.Dockerfile pins on purpose. The image gate scans with Grype and never reads this.
+library_config=()
+[[ ! -f "${context}/trivy-library.yaml" ]] || library_config=(--config "${context}/trivy-library.yaml")
 index=$(docker buildx imagetools inspect "${repository}@${digest}" --raw)
 for arch in amd64 arm64; do
   upstream="${candidate}-upstream-${arch}"
@@ -164,7 +168,7 @@ EOF
   fi
   ensure_image_history "$patched" "$arch"
   trivy image --image-src docker --scanners vuln --pkg-types library --ignore-unfixed \
-    --format json --output "$library_report" "$patched"
+    "${library_config[@]}" --format json --output "$library_report" "$patched"
   library_updates=$(jq '[.Results[]?.Vulnerabilities[]?] | length' "$library_report")
   if [[ "$library_updates" -ne 0 ]]; then
     library_source="${candidate}-library-${arch}"
