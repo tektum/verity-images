@@ -1,0 +1,5 @@
+# post-patch.Dockerfile pins npm's tar to 7.5.21. Trivy offers 7.5.24 for one of its
+# advisories, and Copa would install it, but 7.5.22 through 7.5.24 carry more of them.
+scan:
+  skip-files:
+    - usr/local/lib/node_modules/npm/node_modules/tar/package.json
