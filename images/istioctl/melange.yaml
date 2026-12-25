@@ -1,6 +1,6 @@
 package:
   name: verity-istioctl
-  version: "1.30.9"  # renovate: datasource=github-releases depName=istio/istio
+  version: "1.31.6"  # renovate: datasource=github-releases depName=istio/istio
   epoch: 0
   description: Istio service mesh configuration command line utility.
   copyright:
@@ -34,7 +34,7 @@ pipeline:
     with:
       repository: https://github.com/istio/istio
       tag: ${{package.version}}
-      expected-commit: c57599b1da59a608da1c602d24a96140e02363b3
+      expected-commit: fa76aa31616dcb42dffe0f461095d33d32422ec3
 
   - uses: go/remediate
     with:
@@ -98,5 +98,5 @@ update:
   enabled: true
   github:
     identifier: istio/istio
-    tag-filter-prefix: "1.30."
+    tag-filter-prefix: "1.31."
     use-tag: true
