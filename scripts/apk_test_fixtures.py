@@ -58,6 +58,16 @@ GOSU_RECIPE_VARS = {
         "expected=14b4a2520611d860785096c0d9a59f6d3a0cfbe6b9421502653e8fa1b62ba6ff\n"
         "expected=9c46abdbfdf93c2ea11b532bf9225d482dcb2b50accaf889a5f78beac4449a57\n"
     ),
+    "1.19-r5": (
+        "vars:\n  go-version: go1.27.5\n  source-commit: 6456aaa0f3c854d199d0f037f068eb97515b7513\n"
+        "  x-sys-version: v0.44.0\n"
+        "  moby-sys-user-version: v0.4.1\n"
+        "expected-sha256: 33d7537d588ea49458b9509bcf4554bdf5ceacc66da71e5caa1058ea3b689c3b\n"
+        "toolchain_sha256=174b28eaedab04ef98bf14ee72d24122d14f66fcde618c76028b61d9f88fff91\n"
+        "toolchain_sha256=6646f0fca41f88090aef3ebbfc2b93a80b33c329f16f8a140302809eea0ebbdb\n"
+        "expected=2acfd30a52f5659686cd2a958d56fe2629b0c910b02673e06e74ea9c9fef2364\n"
+        "expected=3616c21bd25efb8c0a1c5fc7d711dd8702ed5744af199e83a30abcb4f4245b00\n"
+    ),
 }
 
 
