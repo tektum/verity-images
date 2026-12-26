@@ -157,8 +157,14 @@ def gosu_tests() -> None:
         "x86_64": hashlib.sha256(fifth_binary).hexdigest(),
         "aarch64": hashlib.sha256(fifth_arm_binary).hexdigest(),
     }
+    sixth_binary = elf("x86_64") + b"\5" * 64
+    sixth_arm_binary = elf("aarch64") + b"\5" * 64
+    sixth_digests = {
+        "x86_64": hashlib.sha256(sixth_binary).hexdigest(),
+        "aarch64": hashlib.sha256(sixth_arm_binary).hexdigest(),
+    }
     revisions = apk_repository_policy.GOSU_REVISIONS
-    assert set(revisions) == {"1.19-r0", "1.19-r1", "1.19-r2", "1.19-r3", "1.19-r4"}
+    assert set(revisions) == {"1.19-r0", "1.19-r1", "1.19-r2", "1.19-r3", "1.19-r4", "1.19-r5"}
     assert revisions["1.19-r0"][1] == {
         "x86_64": "8db7d29ba324c44235b2407ec826f955a7025da25f2832cdab8e0cbcbcbc6025",
         "aarch64": "420aa319c70e55403461e67ea2f1b50159b7b8c07317567c5c62397f2abdc859",
@@ -179,6 +185,10 @@ def gosu_tests() -> None:
         "x86_64": "14b4a2520611d860785096c0d9a59f6d3a0cfbe6b9421502653e8fa1b62ba6ff",
         "aarch64": "9c46abdbfdf93c2ea11b532bf9225d482dcb2b50accaf889a5f78beac4449a57",
     }
+    assert revisions["1.19-r5"][1] == {
+        "x86_64": "2acfd30a52f5659686cd2a958d56fe2629b0c910b02673e06e74ea9c9fef2364",
+        "aarch64": "3616c21bd25efb8c0a1c5fc7d711dd8702ed5744af199e83a30abcb4f4245b00",
+    }
     # Fixture digests exercise the policy around the immutable production pins.
     with (
         patch.dict(revisions["1.19-r0"][1], old_digests),
@@ -186,6 +196,7 @@ def gosu_tests() -> None:
         patch.dict(revisions["1.19-r2"][1], third_digests),
         patch.dict(revisions["1.19-r3"][1], fourth_digests),
         patch.dict(revisions["1.19-r4"][1], fifth_digests),
+        patch.dict(revisions["1.19-r5"][1], sixth_digests),
     ):
         info = apk_repository_policy.validate_package(apk_archive.package_info(gosu_package(gosu_payload(old_binary)), "x86_64"))
         assert (info.name, info.version, info.epoch, info.architecture) == ("gosu", "1.19-r0", 0, "x86_64")
@@ -306,6 +317,30 @@ def gosu_tests() -> None:
         rejects_package(
             gosu_package(
                 gosu_payload(fourth_binary, "1.19-r4"), version="1.19-r4", recipe_vars=GOSU_RECIPE_VARS["1.19-r4"]
+            )
+        )
+        for architecture, binary in (("x86_64", sixth_binary), ("aarch64", sixth_arm_binary)):
+            current = apk_repository_policy.validate_package(
+                apk_archive.package_info(
+                    gosu_package(
+                        gosu_payload(binary, "1.19-r5"),
+                        architecture,
+                        version="1.19-r5",
+                        recipe_vars=GOSU_RECIPE_VARS["1.19-r5"],
+                    ),
+                    architecture,
+                )
+            )
+            assert (current.version, current.epoch, current.architecture) == ("1.19-r5", 5, architecture)
+        # The r5 recipe must carry the Go 1.27.5 toolchain, and the r4 binary cannot be relabeled as r5.
+        rejects_package(
+            gosu_package(
+                gosu_payload(sixth_binary, "1.19-r5"), version="1.19-r5", recipe_vars=GOSU_RECIPE_VARS["1.19-r4"]
+            )
+        )
+        rejects_package(
+            gosu_package(
+                gosu_payload(fifth_binary, "1.19-r5"), version="1.19-r5", recipe_vars=GOSU_RECIPE_VARS["1.19-r5"]
             )
         )
         rejects_package(gosu_package(gosu_payload(old_arm_binary)))
