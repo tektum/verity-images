@@ -496,6 +496,18 @@ ignore:
       while the EEF CNA range lists 28.5.0.6 to before 29.0 as affected. Scoped to
       the scan-identity package declared by images/erlang (cpe erlang:erlang/otp) at
       28.5.0.11.
+  - vulnerability: CVE-2026-133565
+    package:
+      name: erlang
+      version: 27.3.4.21
+      type: UnknownPackage
+    reason: >-
+      Wrong match: OTP 27.3.4.21 already contains the fix commit
+      5857c1940fe5db0521d8b938acd1813c89c1f0d2 (an ancestor of tag OTP-27.3.4.21),
+      whose plen > INT_MAX - hlen guard is at
+      https://github.com/erlang/otp/blob/OTP-27.3.4.21/erts/emulator/beam/packet_parser.c#L533,
+      while the EEF CNA range lists 27.3.4.17 to before 28.0 as affected. Scoped to
+      the Erlang runtime of patched/rabbitmq-4 at 27.3.4.21.
   - vulnerability: GHSA-343g-5v7x-x325
     package:
       name: tar
