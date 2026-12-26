@@ -386,6 +386,61 @@ for md in (hashlib.blake2b, hashlib.blake2s):
     assert md.MAX_KEY_SIZE and md.PERSON_SIZE and md.SALT_SIZE
 EOF
 
+check "CVE-2026-147483: http.client rejects conflicting Content-Length values" <<'EOF'
+import http.client, io
+
+class Sock:
+    def __init__(self, data):
+        self.data = data
+    def sendall(self, data):
+        pass
+    def makefile(self, *args, **kwargs):
+        return io.BytesIO(self.data)
+    def close(self):
+        pass
+
+def get_response(headers):
+    conn = http.client.HTTPConnection('example.com')
+    conn.sock = Sock(b'HTTP/1.1 200 OK\r\n' + headers + b'\r\nbody\r\n')
+    conn.request('GET', '/')
+    return conn.getresponse()
+
+# A response whose Content-Length values conflict must be refused, whether
+# they are repeated header lines or one comma-separated list.
+for headers in (
+    b'Content-Length: 6\r\nContent-Length: 66\r\n',
+    b'Content-Length: 6\r\nContent-Length:\t\t4\r\n',
+    b'Content-Length: 6, 4\r\n',
+):
+    try:
+        get_response(headers)
+    except http.client.HTTPException as e:
+        assert 'conflicting Content-Length' in str(e), e
+    else:
+        raise AssertionError(f'conflicting Content-Length accepted: {headers!r}')
+
+# Identical repeated values are allowed and frame the body.
+for headers in (
+    b'Content-Length: 6\r\nContent-Length: 6\r\n',
+    b'Content-Length: 6,\t 6\t\r\n',
+):
+    response = get_response(headers)
+    assert response.length == 6, response.length
+    assert response.read() == b'body\r\n'
+    response.close()
+
+# Content-Length is ignored for a chunked response, as before.
+conn = http.client.HTTPConnection('example.com')
+conn.sock = Sock(b'HTTP/1.1 200 OK\r\nTransfer-Encoding: chunked\r\n'
+                 b'Content-Length: 6\r\nContent-Length: 7\r\n\r\n'
+                 b'4\r\nbody\r\n0\r\n\r\n')
+conn.request('GET', '/')
+response = conn.getresponse()
+assert response.length is None, response.length
+assert response.read() == b'body'
+response.close()
+EOF
+
 check "CVE-2026-116566: getaddrinfo rejects an embedded NUL" <<'EOF'
 import socket
 for host, port in ((b'127.0.0.1\x00.attacker.example', 80), ('127.0.0.1', '80\x00x')):
