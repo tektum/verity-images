@@ -121,6 +121,20 @@ ignore:
       images/python/3.11 applies main commit
       8dde46eaa6baf5f027a7234845b20d50b509624e: get_server_certificate
       checks the hostname when ca_certs is used. Scoped to 3.11.18 identity.
+  - vulnerability: CVE-2026-147483
+    package:
+      name: python
+      version: 3.11.18
+      type: UnknownPackage
+    reason: >-
+      NVD lists no fixed 3.11 release (3.16.0a3 only). The images/python/3.11
+      build applies CVE-2026-147483.patch, pending upstream 3.11 backport
+      python/cpython#163473 at immutable head
+      d32fe73bd161a7512e7f1450948b2f0142d5398c (upstream main fix
+      04a2d78c194449a288525b58f071756d183ac625, gh-163335):
+      http.client refuses a response with conflicting Content-Length values.
+      Scoped to the scan-identity package declared by images/python/3.11
+      (cpe python:python) at 3.11.18.
 
   - vulnerability: CVE-2026-115559
     package:
@@ -176,6 +190,20 @@ ignore:
       images/python/3.12 applies main commit
       8dde46eaa6baf5f027a7234845b20d50b509624e: get_server_certificate
       checks the hostname when ca_certs is used. Scoped to 3.12.16 identity.
+  - vulnerability: CVE-2026-147483
+    package:
+      name: python
+      version: 3.12.16
+      type: UnknownPackage
+    reason: >-
+      NVD lists no fixed 3.12 release (3.16.0a3 only). The images/python/3.12
+      build applies CVE-2026-147483.patch, pending upstream 3.12 backport
+      python/cpython#163471 at immutable head
+      1f07d5754a8d33b5ca9026a7449c50ff251159ca (upstream main fix
+      04a2d78c194449a288525b58f071756d183ac625, gh-163335):
+      http.client refuses a response with conflicting Content-Length values.
+      Scoped to the scan-identity package declared by images/python/3.12
+      (cpe python:python) at 3.12.16.
   - vulnerability: CVE-2025-15366
     package:
       name: python
