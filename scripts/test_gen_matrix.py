@@ -187,6 +187,35 @@ def check_source_bump_matrix() -> None:
     ) == ("report-etcd-3.7", "scan-etcd-3.7")
 
 
+def check_publish_targets() -> None:
+    # Each case adds one image next to images/nginx that tries to publish as nginx or elsewhere.
+    for directory, name, version, owner, message in (
+        ("images/kustomize", "nginx", "99", "tektum", "name must be kustomize, not nginx"),
+        ("patched/nginx", "nginx", "99", "tektum", "name nginx already belongs to images/nginx"),
+        ("images/nginx/1.31", "nginx", "1.31", "tektum", "nginx:1.31 is already published by images/nginx"),
+        # images/nginx is the newest stream with `major`, so it also moves `1` and `latest`.
+        ("images/nginx/1", "nginx", "1", "tektum", "nginx:1 is already published by images/nginx"),
+        ("images/nginx/latest", "nginx", "latest", "tektum", "nginx:latest is already published by images/nginx"),
+        ("images/kustomize", "kustomize", "5.8", "other", "owner must be tektum, not other"),
+        ("images/postgres/17", "postgres", "17", "tektum", "name must be postgres-17-trixie, not postgres"),
+        ("images/postgres/17", "postgres-17-trixie", "17", "tektum", None),
+        ("images/nginx/1.30", "nginx", "1.30", "tektum", None),
+    ):
+        with TemporaryDirectory() as temporary_directory:
+            root = Path(temporary_directory)
+            nginx = write_image(root / "images/nginx", name="nginx", versions="1.31")
+            nginx.write_text(nginx.read_text(encoding="utf-8") + 'major: "1"\n', encoding="utf-8")
+            metadata = write_image(root / directory, name=name, versions=version)
+            metadata.write_text(metadata.read_text(encoding="utf-8") + f"owner: {owner}\n", encoding="utf-8")
+            with patch.object(gen_matrix, "ROOT", root):
+                try:
+                    gen_matrix.generate(None)
+                except gen_matrix.MetadataError as error:
+                    assert str(error) == f"{directory}: {message}"
+                else:
+                    assert message is None, f"{directory} was accepted as {owner}/{name}:{version}"
+
+
 def check_major_tag() -> None:
     # `major` opts in to a floating major tag whose value is derived, so it can
     # never point at a different major than the published version.
@@ -715,6 +744,7 @@ def main() -> None:
     check_version_derivation()
     check_source_bump_matrix()
     check_major_tag()
+    check_publish_targets()
     check_flavor_only_melange()
     check_source_built_flag()
     check_published_gap_selection()

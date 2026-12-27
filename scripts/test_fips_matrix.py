@@ -45,7 +45,7 @@ def main() -> None:
             encoding="utf-8",
         )
         (image / "tests" / "test.sh").touch()
-        patched = root / "patched" / "fixture"
+        patched = root / "patched" / "patched-fixture"
         (patched / "tests").mkdir(parents=True)
         (patched / "metadata.yaml").write_text(
             "name: patched-fixture\n"

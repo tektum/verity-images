@@ -51,6 +51,15 @@ APK_REPOSITORY_PATHS: Final = {
     "packages/repository-state.pin.json",
     "packages/repository-state.schema.json",
 }
+IMAGE_OWNER: Final = "tektum"
+# Images published under a name other than their directory. Everything else must match it, so a
+# metadata edit cannot redirect a build to another image's repository and `latest` tag.
+IMAGE_NAME_EXCEPTIONS: Final = {
+    "images/postgres/17": "postgres-17-trixie",
+    "images/postgres/18": "postgres-18-trixie",
+    "patched/emqx-5": "emqx",
+    "patched/rabbitmq-4": "rabbitmq",
+}
 SOURCE_REGISTRIES: Final = frozenset({"docker.io", "registry.k8s.io", "docker.elastic.co", "ghcr.io"})
 COMMON_REQUIRED_FIELDS: Final = {"name", "track", "description", "enabled"}
 WOLFI_REQUIRED_FIELDS: Final = {"upstream", "versions"}
@@ -417,6 +426,38 @@ def image_directories() -> list[Path]:
     return sorted(path.parent for root in ("images", "patched") for path in (ROOT / root).glob("**/metadata.yaml"))
 
 
+def check_publish_targets(catalog: list[tuple[Path, Metadata]], latest: dict[str, str]) -> None:
+    """Bind every GHCR repository to one image directory, and every tag in it to one image."""
+    claims: dict[str, str] = {}
+    targets: dict[tuple[str, str], str] = {}
+    for directory, metadata in catalog:
+        relative = directory.relative_to(ROOT).as_posix()
+        root, image = relative.split("/")[:2]
+        expected = IMAGE_NAME_EXCEPTIONS.get(relative, image)
+        if metadata.name != expected:
+            raise MetadataError(f"{relative}: name must be {expected}, not {metadata.name}")
+        if metadata.owner != IMAGE_OWNER:
+            raise MetadataError(f"{relative}: owner must be {IMAGE_OWNER}, not {metadata.owner}")
+        claim = claims.setdefault(metadata.name, f"{root}/{image}")
+        if claim != f"{root}/{image}":
+            raise MetadataError(f"{relative}: name {metadata.name} already belongs to {claim}")
+        if not metadata.enabled:
+            continue
+        # The tags the publish-image action moves for this image.
+        version = metadata.versions[0]
+        tags = [version]
+        if version == latest[metadata.name]:
+            tags.append("latest")
+            if metadata.major:
+                tags.append(version.split(".")[0])
+        for flavor in metadata.flavors:
+            for base in tags:
+                tag = base if flavor == "plain" else f"{base}-{flavor}"
+                other = targets.setdefault((metadata.name, tag), relative)
+                if other != relative:
+                    raise MetadataError(f"{relative}: {metadata.name}:{tag} is already published by {other}")
+
+
 def uses_apk_repository(directory: Path, flavor: str) -> bool:
     config = directory / ("apko.yaml" if flavor == "plain" else f"{flavor}.apko.yaml")
     if not config.is_file():
@@ -554,6 +595,14 @@ def generate(
     cached = cached_images(catalog_path, max_age)
     published = published_identities(published_catalog)
     catalog = [(directory, parse_metadata(directory / "metadata.yaml")) for directory in image_directories()]
+    latest = {
+        metadata.name: max(
+            (candidate.versions[0] for _, candidate in catalog if candidate.name == metadata.name),
+            key=version_key,
+        )
+        for _, metadata in catalog
+    }
+    check_publish_targets(catalog, latest)
     samples = {
         (metadata.track, flavor): (
             GLOBAL_SAMPLES[(metadata.track, flavor)]
@@ -594,13 +643,6 @@ def generate(
                 default=SCAN_IDENTITY_SAMPLE,
             )
         }
-    latest = {
-        metadata.name: max(
-            (candidate.versions[0] for _, candidate in catalog if candidate.name == metadata.name),
-            key=version_key,
-        )
-        for _, metadata in catalog
-    }
     entries: list[MatrixEntry] = []
     for directory, metadata in catalog:
         relative = directory.relative_to(ROOT).as_posix()

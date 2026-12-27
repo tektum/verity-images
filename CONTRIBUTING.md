@@ -24,6 +24,11 @@ owner: tektum
 enabled: true
 ```
 
+`name` must equal the directory under `images/` or `patched/`, and `owner` must
+be `tektum`. The matrix rejects a name claimed by two directories and a tag
+published by two images. An image that needs another name is listed in
+`IMAGE_NAME_EXCEPTIONS` in `scripts/gen_matrix.py`.
+
 Patched images omit `upstream` and `versions`; the matrix derives both from the
 numeric version prefix in `source.yaml`'s image tag. Tags may have a leading `v`
 or a suffix such as `-slim`, but must begin with a numeric version after the
