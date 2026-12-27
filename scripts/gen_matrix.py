@@ -426,7 +426,7 @@ def image_directories() -> list[Path]:
     return sorted(path.parent for root in ("images", "patched") for path in (ROOT / root).glob("**/metadata.yaml"))
 
 
-def check_publish_targets(catalog: list[tuple[Path, Metadata]]) -> None:
+def check_publish_targets(catalog: list[tuple[Path, Metadata]], latest: dict[str, str]) -> None:
     """Bind every GHCR repository to one image directory, and every tag in it to one image."""
     claims: dict[str, str] = {}
     targets: dict[tuple[str, str], str] = {}
@@ -443,11 +443,19 @@ def check_publish_targets(catalog: list[tuple[Path, Metadata]]) -> None:
             raise MetadataError(f"{relative}: name {metadata.name} already belongs to {claim}")
         if not metadata.enabled:
             continue
+        # The tags the publish-image action moves for this image.
+        version = metadata.versions[0]
+        tags = [version]
+        if version == latest[metadata.name]:
+            tags.append("latest")
+            if metadata.major:
+                tags.append(version.split(".")[0])
         for flavor in metadata.flavors:
-            tag = metadata.versions[0] if flavor == "plain" else f"{metadata.versions[0]}-{flavor}"
-            other = targets.setdefault((metadata.name, tag), relative)
-            if other != relative:
-                raise MetadataError(f"{relative}: {metadata.name}:{tag} is already published by {other}")
+            for base in tags:
+                tag = base if flavor == "plain" else f"{base}-{flavor}"
+                other = targets.setdefault((metadata.name, tag), relative)
+                if other != relative:
+                    raise MetadataError(f"{relative}: {metadata.name}:{tag} is already published by {other}")
 
 
 def uses_apk_repository(directory: Path, flavor: str) -> bool:
@@ -587,7 +595,14 @@ def generate(
     cached = cached_images(catalog_path, max_age)
     published = published_identities(published_catalog)
     catalog = [(directory, parse_metadata(directory / "metadata.yaml")) for directory in image_directories()]
-    check_publish_targets(catalog)
+    latest = {
+        metadata.name: max(
+            (candidate.versions[0] for _, candidate in catalog if candidate.name == metadata.name),
+            key=version_key,
+        )
+        for _, metadata in catalog
+    }
+    check_publish_targets(catalog, latest)
     samples = {
         (metadata.track, flavor): (
             GLOBAL_SAMPLES[(metadata.track, flavor)]
@@ -628,13 +643,6 @@ def generate(
                 default=SCAN_IDENTITY_SAMPLE,
             )
         }
-    latest = {
-        metadata.name: max(
-            (candidate.versions[0] for _, candidate in catalog if candidate.name == metadata.name),
-            key=version_key,
-        )
-        for _, metadata in catalog
-    }
     entries: list[MatrixEntry] = []
     for directory, metadata in catalog:
         relative = directory.relative_to(ROOT).as_posix()

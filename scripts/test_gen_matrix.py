@@ -193,6 +193,9 @@ def check_publish_targets() -> None:
         ("images/kustomize", "nginx", "99", "tektum", "name must be kustomize, not nginx"),
         ("patched/nginx", "nginx", "99", "tektum", "name nginx already belongs to images/nginx"),
         ("images/nginx/1.31", "nginx", "1.31", "tektum", "nginx:1.31 is already published by images/nginx"),
+        # images/nginx is the newest stream with `major`, so it also moves `1` and `latest`.
+        ("images/nginx/1", "nginx", "1", "tektum", "nginx:1 is already published by images/nginx"),
+        ("images/nginx/latest", "nginx", "latest", "tektum", "nginx:latest is already published by images/nginx"),
         ("images/kustomize", "kustomize", "5.8", "other", "owner must be tektum, not other"),
         ("images/postgres/17", "postgres", "17", "tektum", "name must be postgres-17-trixie, not postgres"),
         ("images/postgres/17", "postgres-17-trixie", "17", "tektum", None),
@@ -200,7 +203,8 @@ def check_publish_targets() -> None:
     ):
         with TemporaryDirectory() as temporary_directory:
             root = Path(temporary_directory)
-            write_image(root / "images/nginx", name="nginx", versions="1.31")
+            nginx = write_image(root / "images/nginx", name="nginx", versions="1.31")
+            nginx.write_text(nginx.read_text(encoding="utf-8") + 'major: "1"\n', encoding="utf-8")
             metadata = write_image(root / directory, name=name, versions=version)
             metadata.write_text(metadata.read_text(encoding="utf-8") + f"owner: {owner}\n", encoding="utf-8")
             with patch.object(gen_matrix, "ROOT", root):
