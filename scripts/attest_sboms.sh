@@ -19,10 +19,37 @@ done
 
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
-cosign sign --yes "${target}@${digest}"
 for arch in amd64 arm64; do
-  predicate=$work/$arch.spdx.json
   jq --arg arch "$arch" '.name += "-verity-platform-" + $arch' \
-    "${sboms[$arch]}" > "$predicate"
-  cosign attest --yes --type spdxjson --predicate "$predicate" "${target}@${digest}"
+    "${sboms[$arch]}" > "$work/$arch.spdx.json"
 done
+
+certificate=(
+  --certificate-identity 'https://github.com/tektum/verity-images/.github/workflows/publish.yaml@refs/heads/main'
+  --certificate-oidc-issuer 'https://token.actions.githubusercontent.com'
+  --certificate-github-workflow-sha "$GITHUB_SHA"
+)
+attached() {
+  cosign verify "${certificate[@]}" "${target}@${digest}" >/dev/null &&
+    cosign verify-attestation --type spdxjson "${certificate[@]}" \
+      "${target}@${digest}" > "$work/attestations.json" &&
+    jq --slurp --exit-status '
+      [.[].payload | @base64d | fromjson | .predicate.name] as $names |
+      all("amd64", "arm64"; . as $arch |
+        any($names[]; endswith("-verity-platform-" + $arch)))
+    ' "$work/attestations.json" >/dev/null
+}
+
+# GHCR has no referrers API, so every record is a read-modify-write of one tag.
+# A stale read drops the records written before it while cosign reports success.
+for attempt in 1 2 3; do
+  cosign sign --yes "${target}@${digest}"
+  for arch in amd64 arm64; do
+    cosign attest --yes --type spdxjson --predicate "$work/$arch.spdx.json" "${target}@${digest}"
+  done
+  attached && exit 0
+  printf '::warning title=Attestation lost::%s@%s: attempt %s is incomplete in the registry.\n' \
+    "$target" "$digest" "$attempt"
+  [[ "$attempt" -eq 3 ]] || sleep $((attempt * ${ATTEST_RETRY_SECONDS:-15}))
+done
+exit 1
