@@ -1015,6 +1015,18 @@ def main() -> None:
         in sign_step
     )
 
+    # The provenance and runner attestations rewrite the same registry tag, so
+    # the records are checked again after them and before any release tag moves.
+    recheck_step = between(
+        action,
+        "    - name: Attest runner environment\n",
+        "\n    - name: Promote release tags\n",
+    )
+    assert (
+        'scripts/attest_sboms.sh "$TARGET" "$DIGEST" "$SBOM_DIRECTORY" --check\n'
+        in recheck_step
+    )
+
     # github.event.inputs (not the bare inputs context) is required here:
     # inputs is unavailable in a top-level workflow concurrency expression.
     # Every exact-image dispatch gets its own group so GitHub's one-pending-
