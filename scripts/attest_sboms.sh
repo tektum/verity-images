@@ -42,7 +42,12 @@ attached() {
 }
 
 if [[ "$mode" == --check ]]; then
-  attached && exit 0
+  # A stale read alone must not fail the publish. Do not attach again here: that
+  # write could drop the provenance recorded since.
+  for attempt in 1 2 3; do
+    attached && exit 0
+    [[ "$attempt" -eq 3 ]] || sleep $((attempt * ${ATTEST_RETRY_SECONDS:-15}))
+  done
   printf '::error title=Attestation lost::%s@%s: the signature or a platform SBOM is missing.\n' \
     "$target" "$digest" >&2
   exit 1

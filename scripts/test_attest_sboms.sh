@@ -28,7 +28,10 @@ case $command in
     fi
     ;;
   verify) [[ -e "$REGISTRY/signature" ]] ;;
-  verify-attestation) cat "$REGISTRY/attestations" ;;
+  verify-attestation)
+    if [[ -e "$REGISTRY/stale" ]]; then rm "$REGISTRY/stale"; exit 1; fi
+    cat "$REGISTRY/attestations"
+    ;;
 esac
 printf '\n' >> "$COSIGN_LOG"
 EOF
@@ -63,7 +66,9 @@ fi
 LOSE=amd64 attest
 [[ $(grep -c '^attest ' "$COSIGN_LOG") -eq 4 ]]
 
-# A later write that drops one platform fails the check, which attaches nothing.
+# The check survives one stale read, fails on a dropped platform and attaches nothing.
+check
+touch "$REGISTRY/stale"
 check
 sed -i 1d "$REGISTRY/attestations"
 sed -i 1d "$REGISTRY/attestations"
