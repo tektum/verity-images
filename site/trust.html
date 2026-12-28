@@ -9,8 +9,8 @@
       content="How Verity Images images are gated, signed, and verified: the zero-fixable vulnerability policy, cosign keyless signing, SPDX SBOMs, and SLSA build provenance, with a worked verification example."
     />
     <meta name="color-scheme" content="light dark" />
-    <meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)" />
-    <meta name="theme-color" content="#0e1114" media="(prefers-color-scheme: dark)" />
+    <meta name="theme-color" content="#f6b6ca" media="(prefers-color-scheme: light)" />
+    <meta name="theme-color" content="#5a1230" media="(prefers-color-scheme: dark)" />
     <meta property="og:title" content="Verity Images - Trust and verification" />
     <meta
       property="og:description"
@@ -26,45 +26,53 @@
         if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
       } catch {}
     </script>
+    <link rel="preload" href="fonts/gabarito-latin.woff2" as="font" type="font/woff2" crossorigin />
     <link rel="stylesheet" href="styles.css" />
     <script src="theme.js" defer></script>
   </head>
-  <body>
+  <body class="trust">
     <a class="skip-link" href="#trust-content">Skip to content</a>
-    <div class="sheet">
-      <header class="box bar">
-        <a class="brand" href="./" aria-label="Verity Images home">VERITY<span>/</span>IMAGES</a>
-        <nav class="nav" aria-label="Primary navigation">
-          <ul>
-            <li><a href="./">Catalog</a></li>
-            <li><a href="trust.html" aria-current="page">Trust</a></li>
-            <li><a href="catalog.json">Raw JSON</a></li>
-            <li><a href="catalog.schema.json">Schema</a></li>
-            <li><a href="https://github.com/tektum/verity-images">GitHub</a></li>
-          </ul>
-          <button id="theme-toggle" class="theme-toggle" type="button" aria-live="polite">Theme: Auto</button>
-        </nav>
-      </header>
+    <header class="site-header">
+      <a class="brand" href="./">Verity Images</a>
+      <nav aria-label="Primary navigation">
+        <a href="./">Catalog</a>
+        <a href="trust.html" aria-current="page">Trust</a>
+        <a href="https://github.com/tektum/verity-images">GitHub</a>
+        <button id="theme-toggle" type="button" aria-live="polite">Theme: Auto</button>
+      </nav>
+    </header>
 
-      <main>
-        <section id="trust-content" class="box page-intro" aria-labelledby="trust-title" tabindex="-1">
-          <p class="partline">TRUST AND VERIFICATION</p>
-          <h1 id="trust-title" class="thesis">How to verify a Verity image</h1>
-          <p class="lead">
-            This page is for the person who has to decide whether to trust an image pulled from
-            <code>verity.supply</code>. It describes what the publication gate actually checks, how
+    <main>
+      <div class="hero">
+        <h1>How to verify a Verity image</h1>
+        <p>This page is for the person who has to decide whether to trust an image pulled from <code>verity.supply</code>.</p>
+        <svg class="mark" viewBox="0 0 48 48" aria-hidden="true"><path d="M5 19 19 40 43 7" fill="none" stroke="currentColor" stroke-width="10.5" /></svg>
+      </div>
+
+      <div class="page article">
+        <nav class="contents" aria-label="On this page">
+          <ul>
+              <li><a href="#gate-title">What 0 fixable means</a></li>
+              <li><a href="#signing-title">Signatures</a></li>
+              <li><a href="#sbom-title">SBOMs and FIPS flavors</a></li>
+              <li><a href="#provenance-title">Build provenance</a></li>
+              <li><a href="#worked-title">Verify an image</a></li>
+              <li><a href="#raw-data-title">Raw data</a></li>
+          </ul>
+        </nav>
+        <article id="trust-content" tabindex="-1">
+          <section aria-label="About this page">
+            <p>It describes what the publication gate actually checks, how
             images are signed, how the SBOM and build provenance are produced, and gives runnable
             commands to verify all three yourself. Every claim below comes from
             <code>docs/POLICY.md</code>, <code>docs/COMPLIANCE_AUDIT.md</code>, and
             <code>docs/catalog.schema.json</code> in this repository. Where this page and the raw
             data disagree, trust the raw data at <a href="catalog.json">catalog.json</a>.
-          </p>
-        </section>
-
-        <section class="box" aria-labelledby="gate-title">
-          <h2 id="gate-title" class="sec-h"><span class="num">1.0</span> Zero fixable findings, not zero findings</h2>
-          <div class="prose">
-            <p class="sub">The number on a catalog row and the pass/fail decision are two different things.</p>
+            </p>
+          </section>
+          <section aria-labelledby="gate-title">
+            <h2 id="gate-title">Zero fixable findings, not zero findings</h2>
+            <p class="summary">The findings listed for an image and the pass/fail decision are two different things.</p>
             <p>
               Grype scans every build candidate before it is pushed to a registry and records every
               known candidate vulnerability it finds, at any severity, on any track. Unfixed findings
@@ -77,11 +85,10 @@
               an exception to the gate.
             </p>
             <p>
-              That is why a catalog row can legitimately pass the gate while its image still carries
-              known findings. Every row leads with <code>0 FIXABLE</code>, the gate result. Expanding
-              the row reveals the <code>KNOWN UNFIXABLE</code> breakdown by severity, such as
-              <code>HIGH 6</code>, or <code>0 FINDINGS</code> when the recorded scan contains no
-              findings of any kind. Every published image satisfies the same rule: zero reported
+              That is why an image can legitimately pass the gate while it still carries known findings.
+              Selecting an image in the catalog shows its policy result, <code>0 fixable at publish time</code>,
+              and its <code>Known unfixable</code> breakdown by severity, such as <code>6 high</code>, or
+              <code>None known</code> when the recorded scan contains no findings of any kind. Every published image satisfies the same rule: zero reported
               findings have an available fix. A nonzero count does not fail this publication gate; it
               means vulnerabilities were detected but none were fixable at scan time, so none blocked
               the release. The image is not free of known vulnerabilities.
@@ -99,13 +106,10 @@
               statement about the scan performed at publish time, not a live, continuously reevaluated
               guarantee.
             </p>
-          </div>
-        </section>
-
-        <section class="box" aria-labelledby="signing-title">
-          <h2 id="signing-title" class="sec-h"><span class="num">2.0</span> Keyless cosign signatures</h2>
-          <div class="prose">
-            <p class="sub">Every image index is signed by digest. There is no long-lived private key to steal.</p>
+          </section>
+          <section aria-labelledby="signing-title">
+            <h2 id="signing-title">Keyless cosign signatures</h2>
+            <p class="summary">Every image index is signed by digest. There is no long-lived private key to steal.</p>
             <p>
               Signing uses cosign's keyless flow: the build workflow authenticates to Fulcio with
               GitHub's short-lived OIDC identity and signs with a certificate that expires almost
@@ -114,19 +118,19 @@
               signing secret. Verification checks the certificate's identity and issuer instead of a
               public key.
             </p>
-            <h3 id="signing-evidence-title">2.1 Expected certificate</h3>
-            <table class="spec" aria-labelledby="signing-evidence-title">
+            <h3 id="signing-evidence-title">Expected certificate</h3>
+            <table class="evidence" aria-labelledby="signing-evidence-title">
               <tbody>
                 <tr>
-                  <th scope="row">CERTIFICATE IDENTITY</th>
+                  <th scope="row">Certificate identity</th>
                   <td><code>https://github.com/tektum/verity-images/.github/workflows/publish.yaml@refs/heads/main</code> for digests published through the reusable workflow; earlier digests carry <code>build.yaml@refs/heads/main</code>. One regexp accepts both: <code>^https://github\.com/tektum/verity-images/\.github/workflows/(build|publish)\.yaml@refs/heads/main$</code></td>
                 </tr>
                 <tr>
-                  <th scope="row">CERTIFICATE OIDC ISSUER</th>
+                  <th scope="row">Certificate OIDC issuer</th>
                   <td><code>https://token.actions.githubusercontent.com</code></td>
                 </tr>
                 <tr>
-                  <th scope="row">MINIMUM COSIGN VERSION</th>
+                  <th scope="row">Minimum cosign version</th>
                   <td><code>3.0.6</code></td>
                 </tr>
               </tbody>
@@ -136,13 +140,10 @@
               signatures and attestations because of an OCI storage-format difference, not because the
               artifacts are missing.
             </p>
-          </div>
-        </section>
-
-        <section class="box" aria-labelledby="sbom-title">
-          <h2 id="sbom-title" class="sec-h"><span class="num">3.0</span> SPDX JSON, one per platform</h2>
-          <div class="prose">
-            <p class="sub">Every published digest carries a software bill of materials in a single format.</p>
+          </section>
+          <section aria-labelledby="sbom-title">
+            <h2 id="sbom-title">SPDX JSON, one per platform</h2>
+            <p class="summary">Every published digest carries a software bill of materials in a single format.</p>
             <p>
               SPDX JSON is the only SBOM format the catalog produces; there is no CycloneDX
               equivalent. Wolfi images use apko's native SPDX output. Patched images use Syft, run
@@ -165,13 +166,10 @@
               Caddy and Traefik FIPS flavors use Go FIPS mode (<code>GOFIPS140</code>) without the
               OpenSSL provider; Go toolchain FIPS flavors enable both.
             </p>
-          </div>
-        </section>
-
-        <section class="box" aria-labelledby="provenance-title">
-          <h2 id="provenance-title" class="sec-h"><span class="num">4.0</span> SLSA build provenance for every digest, Build L3 through publish.yaml</h2>
-          <div class="prose">
-            <p class="sub">Provenance ties a published digest back to the workflow run that built it.</p>
+          </section>
+          <section aria-labelledby="provenance-title">
+            <h2 id="provenance-title">SLSA build provenance for every digest, Build L3 through publish.yaml</h2>
+            <p class="summary">Provenance ties a published digest back to the workflow run that built it.</p>
             <p>
               Every pushed digest receives SLSA build provenance from
               <code>actions/attest-build-provenance</code> plus a GitHub artifact attestation. Digests
@@ -186,38 +184,35 @@
               package updates require a pull request that changes the pin, recipe, or lock, so the
               inputs behind a given provenance statement were reviewed before the build ran.
             </p>
-          </div>
-        </section>
-
-        <section class="box" aria-labelledby="worked-title">
-          <h2 id="worked-title" class="sec-h"><span class="num">5.0</span> Verify an image in three commands</h2>
-          <div class="prose">
-            <p class="sub">Substitute the digest from the catalog row you actually pulled.</p>
+          </section>
+          <section aria-labelledby="worked-title">
+            <h2 id="worked-title">Verify an image in three commands</h2>
+            <p class="summary">Substitute the digest of the image you actually pulled.</p>
             <p>
-              Every row in the catalog exposes the exact commands for its own digest, already filled in
-              with that row's registry reference. The example below uses <code>caddy</code>, one of the
+              Every image in the catalog has the exact commands for its own digest, already filled in
+              with its registry reference. The example below uses <code>caddy</code>, one of the
               images in the Wolfi track, pulled from <code>verity.supply</code> instead of a mutable tag.
               Digests published before the reusable workflow carry <code>build.yaml</code> provenance;
               verify those without <code>--signer-workflow</code>:
             </p>
-            <div class="commands">
-              <div class="verify-row">
-                <span>PULL</span>
-                <code>docker pull verity.supply/caddy@sha256:DIGEST</code>
+            <dl class="commands">
+              <div>
+                <dt>Pull</dt>
+                <dd><code>docker pull verity.supply/caddy@sha256:DIGEST</code></dd>
               </div>
-              <div class="verify-row">
-                <span>SIGNATURE</span>
-                <code>cosign verify --certificate-identity-regexp '^https://github\.com/tektum/verity-images/\.github/workflows/(build|publish)\.yaml@refs/heads/main$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' verity.supply/caddy@sha256:DIGEST</code>
+              <div>
+                <dt>Signature</dt>
+                <dd><code>cosign verify --certificate-identity-regexp '^https://github\.com/tektum/verity-images/\.github/workflows/(build|publish)\.yaml@refs/heads/main$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' verity.supply/caddy@sha256:DIGEST</code></dd>
               </div>
-              <div class="verify-row">
-                <span>SBOM</span>
-                <code>cosign verify-attestation --type spdxjson --certificate-identity-regexp '^https://github\.com/tektum/verity-images/\.github/workflows/(build|publish)\.yaml@refs/heads/main$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' verity.supply/caddy@sha256:DIGEST</code>
+              <div>
+                <dt>SBOM</dt>
+                <dd><code>cosign verify-attestation --type spdxjson --certificate-identity-regexp '^https://github\.com/tektum/verity-images/\.github/workflows/(build|publish)\.yaml@refs/heads/main$' --certificate-oidc-issuer 'https://token.actions.githubusercontent.com' verity.supply/caddy@sha256:DIGEST</code></dd>
               </div>
-              <div class="verify-row">
-                <span>PROVENANCE</span>
-                <code>gh attestation verify oci://ghcr.io/tektum/caddy@sha256:DIGEST --repo tektum/verity-images --signer-workflow tektum/verity-images/.github/workflows/publish.yaml</code>
+              <div>
+                <dt>Provenance</dt>
+                <dd><code>gh attestation verify oci://ghcr.io/tektum/caddy@sha256:DIGEST --repo tektum/verity-images --signer-workflow tektum/verity-images/.github/workflows/publish.yaml</code></dd>
               </div>
-            </div>
+            </dl>
             <p>
               The signature command fails closed if the certificate identity or issuer does not match,
               so a signature produced by any workflow other than <code>build.yaml</code> or
@@ -225,14 +220,11 @@
               accepted. Pin the digest, not the tag: tags such as <code>:latest</code> or
               <code>:&lt;version&gt;</code> are mutable discovery aids and can move.
             </p>
-          </div>
-        </section>
-
-        <section class="box" aria-labelledby="raw-data-title">
-          <h2 id="raw-data-title" class="sec-h"><span class="num">6.0</span> Where the raw data lives</h2>
-          <div class="prose">
-            <p class="sub">The catalog UI is a rendering of these two files. Nothing on this site is authoritative on its own.</p>
-            <table class="spec">
+          </section>
+          <section aria-labelledby="raw-data-title">
+            <h2 id="raw-data-title">Where the raw data lives</h2>
+            <p class="summary">The catalog UI is a rendering of these two files. Nothing on this site is authoritative on its own.</p>
+            <table class="evidence">
               <tbody>
                 <tr>
                   <th scope="row"><a href="catalog.json">catalog.json</a></th>
@@ -255,17 +247,16 @@
               <code>verification.provenance</code> commands, generated directly from that image's
               registry reference rather than typed by hand.
             </p>
-          </div>
-        </section>
-      </main>
+          </section>
+        </article>
+      </div>
+    </main>
 
-      <footer class="box docfoot">
-        <span class="fno">DOC</span>
-        <div>
-          <p>The Verity Images pipeline and image definitions are Apache-2.0. Image contents keep their upstream licenses.</p>
-          <p class="quiet">Verity is part of Tektum.</p>
-        </div>
-      </footer>
-    </div>
+    <footer class="site-footer">
+      <p>Digests never change; tags move. Pin by sha256.</p>
+      <p>The pipeline and image definitions are Apache-2.0. Image contents keep their upstream licenses.</p>
+      <p><a href="catalog.json">Raw JSON</a> <a href="catalog.schema.json">Schema</a></p>
+      <p>Verity is part of Tektum.</p>
+    </footer>
   </body>
 </html>

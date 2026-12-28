@@ -1,38 +1,52 @@
-const grid = document.querySelector("#catalog-list");
-const status = document.querySelector("#result-status");
-const emptyState = document.querySelector("#empty-state");
-const errorState = document.querySelector("#error-state");
-const search = document.querySelector("#catalog-search");
-const sort = document.querySelector("#catalog-sort");
-const filterButtons = [...document.querySelectorAll("[data-track]")];
-const template = document.querySelector("#image-row-template");
-const variantTemplate = document.querySelector("#image-variant-template");
+const $ = (selector) => document.querySelector(selector);
+const panel = $("#panel");
+const search = $("#catalog-search");
+const category = $("#catalog-category");
+const track = $("#catalog-track");
+const sort = $("#catalog-sort");
+const status = $("#result-status");
+const toast = $("#toast");
 
 // Images publish through the verity.supply proxy, which mirrors the build
 // registry digest for digest.
 const BUILD_REGISTRY = /ghcr\.io\/tektum\//g;
 const PUBLIC_REGISTRY = "verity.supply/";
+const UNCATEGORIZED = "Uncategorized";
+const SEVERITY_ORDER = ["critical", "high", "medium", "low", "negligible", "unknown"];
+const COMMANDS = { Pull: null, Signature: "signature", SBOM: "sbom", Provenance: "provenance" };
+const COPY_ICON =
+  '<svg width="17" height="17" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><rect x="5.5" y="5.5" width="8" height="8" rx="1.5"/><path d="M10.5 3V2.5h-8v8H3"/></svg>';
 
-// Build-date tags look like "0-20260807" (YYYYMMDD suffix).
-const DATE_TAG = /-(\d{8})$/;
-
-let images = [];
 let groups = [];
-let activeTrack = "all";
-// Tracks the slug of the currently expanded row so it survives re-renders
-// and round-trips through the URL. Empty string means nothing is open.
-let openSlug = "";
-// Only the initial load should scroll to a restored row; typing/filtering
-// re-renders should not yank the viewport around.
-let firstRender = true;
+let shown = [];
+let selected = null;
+let variant = null;
+let command = "Pull";
+// True once the visitor picks an image, so only a deliberate choice reaches the URL.
+let picked = false;
+let toastTimer;
 
-function published(value) {
-  return value.replace(BUILD_REGISTRY, PUBLIC_REGISTRY);
+function el(tag, className, text) {
+  const element = document.createElement(tag);
+  if (className) element.className = className;
+  if (text !== undefined) element.textContent = text;
+  return element;
 }
 
-function shortDigest(digest) {
-  return `${digest.slice(0, 14)}...`;
+function button(className, text) {
+  const element = el("button", className, text);
+  element.type = "button";
+  return element;
 }
+
+const published = (value) => value.replace(BUILD_REGISTRY, PUBLIC_REGISTRY);
+const pullCommand = (image) => `docker pull ${published(image.reference)}`;
+const isFips = (image) => /-fips$/i.test(image.version);
+// Suffixed builds such as 4.0-dev or 25-jre.
+const isFlavor = (image) => /-[a-z]/i.test(image.version);
+const queryWords = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
+const hasWords = (text, words) => words.every((word) => text.includes(word));
+const categoryOf = (group) => group.headline.category ?? UNCATEGORIZED;
 
 // Catalog links are schema-constrained to GitHub; refuse anything else so a
 // malformed catalog cannot inject a javascript: or off-site href.
@@ -40,428 +54,344 @@ function githubUrl(value) {
   return typeof value === "string" && value.startsWith("https://github.com/tektum/verity-images/") ? value : null;
 }
 
-function setText(selector, value) {
-  const element = document.querySelector(selector);
-  if (element) element.textContent = String(value);
+function knownUnfixable(image) {
+  const counts = image.scan.final ?? image.scan.all ?? {};
+  const present = SEVERITY_ORDER.filter((severity) => Number(counts[severity]) > 0);
+  return present.map((severity) => `${counts[severity]} ${severity}`).join(", ") || "None known";
 }
 
-// Most severe first. The catalog also emits "negligible", which the design
-// system's ramp does not name; it sits below low and above unknown here.
-const SEVERITY_ORDER = ["critical", "high", "medium", "low", "negligible", "unknown"];
-
-function severityCounts(image) {
-  return image.scan.final ?? image.scan.all ?? {};
+function rebuilt(image) {
+  const date = new Date(image.validatedAt);
+  return Number.isNaN(date.getTime()) ? "Not recorded" : date.toISOString().slice(0, 10);
 }
 
-function observedFindings(image) {
-  return Object.values(severityCounts(image)).reduce((total, count) => total + Number(count), 0);
-}
-
-// Ranked severities actually present, so a row can lead with its worst.
-function presentSeverities(image) {
-  const counts = severityCounts(image);
-  return SEVERITY_ORDER.filter((severity) => Number(counts[severity]) > 0).map((severity) => ({
-    severity,
-    count: Number(counts[severity]),
-  }));
-}
-
-function severityBadge(severity, count, label) {
-  const badge = document.createElement("span");
-  badge.className = "sev-badge";
-  badge.dataset.severity = severity;
-  const text = document.createElement("span");
-  text.textContent = label ?? severity.toUpperCase();
-  badge.append(text);
-  if (count !== undefined) {
-    const value = document.createElement("span");
-    value.className = "sev-count";
-    value.textContent = String(count);
-    badge.append(value);
-  }
-  return badge;
-}
-
-// Every published image passes the zero-fixable policy. Keep that actionable
-// status primary; the full unfixable severity breakdown stays in the detail.
-function fillFindings(element, image) {
-  element.replaceChildren(severityBadge("none", undefined, "0 FIXABLE"));
-  const present = presentSeverities(image);
-  if (present.length === 0) {
-    element.title = "No known vulnerabilities";
-    return;
-  }
-  const total = observedFindings(image);
-  element.title = `Policy passed: 0 fixable vulnerabilities; ${total} known ${total === 1 ? "finding" : "findings"} without an available fix`;
-}
-
-function fillSeverityBreakdown(container, image) {
-  const present = presentSeverities(image);
-  container.replaceChildren();
-  if (present.length === 0) {
-    container.append(severityBadge("none", undefined, "0 FINDINGS"));
-    return;
-  }
-  for (const { severity, count } of present) {
-    container.append(severityBadge(severity, count));
-  }
-}
-
-// Heuristic: FIPS builds are only distinguishable today by a "-fips" suffix
-// on the version string. Should become a real catalog field later.
-function isFipsVariant(version) {
-  return /-fips$/i.test(version);
-}
-
-function tagBuildDate(tag) {
-  const match = DATE_TAG.exec(tag);
-  if (!match) return null;
-  const [, stamp] = match;
-  const date = new Date(
-    Date.UTC(Number(stamp.slice(0, 4)), Number(stamp.slice(4, 6)) - 1, Number(stamp.slice(6, 8))),
-  );
-  return Number.isNaN(date.getTime()) ? null : date;
-}
-
-// validatedAt is stamped when the publish job records the digest. Images that
-// declare a major version get no dated tag, so the tag date is only a fallback.
-function buildDate(image) {
-  const validated = new Date(image.validatedAt);
-  if (!Number.isNaN(validated.getTime())) return validated;
-  let latest = null;
-  for (const tag of image.tags) {
-    const date = tagBuildDate(tag);
-    if (date && (!latest || date > latest)) latest = date;
-  }
-  return latest;
-}
-
-function groupBuildDate(group) {
-  let latest = null;
-  for (const variant of group.variants) {
-    const date = buildDate(variant);
-    if (date && (!latest || date > latest)) latest = date;
-  }
-  return latest;
-}
-
-function relativeAge(date) {
-  const days = Math.floor((Date.now() - date.getTime()) / 86400000);
-  if (days <= 0) return "TODAY";
-  if (days < 7) return `${days}D AGO`;
-  const weeks = Math.floor(days / 7);
-  if (weeks < 5) return `${weeks}W AGO`;
-  const months = Math.floor(days / 30);
-  if (months < 12) return `${months}MO AGO`;
-  return `${Math.floor(days / 365)}Y AGO`;
-}
-
-function fillFreshness(element, date) {
-  element.textContent = date ? relativeAge(date) : "NO DATE";
-  if (date) {
-    element.dateTime = date.toISOString();
-    element.title = date.toISOString().slice(0, 10);
-  } else {
-    element.removeAttribute("datetime");
-    element.title = "No publish time was recorded for this image";
-  }
-}
-
-function slugify(value) {
-  return value
+// Stable id for one catalog record; a name can have several versions.
+function imageSlug(image) {
+  const version = image.version
     .toLowerCase()
     .replace(/[^a-z0-9.-]+/g, "-")
     .replace(/-{2,}/g, "-")
     .replace(/^-|-$/g, "");
-}
-
-// The stable, filter-proof id for a single catalog record. Name alone is not
-// unique once a name has multiple published variants.
-function imageSlug(image) {
-  return `${image.name}-${slugify(image.version)}`;
-}
-
-function searchableText(image) {
-  return [image.name, image.version, image.description, image.track, ...image.tags]
-    .join(" ")
-    .toLowerCase();
+  return `${image.name}-${version}`;
 }
 
 function compareVersionDesc(left, right) {
   return right.version.localeCompare(left.version, undefined, { numeric: true });
 }
 
-function groupImages(list) {
+// The newest plain build headlines a group; other flavors follow it, FIPS last.
+function groupImages(images) {
   const byName = new Map();
-  for (const image of list) {
+  for (const image of images) {
     if (!byName.has(image.name)) byName.set(image.name, []);
     byName.get(image.name).push(image);
   }
-  return [...byName.values()].map((variants) => {
-    const sorted = variants.slice().sort(compareVersionDesc);
-    // The plain build is the one most people want, so a "-fips" variant should
-    // not headline a group just because its version string sorts highest.
-    const headline = sorted.find((image) => !isFipsVariant(image.version)) ?? sorted[0];
-    return { name: sorted[0].name, variants: sorted, headline };
+  return [...byName].map(([name, variants]) => {
+    variants.sort(
+      (left, right) =>
+        isFips(left) - isFips(right) || isFlavor(left) - isFlavor(right) || compareVersionDesc(left, right),
+    );
+    const text = variants.flatMap((image) => [image.name, image.version, image.description, image.track, ...image.tags]);
+    const group = {
+      name,
+      variants,
+      headline: variants[0],
+      logo: Object.hasOwn(LOGOS, name) ? LOGOS[name] : null,
+      text: text.join(" ").toLowerCase(),
+      latest: variants.map((image) => image.validatedAt ?? "").sort().at(-1),
+    };
+    group.element = group.logo ? buildTile(group) : buildRow(group);
+    return group;
   });
 }
 
-function verificationRow(label, command) {
-  const row = document.createElement("div");
-  const name = document.createElement("span");
-  const code = document.createElement("code");
-  row.className = "verify-row";
-  name.textContent = label;
-  code.textContent = command;
-  row.append(name, code);
+function selectButton(group) {
+  const element = button("select");
+  element.addEventListener("click", (event) => {
+    choose(group);
+    // Keyboard activation (detail 0) moves on to the panel; Escape returns.
+    if (event.detail === 0) panel.querySelector("h2").focus({ preventScroll: true });
+  });
+  return element;
+}
+
+function copyButton(group) {
+  const element = button("copy");
+  element.innerHTML = COPY_ICON;
+  element.title = "Copy pull command";
+  element.setAttribute("aria-label", `Copy pull command for ${group.name}`);
+  element.addEventListener("click", () => {
+    choose(group, group.headline);
+    copy(pullCommand(group.headline), group.headline);
+  });
+  return element;
+}
+
+function buildTile(group) {
+  const tile = el("li", "tile");
+  const select = selectButton(group);
+  const logo = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+  const path = document.createElementNS("http://www.w3.org/2000/svg", "path");
+  logo.setAttribute("viewBox", "0 0 24 24");
+  logo.setAttribute("aria-hidden", "true");
+  path.setAttribute("d", group.logo);
+  logo.append(path);
+  const label = el("span");
+  label.append(el("b", "", group.name), " ", el("small", "", group.headline.version));
+  select.append(logo, label);
+  tile.append(select, copyButton(group));
+  return tile;
+}
+
+function buildRow(group) {
+  const row = el("tr");
+  const name = el("th");
+  name.scope = "row";
+  const select = selectButton(group);
+  select.textContent = group.name;
+  name.append(select);
+  const action = el("td", "action");
+  action.append(copyButton(group));
+  row.append(
+    name,
+    el("td", "version", group.headline.version),
+    el("td", "category", categoryOf(group)),
+    el("td", "findings", knownUnfixable(group.headline)),
+    el("td", "rebuilt", rebuilt(group.headline)),
+    action,
+  );
   return row;
 }
 
-// Fills the description/tags/pull-command/verification block shared by a
-// standalone row and each variant inside a grouped row.
-function fillDescription(container, image) {
-  container.querySelector(".description").textContent = image.description;
-  fillSeverityBreakdown(container.querySelector(".severity-breakdown"), image);
+// The build a search asked for: a match on version or tag beats one in the shared description.
+function matchingBuild(group) {
+  const words = queryWords();
+  const builds = group.variants.filter((image) => track.value === "all" || image.track === track.value);
+  const named = (image) => hasWords([image.name, image.version, ...image.tags].join(" ").toLowerCase(), words);
+  return builds.find(named) ?? builds[0] ?? group.headline;
+}
 
+function show(group, image = group && matchingBuild(group)) {
+  hideToast();
+  selected?.element.classList.remove("selected");
+  selected?.element.querySelector(".select").removeAttribute("aria-current");
+  selected = group ?? null;
+  variant = image ?? null;
+  command = "Pull";
+  selected?.element.classList.add("selected");
+  selected?.element.querySelector(".select").setAttribute("aria-current", "true");
+  renderPanel();
+}
+
+function choose(group, image) {
+  picked = true;
+  show(group, image);
+  sync();
+}
+
+function choiceGroup(label, items, current, onPick) {
+  const group = el("div", "choices");
+  group.setAttribute("role", "group");
+  group.setAttribute("aria-label", label);
+  items.forEach((item, index) => {
+    const choice = button("pill", item);
+    choice.setAttribute("aria-pressed", String(item === current));
+    choice.addEventListener("click", () => {
+      onPick(index);
+      renderPanel();
+      panel.querySelectorAll(`[aria-label="${label}"] button`)[index].focus();
+    });
+    group.append(choice);
+  });
+  return group;
+}
+
+function facts(entries) {
+  const list = el("dl");
+  for (const [term, value] of entries) {
+    const description = el("dd");
+    description.append(value);
+    list.append(el("dt", "", term), description);
+  }
+  return list;
+}
+
+function buildDetails(image) {
+  const details = el("details", "more");
+  details.append(el("summary", "", "Tags and build record"));
+  const tags = el("div", "choices");
   const repository = published(image.registry);
-  const tags = container.querySelector(".tags");
   for (const tag of image.tags.slice(0, 5)) {
-    const badge = document.createElement("button");
-    badge.type = "button";
-    badge.className = "tag-button";
-    badge.textContent = tag;
-    badge.dataset.copy = `docker pull ${repository}:${tag}`;
-    badge.title = `Copy docker pull ${repository}:${tag}`;
-    tags.append(badge);
+    const chip = button("pill", tag);
+    chip.title = `Copy docker pull ${repository}:${tag}`;
+    chip.setAttribute("aria-label", `Copy pull command for tag ${tag}`);
+    chip.addEventListener("click", () => copy(`docker pull ${repository}:${tag}`, image, `tag ${tag}`));
+    tags.append(chip);
   }
-
-  container.querySelector(".pull-command").textContent = `docker pull ${published(image.reference)}`;
-
-  const commands = container.querySelector(".verification-commands");
-  for (const [label, command] of Object.entries(image.verification)) {
-    commands.append(verificationRow(label.toUpperCase(), published(command)));
-  }
-
-  container.querySelector(".trace-source").textContent =
-    `tektum/verity-images @ ${image.sourceCommit ? image.sourceCommit.slice(0, 12) : "source commit not recorded"}`;
   // Digests published through the reusable workflow carry a --signer-workflow provenance command.
-  if (image.verification.provenance?.includes("--signer-workflow")) {
-    container.querySelector(".trace-builder").textContent = ".github/workflows/publish.yaml (reusable, called by build.yaml)";
-    container.querySelector(".trace-attest").textContent = "SPDX SBOM + SLSA Build L3 provenance";
-  }
+  const reusable = image.verification.provenance?.includes("--signer-workflow");
+  const entries = [
+    ["Source", image.sourceCommit ? `main @ ${image.sourceCommit.slice(0, 12)}` : "Commit not recorded"],
+    ["Workflow", reusable ? "publish.yaml, called by build.yaml" : "build.yaml"],
+    ["Provenance", reusable ? "SLSA Build L3" : "SLSA build provenance"],
+    ["Track", image.track === "wolfi" ? "Wolfi" : "Patched"],
+  ];
   const run = githubUrl(image.runUrl);
-  const runLink = container.querySelector(".trace-run");
   if (run) {
-    runLink.href = run;
-    runLink.textContent = `run ${image.runId ?? run.split("/").pop()}`;
-    runLink.hidden = false;
+    const link = el("a", "", `Run ${image.runId ?? run.split("/").pop()}`);
+    link.href = run;
+    entries.push(["Build log", link]);
   }
-  container.querySelector(".trace-publish").textContent = published(image.reference);
+  details.append(tags, facts(entries));
+  return details;
 }
 
-function fillVariantHeading(container, image) {
-  container.querySelector(".variant-version").textContent = image.version;
-  container.querySelector(".fips-marker").hidden = !isFipsVariant(image.version);
-  container.querySelector(".variant-digest").textContent = shortDigest(image.digest);
-  fillFindings(container.querySelector(".variant-findings"), image);
-  fillFreshness(container.querySelector(".variant-built"), buildDate(image));
-}
-
-function buildDetailBlock(image, { heading }) {
-  const block = variantTemplate.content.firstElementChild.cloneNode(true);
-  if (heading) {
-    fillVariantHeading(block, image);
-  } else {
-    block.querySelector(".variant-heading").remove();
-  }
-  fillDescription(block, image);
-  block.dataset.slug = imageSlug(image);
-  return block;
-}
-
-function buildRow(group, index) {
-  const headline = group.headline;
-  const isGroup = group.variants.length > 1;
-  const row = template.content.firstElementChild.cloneNode(true);
-  row.dataset.track = headline.track;
-  row.dataset.slug = imageSlug(headline);
-  row.dataset.variantSlugs = group.variants.map(imageSlug).join(" ");
-
-  row.querySelector(".row-no").textContent = `3.${index + 1}`;
-  row.querySelector(".name-text").textContent = group.name;
-  const variantBadge = row.querySelector(".row-variants");
-  variantBadge.hidden = !isGroup;
-  if (isGroup) {
-    variantBadge.textContent = `x${group.variants.length}`;
-    variantBadge.title = `${group.variants.length} variants published under ${group.name}`;
-  }
-
-  row.querySelector(".row-track").textContent = headline.track.toUpperCase();
-  row.querySelector(".version-text").textContent = headline.version;
-  row.querySelector(".row-version .fips-marker").hidden = !isFipsVariant(headline.version);
-  row.querySelector(".row-digest").textContent = shortDigest(headline.digest);
-  fillFindings(row.querySelector(".row-findings"), headline);
-  fillFreshness(row.querySelector(".row-freshness"), groupBuildDate(group));
-
-  const detail = row.querySelector(".row-detail");
-  if (isGroup) {
-    detail.append(...group.variants.map((variant) => buildDetailBlock(variant, { heading: true })));
-  } else {
-    detail.append(buildDetailBlock(headline, { heading: false }));
-  }
-
-  row.querySelector(".copy-button").dataset.copy = `docker pull ${published(headline.reference)}`;
-
-  row.addEventListener("toggle", () => {
-    if (row.open) {
-      openSlug = row.dataset.slug;
-    } else if (openSlug === row.dataset.slug) {
-      openSlug = "";
-    }
-    syncUrl();
+function renderPanel() {
+  const detailsOpen = panel.querySelector(".more")?.open ?? false;
+  panel.hidden = !selected;
+  panel.replaceChildren();
+  if (!selected) return;
+  const image = variant;
+  const open = panel.classList.contains("open");
+  const heading = el("h2", "", selected.name);
+  heading.tabIndex = -1;
+  const expand = button("expand", open ? "Close" : "Details");
+  expand.setAttribute("aria-expanded", String(open));
+  expand.addEventListener("click", () => {
+    panel.classList.toggle("open");
+    renderPanel();
+    panel.querySelector(".expand").focus();
   });
+  panel.append(heading, expand, el("p", "", image.description));
 
-  return row;
-}
-
-function visibleGroups() {
-  const query = search.value.trim().toLowerCase();
-  const filtered = groups.filter(
-    (group) =>
-      (activeTrack === "all" || group.variants.some((variant) => variant.track === activeTrack)) &&
-      (!query || group.variants.some((variant) => searchableText(variant).includes(query))),
-  );
-  return filtered.sort((left, right) => {
-    if (sort.value === "newest") {
-      return compareVersionDesc(left.variants[0], right.variants[0]);
-    }
-    if (sort.value === "recent") {
-      const leftDate = groupBuildDate(left);
-      const rightDate = groupBuildDate(right);
-      if (leftDate && rightDate) return rightDate - leftDate;
-      if (leftDate) return -1;
-      if (rightDate) return 1;
-      return left.name.localeCompare(right.name);
-    }
-    return left.name.localeCompare(right.name) || compareVersionDesc(left.variants[0], right.variants[0]);
-  });
-}
-
-function findRowBySlug(slug) {
-  if (!slug) return null;
-  return (
-    [...grid.children].find(
-      (row) => row.dataset.slug === slug || (row.dataset.variantSlugs ?? "").split(" ").includes(slug),
-    ) ?? null
-  );
-}
-
-// Re-opens whichever row matches the tracked slug after a re-render. Stale
-// or unknown slugs (from a hand-edited or outdated URL) are dropped quietly.
-function restoreOpenRow() {
-  if (!openSlug) return;
-  const row = findRowBySlug(openSlug);
-  if (!row) {
-    openSlug = "";
-    return;
+  if (selected.variants.length > 1) {
+    const versions = selected.variants.map((item) => item.version);
+    panel.append(
+      choiceGroup("Version", versions, image.version, (index) => {
+        variant = selected.variants[index];
+        picked = true;
+        sync();
+      }),
+    );
   }
-  row.open = true;
-  if (firstRender) {
-    const target = [...row.querySelectorAll("[data-slug]")].find((el) => el.dataset.slug === openSlug) ?? row;
-    target.scrollIntoView({ block: "center" });
-  }
+  const names = Object.keys(COMMANDS);
+  panel.append(choiceGroup("Command", names, command, (index) => (command = names[index])));
+
+  // GitHub attestations are looked up by the canonical ghcr.io name, so provenance stays as recorded.
+  const check = image.verification[COMMANDS[command]] ?? "";
+  const text = command === "Pull" ? pullCommand(image) : command === "Provenance" ? check : published(check);
+  const primary = button("primary", command === "Pull" ? "Copy pull command" : `Copy ${command === "SBOM" ? command : command.toLowerCase()} check`);
+  primary.addEventListener("click", () => copy(text, image, command === "Pull" ? undefined : `${command} check`));
+  panel.append(el("code", "", text), primary);
+
+  const entries = [
+    ["Version", image.version],
+    ["Policy", "0 fixable at publish time"],
+    ["Known unfixable", knownUnfixable(image)],
+    ["Category", image.category ?? UNCATEGORIZED],
+    ["Rebuilt", rebuilt(image)],
+  ];
+  if (isFips(image)) entries.push(["FIPS flavor", "Not CMVP validated"]);
+  const details = buildDetails(image);
+  details.open = detailsOpen;
+  panel.append(facts(entries), details);
 }
 
-function currentStateParams() {
+function rank(group, query) {
+  if (group.name === query) return 0;
+  if (group.name.startsWith(query)) return 1;
+  return group.name.includes(query) ? 2 : 3;
+}
+
+function compareGroups(left, right) {
+  if (sort.value === "newest") return compareVersionDesc(left.headline, right.headline);
+  if (sort.value === "recent") return right.latest.localeCompare(left.latest) || left.name.localeCompare(right.name);
+  return left.name.localeCompare(right.name);
+}
+
+function render({ keep = false } = {}) {
+  if (!groups.length) return;
+  const words = queryWords();
+  const query = words[0];
+  const matches = groups
+    .filter(
+      (group) =>
+        (!category.value || categoryOf(group) === category.value) &&
+        (track.value === "all" || group.variants.some((image) => image.track === track.value)) &&
+        hasWords(group.text, words),
+    )
+    .sort((left, right) => (query ? rank(left, query) - rank(right, query) : 0) || compareGroups(left, right));
+  const tiles = matches.filter((group) => group.logo);
+  const rows = matches.filter((group) => !group.logo);
+  // Arrow keys follow the order on screen: tiles, then rows.
+  shown = [...tiles, ...rows];
+
+  $("#shelf").replaceChildren(...tiles.map((group) => group.element));
+  $("#list").replaceChildren(...rows.map((group) => group.element));
+  $("#shelf-section").hidden = tiles.length === 0;
+  $("#list-section").hidden = rows.length === 0;
+  $("#empty-state").hidden = shown.length > 0;
+  const filtered = shown.length < groups.length;
+  $("#list-title").textContent = filtered
+    ? `${rows.length} ${tiles.length ? "more " : ""}${rows.length === 1 ? "match" : "matches"}`
+    : `${rows.length} more images`;
+  $("#list-link").hidden = !tiles.length || !rows.length;
+  $("#list-link").textContent = `Go to the list (${rows.length})`;
+
+  if (!keep) {
+    picked = false;
+    // The best match can be a row, so take it from the ranked order. On equal rank prefer a logo.
+    const best = query
+      ? matches.reduce((top, group) => {
+          const difference = rank(group, query) - rank(top, query);
+          return difference < 0 || (difference === 0 && group.logo && !top.logo) ? group : top;
+        }, matches[0])
+      : shown[0];
+    show(!query && !filtered ? (groups.find((group) => group.name === "caddy") ?? best) : best);
+  }
+  sync();
+}
+
+// Mirrors the current results and selection to the status line and the URL.
+function sync() {
+  status.textContent = `${shown.length} of ${groups.length} images`;
+  if (variant) status.append(el("span", "visually-hidden", `, ${variant.name} ${variant.version} selected`));
   const params = new URLSearchParams();
-  const query = search.value.trim();
-  if (query) params.set("q", query);
-  if (activeTrack !== "all") params.set("track", activeTrack);
+  if (search.value.trim()) params.set("q", search.value.trim());
+  if (category.value) params.set("category", category.value);
+  if (track.value !== "all") params.set("track", track.value);
   if (sort.value !== "name") params.set("sort", sort.value);
-  if (openSlug) params.set("open", openSlug);
-  return params;
-}
-
-function syncUrl() {
-  const query = currentStateParams().toString();
+  if (picked && variant) params.set("open", imageSlug(variant));
+  const query = params.toString();
   history.replaceState(null, "", `${location.pathname}${query ? `?${query}` : ""}${location.hash}`);
 }
 
-function applyTrack(track) {
-  activeTrack = track;
-  for (const button of filterButtons) {
-    button.setAttribute("aria-pressed", String(button.dataset.track === track));
-  }
-}
-
-function setTrack(track) {
-  applyTrack(track);
-  render();
-}
-
-// Parses ?q=&track=&sort=&open= before the first render so the initial view
-// reflects the URL. Returns the requested open slug, if any.
-function applyInitialUrlState() {
+function restoreFromUrl() {
   const params = new URLSearchParams(location.search);
-  const query = params.get("q");
-  if (query) search.value = query;
-  const track = params.get("track");
-  if (track === "wolfi" || track === "patched") applyTrack(track);
-  const sortValue = params.get("sort");
-  if (sortValue === "newest" || sortValue === "recent") sort.value = sortValue;
-  return params.get("open") ?? "";
-}
-
-function render() {
-  const visible = visibleGroups();
-  const fragment = document.createDocumentFragment();
-  visible.forEach((group, index) => fragment.append(buildRow(group, index)));
-  grid.replaceChildren(fragment);
-  grid.setAttribute("aria-busy", "false");
-  emptyState.hidden = visible.length !== 0;
-  status.textContent = `${visible.length} OF ${groups.length} CATALOG ENTRIES`;
-  restoreOpenRow();
-  firstRender = false;
-  syncUrl();
-}
-
-function updateSummary(catalog) {
-  const wolfi = catalog.images.filter((image) => image.track === "wolfi").length;
-  const patched = catalog.images.length - wolfi;
-  setText("#metric-images", catalog.images.length);
-  setText("#metric-wolfi", wolfi);
-  setText("#metric-patched", patched);
-  setText("#count-all", catalog.images.length);
-  setText("#count-wolfi", wolfi);
-  setText("#count-patched", patched);
-  setText("#policy-sbom", catalog.policy.sbomFormat);
-  setText("#rev-cosign", catalog.policy.cosignMinimumVersion);
-  setText("#rail-identity", catalog.policy.certificateIdentity);
-  setText("#rail-issuer", catalog.policy.certificateIssuer);
-
-  const utc = new Date(catalog.publishedAt).toISOString();
-  const stamp = `${utc.slice(0, 10)} ${utc.slice(11, 16)}Z`;
-  for (const selector of ["#published-at", "#rail-published"]) {
-    const element = document.querySelector(selector);
-    element.dateTime = catalog.publishedAt;
-    element.textContent = stamp;
+  // Keep anything typed while the catalog was loading.
+  search.value ||= params.get("q") ?? "";
+  for (const [key, control] of Object.entries({ category, track, sort })) {
+    const value = params.get(key);
+    if ([...control.options].some((option) => option.value === value)) control.value = value;
   }
-  const run = githubUrl(catalog.source.runUrl);
-  const source = document.querySelector("#source-link");
-  source.textContent = `commit ${catalog.source.commit.slice(0, 8)}`;
-  if (run) {
-    source.href = run;
-    const railRun = document.querySelector("#rail-run");
-    railRun.href = run;
-    railRun.textContent = `run ${catalog.source.runId ?? run.split("/").pop()}`;
+  render();
+  const open = params.get("open");
+  for (const group of open ? groups : []) {
+    const image = group.variants.find((item) => imageSlug(item) === open);
+    if (!image) continue;
+    picked = true;
+    show(group, image);
+    sync();
+    group.element.scrollIntoView({ block: "center" });
+    return;
   }
 }
 
 function catalogShape(value) {
   return (
-    value &&
-    value.schemaVersion === 2 &&
+    value?.schemaVersion === 2 &&
     Array.isArray(value.images) &&
+    value.images.length > 0 &&
     value.images.every(
       (image) =>
         typeof image.name === "string" &&
@@ -477,106 +407,112 @@ async function loadCatalog() {
   if (!response.ok) throw new Error(`catalog request failed: ${response.status}`);
   const catalog = await response.json();
   if (!catalogShape(catalog)) throw new Error("catalog schema is unsupported");
-  images = catalog.images;
-  groups = groupImages(images);
-  updateSummary(catalog);
-  openSlug = applyInitialUrlState();
-  render();
-}
+  groups = groupImages(catalog.images);
 
-function swapFeedback(button) {
-  if (!window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-    button.animate(
-      [
-        { opacity: 0.3, filter: "blur(4px)", transform: "scale(0.96)" },
-        { opacity: 1, filter: "blur(0)", transform: "scale(1)" },
-      ],
-      { duration: 200, easing: "ease-in-out" },
-    );
-  }
+  const counts = new Map();
+  for (const group of groups) counts.set(categoryOf(group), (counts.get(categoryOf(group)) ?? 0) + 1);
+  const names = [...counts.keys()].sort((a, b) => (a === UNCATEGORIZED) - (b === UNCATEGORIZED) || a.localeCompare(b));
+  category.append(...names.map((name) => new Option(`${name} (${counts.get(name)})`, name)));
+  search.placeholder = `Search ${groups.length} images`;
+
+  const time = $("#published-at");
+  time.dateTime = catalog.publishedAt;
+  time.textContent = `${new Date(catalog.publishedAt).toISOString().slice(0, 16).replace("T", " ")} UTC`;
+  const source = $("#source-link");
+  source.textContent = `commit ${catalog.source.commit.slice(0, 8)}`;
+  source.href = githubUrl(catalog.source.runUrl) ?? source.href;
+  $("#published").hidden = false;
+
+  $("#results").setAttribute("aria-busy", "false");
+  restoreFromUrl();
 }
 
 async function writeClipboard(text) {
-  if (navigator.clipboard?.writeText) {
-    await navigator.clipboard.writeText(text);
-    return;
-  }
+  if (navigator.clipboard?.writeText) return navigator.clipboard.writeText(text);
   // The async clipboard needs a secure context, which plain-HTTP previews lack.
-  const carrier = document.createElement("textarea");
+  const focused = document.activeElement;
+  const carrier = el("textarea");
   carrier.value = text;
   carrier.readOnly = true;
   // Offscreen rather than transparent: a zero-opacity field selects nothing.
   carrier.style.cssText = "position:fixed;left:-9999px;top:0;width:1px;height:1px";
   document.body.append(carrier);
   carrier.select();
-  carrier.setSelectionRange(0, text.length);
   const copied = document.execCommand("copy");
   carrier.remove();
+  focused?.focus({ preventScroll: true });
   if (!copied) throw new Error("clipboard unavailable");
 }
 
-async function copyCommand(button, { swapLabel = true } = {}) {
-  // Tag chips keep their label so the row does not reflow on copy.
-  if (!button.dataset.label) button.dataset.label = button.textContent;
-  try {
-    await writeClipboard(button.dataset.copy);
-    if (swapLabel) button.textContent = "COPIED";
-    button.dataset.state = "copied";
-  } catch {
-    if (swapLabel) button.textContent = "SELECT";
-    button.dataset.state = "error";
-  }
-  swapFeedback(button);
-  window.clearTimeout(Number(button.dataset.timer));
-  button.dataset.timer = String(
-    window.setTimeout(() => {
-      button.textContent = button.dataset.label;
-      delete button.dataset.state;
-    }, 1800),
-  );
+function hideToast() {
+  window.clearTimeout(toastTimer);
+  toast.classList.remove("visible");
+  // Emptied so that a repeat of the same copy is announced again.
+  toast.textContent = "";
 }
 
-for (const button of filterButtons) {
-  button.addEventListener("click", () => setTrack(button.dataset.track));
+async function copy(text, image, what) {
+  hideToast();
+  try {
+    await writeClipboard(text);
+    toast.textContent = ["Copied", image.name, image.version, what].filter(Boolean).join(" ");
+    toastTimer = window.setTimeout(hideToast, 2500);
+  } catch {
+    // Stays until Escape or the next selection, so the command can be selected.
+    toast.textContent = `Copy was blocked. Copy this by hand: ${text}`;
+  }
+  toast.classList.add("visible");
 }
-search.addEventListener("input", render);
-sort.addEventListener("change", render);
-document.querySelector("#clear-filters").addEventListener("click", () => {
+
+function clearFilters() {
   search.value = "";
-  setTrack("all");
+  category.value = "";
+  track.value = "all";
+  render();
   search.focus();
-});
-grid.addEventListener("click", (event) => {
-  const tag = event.target.closest(".tag-button");
-  if (tag) {
-    copyCommand(tag, { swapLabel: false });
-    return;
-  }
-  const button = event.target.closest(".copy-button");
-  if (!button) return;
-  // The button sits inside the row summary, which would otherwise toggle.
+}
+
+search.addEventListener("input", () => render());
+category.addEventListener("change", () => render());
+track.addEventListener("change", () => render());
+sort.addEventListener("change", () => render({ keep: true }));
+$("#clear-filters").addEventListener("click", clearFilters);
+$("#search-form").addEventListener("submit", (event) => {
   event.preventDefault();
-  copyCommand(button);
+  if (variant) copy(pullCommand(variant), variant);
 });
-document.querySelector("[data-focus-search]").addEventListener("click", (event) => {
-  event.preventDefault();
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  document.querySelector("#catalog").scrollIntoView({ behavior: reduce ? "auto" : "smooth" });
-  search.focus({ preventScroll: true });
-});
-document.addEventListener("keydown", (event) => {
-  if (event.key === "/" && document.activeElement !== search) {
+search.addEventListener("keydown", (event) => {
+  if (event.key === "Escape" && search.value) {
     event.preventDefault();
-    search.focus();
-  }
-  if (event.key === "Escape" && document.activeElement === search && search.value) {
     search.value = "";
     render();
   }
+  if ((event.key === "ArrowDown" || event.key === "ArrowUp") && shown.length) {
+    event.preventDefault();
+    const step = event.key === "ArrowDown" ? 1 : -1;
+    choose(shown[(shown.indexOf(selected) + step + shown.length) % shown.length]);
+    selected.element.scrollIntoView({ block: "nearest" });
+  }
+});
+panel.addEventListener("keydown", (event) => {
+  if (event.key !== "Escape") return;
+  if (panel.classList.contains("open")) {
+    panel.classList.remove("open");
+    renderPanel();
+  }
+  // An image opened by link can be filtered out of the results.
+  (selected.element.isConnected ? selected.element.querySelector(".select") : search).focus();
+});
+document.addEventListener("keydown", (event) => {
+  if (event.key === "Escape") hideToast();
+  if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+  if (document.activeElement.matches("input, select")) return;
+  event.preventDefault();
+  search.focus();
 });
 
 loadCatalog().catch(() => {
-  grid.setAttribute("aria-busy", "false");
-  status.textContent = "CATALOG UNAVAILABLE";
-  errorState.hidden = false;
+  $("#results").setAttribute("aria-busy", "false");
+  status.textContent = "Catalog unavailable";
+  $("#error-state").hidden = false;
 });
