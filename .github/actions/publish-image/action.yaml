@@ -284,6 +284,18 @@ runs:
         predicate-path: ${{ inputs.runner-predicate }}
         push-to-registry: true
 
+    # The two attestations above rewrite the same registry tag and can drop these records.
+    - name: Recheck signature and SPDX SBOMs before promotion
+      if: inputs.publish == 'true'
+      shell: bash
+      env:
+        DIGEST: ${{ steps.push.outputs.digest }}
+        SBOM_DIRECTORY: ${{ inputs.sbom-directory }}
+        TARGET: ${{ inputs.target-repository }}
+      run: |
+        set -euo pipefail
+        scripts/attest_sboms.sh "$TARGET" "$DIGEST" "$SBOM_DIRECTORY" --check
+
     - name: Promote release tags
       if: inputs.publish == 'true'
       id: promote

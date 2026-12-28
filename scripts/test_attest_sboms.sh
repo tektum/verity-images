@@ -42,6 +42,10 @@ attest() {
   PATH="$work/bin:$PATH" \
     "$root/scripts/attest_sboms.sh" ghcr.io/tektum/demo sha256:123 "$work/sboms"
 }
+check() {
+  PATH="$work/bin:$PATH" \
+    "$root/scripts/attest_sboms.sh" ghcr.io/tektum/demo sha256:123 "$work/sboms" --check
+}
 
 attest
 [[ $(grep -Ec '^(sign|attest) ' "$COSIGN_LOG") -eq 3 ]]
@@ -57,6 +61,16 @@ fi
 
 # A platform record the registry lost is attached again.
 LOSE=amd64 attest
+[[ $(grep -c '^attest ' "$COSIGN_LOG") -eq 4 ]]
+
+# A later write that drops one platform fails the check, which attaches nothing.
+check
+sed -i 1d "$REGISTRY/attestations"
+sed -i 1d "$REGISTRY/attestations"
+if check; then
+  printf 'a record lost after attaching was accepted\n' >&2
+  exit 1
+fi
 [[ $(grep -c '^attest ' "$COSIGN_LOG") -eq 4 ]]
 
 # A platform record that never appears fails the publish.

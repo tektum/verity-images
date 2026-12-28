@@ -1,9 +1,10 @@
 #!/bin/bash
 set -euo pipefail
 
-target=${1:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY}
-digest=${2:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY}
-directory=${3:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY}
+target=${1:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY [--check]}
+digest=${2:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY [--check]}
+directory=${3:?usage: attest_sboms.sh TARGET DIGEST SBOM_DIRECTORY [--check]}
+mode=${4:-attach}
 declare -A sboms=()
 for sbom in "$directory"/sbom-*.spdx.json; do
   case ${sbom##*/} in
@@ -39,6 +40,13 @@ attached() {
         any($names[]; endswith("-verity-platform-" + $arch)))
     ' "$work/attestations.json" >/dev/null
 }
+
+if [[ "$mode" == --check ]]; then
+  attached && exit 0
+  printf '::error title=Attestation lost::%s@%s: the signature or a platform SBOM is missing.\n' \
+    "$target" "$digest" >&2
+  exit 1
+fi
 
 # GHCR has no referrers API, so every record is a read-modify-write of one tag.
 # A stale read drops the records written before it while cosign reports success.
