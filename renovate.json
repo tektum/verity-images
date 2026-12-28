@@ -42,18 +42,6 @@
     {
       "customType": "regex",
       "managerFilePatterns": [
-        "/^packages/repository-state\\.json$/"
-      ],
-      "matchStrings": [
-        "\\\"tag\\\": \\\"(?<currentValue>apk-repo-v[0-9]{4})\\\""
-      ],
-      "depNameTemplate": "tektum/verity-images",
-      "datasourceTemplate": "github-releases",
-      "versioningTemplate": "regex:^apk-repo-v(?<major>[0-9]{4})$"
-    },
-    {
-      "customType": "regex",
-      "managerFilePatterns": [
         "/^images/.+$/",
         "/^packages/.+$/",
         "/^patched/.+$/"
@@ -192,20 +180,9 @@
     },
     {
       "matchFileNames": [
-        "packages/repository-state.json"
-      ],
-      "automerge": false,
-      "labels": [
-        "apk-repository-state",
-        "review-required"
-      ]
-    },
-    {
-      "matchFileNames": [
         "images/**",
         "packages/**",
-        "patched/**",
-        "!packages/repository-state.json"
+        "patched/**"
       ],
       "matchUpdateTypes": [
         "major",

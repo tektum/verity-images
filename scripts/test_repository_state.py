@@ -258,7 +258,8 @@ def updater_requires_review() -> None:
     renovate = json.loads(RENOVATE.read_text(encoding="utf-8"))
     managers = renovate["customManagers"]
     rules = renovate["packageRules"]
-    assert any("repository-state" in manager["managerFilePatterns"][0] for manager in managers)
+    # Renovate can only move the tag, never the IDs and digests bound to it, so it must not touch the pin.
+    assert not any("repository-state" in pattern for manager in managers for pattern in manager["managerFilePatterns"])
     assert renovate["automerge"] is False
     assert renovate["platformAutomerge"] is False
     assert renovate["automergeType"] == "pr"
@@ -267,12 +268,6 @@ def updater_requires_review() -> None:
         rule.get("matchFileNames") == [".github/workflows/*.yaml"]
         and rule.get("automerge") is True
         and rule.get("platformAutomerge") is True
-        for rule in rules
-    )
-    assert any(
-        rule.get("matchFileNames") == ["packages/repository-state.json"]
-        and rule.get("automerge") is False
-        and rule.get("labels") == ["apk-repository-state", "review-required"]
         for rule in rules
     )
     assert any(
