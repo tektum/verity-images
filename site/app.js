@@ -25,6 +25,8 @@ let command = "Pull";
 // True once the visitor picks an image, so only a deliberate choice reaches the URL.
 let picked = false;
 let toastTimer;
+// Counts toast changes, so a copy that finishes late cannot overwrite a newer message.
+let toastTurn = 0;
 
 function el(tag, className, text) {
   const element = document.createElement(tag);
@@ -46,6 +48,7 @@ const isFips = (image) => /-fips$/i.test(image.version);
 const isFlavor = (image) => /-[a-z]/i.test(image.version);
 const queryWords = () => search.value.toLowerCase().split(/\s+/).filter(Boolean);
 const hasWords = (text, words) => words.every((word) => text.includes(word));
+// A category describes the image name, so every version reports the headline's.
 const categoryOf = (group) => group.headline.category ?? UNCATEGORIZED;
 
 // Catalog links are schema-constrained to GitHub; refuse anything else so a
@@ -91,16 +94,18 @@ function groupImages(images) {
       (left, right) =>
         isFips(left) - isFips(right) || isFlavor(left) - isFlavor(right) || compareVersionDesc(left, right),
     );
-    const text = variants.flatMap((image) => [image.name, image.version, image.description, image.track, ...image.tags]);
+    for (const image of variants) {
+      image.label = [image.name, image.version, ...image.tags].join(" ").toLowerCase();
+      image.text = `${image.label} ${image.track} ${image.description}`.toLowerCase();
+    }
     const group = {
       name,
       variants,
       headline: variants[0],
       logo: Object.hasOwn(LOGOS, name) ? LOGOS[name] : null,
-      text: text.join(" ").toLowerCase(),
-      latest: variants.map((image) => image.validatedAt ?? "").sort().at(-1),
     };
     group.element = group.logo ? buildTile(group) : buildRow(group);
+    setBuild(group, group.headline);
     return group;
   });
 }
@@ -119,10 +124,9 @@ function copyButton(group) {
   const element = button("copy");
   element.innerHTML = COPY_ICON;
   element.title = "Copy pull command";
-  element.setAttribute("aria-label", `Copy pull command for ${group.name}`);
   element.addEventListener("click", () => {
-    choose(group, group.headline);
-    copy(pullCommand(group.headline), group.headline);
+    choose(group);
+    copy(pullCommand(group.build), group.build);
   });
   return element;
 }
@@ -137,7 +141,7 @@ function buildTile(group) {
   path.setAttribute("d", group.logo);
   logo.append(path);
   const label = el("span");
-  label.append(el("b", "", group.name), " ", el("small", "", group.headline.version));
+  label.append(el("b", "", group.name), " ", el("small", "version"));
   select.append(logo, label);
   tile.append(select, copyButton(group));
   return tile;
@@ -154,24 +158,36 @@ function buildRow(group) {
   action.append(copyButton(group));
   row.append(
     name,
-    el("td", "version", group.headline.version),
+    el("td", "version"),
     el("td", "category", categoryOf(group)),
-    el("td", "findings", knownUnfixable(group.headline)),
-    el("td", "rebuilt", rebuilt(group.headline)),
+    el("td", "findings"),
+    el("td", "rebuilt"),
     action,
   );
   return row;
 }
 
-// The build a search asked for: a match on version or tag beats one in the shared description.
-function matchingBuild(group) {
-  const words = queryWords();
-  const builds = group.variants.filter((image) => track.value === "all" || image.track === track.value);
-  const named = (image) => hasWords([image.name, image.version, ...image.tags].join(" ").toLowerCase(), words);
-  return builds.find(named) ?? builds[0] ?? group.headline;
+// The one build that satisfies the whole search: a match on version or tag beats one in the description.
+function matchingBuild(group, words) {
+  const builds = group.variants.filter(
+    (image) => (track.value === "all" || image.track === track.value) && hasWords(image.text, words),
+  );
+  return builds.find((image) => hasWords(image.label, words)) ?? builds[0];
 }
 
-function show(group, image = group && matchingBuild(group)) {
+// Points a tile or row at the build it shows, selects and copies.
+function setBuild(group, build) {
+  if (group.build === build) return;
+  group.build = build;
+  const values = { version: build.version, findings: knownUnfixable(build), rebuilt: rebuilt(build) };
+  for (const [name, value] of Object.entries(values)) {
+    const cell = group.element.querySelector(`.${name}`);
+    if (cell) cell.textContent = value;
+  }
+  group.element.querySelector(".copy").setAttribute("aria-label", `Copy pull command for ${group.name} ${build.version}`);
+}
+
+function show(group, image = group?.build) {
   hideToast();
   selected?.element.classList.remove("selected");
   selected?.element.querySelector(".select").removeAttribute("aria-current");
@@ -288,7 +304,7 @@ function renderPanel() {
     ["Version", image.version],
     ["Policy", "0 fixable at publish time"],
     ["Known unfixable", knownUnfixable(image)],
-    ["Category", image.category ?? UNCATEGORIZED],
+    ["Category", categoryOf(selected)],
     ["Rebuilt", rebuilt(image)],
   ];
   if (isFips(image)) entries.push(["FIPS flavor", "Not CMVP validated"]);
@@ -304,8 +320,11 @@ function rank(group, query) {
 }
 
 function compareGroups(left, right) {
-  if (sort.value === "newest") return compareVersionDesc(left.headline, right.headline);
-  if (sort.value === "recent") return right.latest.localeCompare(left.latest) || left.name.localeCompare(right.name);
+  if (sort.value === "newest") return compareVersionDesc(left.build, right.build);
+  if (sort.value === "recent") {
+    const difference = (right.build.validatedAt ?? "").localeCompare(left.build.validatedAt ?? "");
+    return difference || left.name.localeCompare(right.name);
+  }
   return left.name.localeCompare(right.name);
 }
 
@@ -314,12 +333,12 @@ function render({ keep = false } = {}) {
   const words = queryWords();
   const query = words[0];
   const matches = groups
-    .filter(
-      (group) =>
-        (!category.value || categoryOf(group) === category.value) &&
-        (track.value === "all" || group.variants.some((image) => image.track === track.value)) &&
-        hasWords(group.text, words),
-    )
+    .filter((group) => {
+      if (category.value && categoryOf(group) !== category.value) return false;
+      const build = matchingBuild(group, words);
+      if (build) setBuild(group, build);
+      return build;
+    })
     .sort((left, right) => (query ? rank(left, query) - rank(right, query) : 0) || compareGroups(left, right));
   const tiles = matches.filter((group) => group.logo);
   const rows = matches.filter((group) => !group.logo);
@@ -368,14 +387,15 @@ function sync() {
 
 function restoreFromUrl() {
   const params = new URLSearchParams(location.search);
-  // Keep anything typed while the catalog was loading.
+  // Text typed while the catalog was loading wins over the link.
+  const typed = search.value !== "";
   search.value ||= params.get("q") ?? "";
   for (const [key, control] of Object.entries({ category, track, sort })) {
     const value = params.get(key);
     if ([...control.options].some((option) => option.value === value)) control.value = value;
   }
   render();
-  const open = params.get("open");
+  const open = typed ? null : params.get("open");
   for (const group of open ? groups : []) {
     const image = group.variants.find((item) => imageSlug(item) === open);
     if (!image) continue;
@@ -445,6 +465,7 @@ async function writeClipboard(text) {
 }
 
 function hideToast() {
+  toastTurn += 1;
   window.clearTimeout(toastTimer);
   toast.classList.remove("visible");
   // Emptied so that a repeat of the same copy is announced again.
@@ -453,11 +474,13 @@ function hideToast() {
 
 async function copy(text, image, what) {
   hideToast();
-  try {
-    await writeClipboard(text);
+  const turn = toastTurn;
+  const copied = await writeClipboard(text).then(() => true, () => false);
+  if (turn !== toastTurn) return;
+  if (copied) {
     toast.textContent = ["Copied", image.name, image.version, what].filter(Boolean).join(" ");
     toastTimer = window.setTimeout(hideToast, 2500);
-  } catch {
+  } else {
     // Stays until Escape or the next selection, so the command can be selected.
     toast.textContent = `Copy was blocked. Copy this by hand: ${text}`;
   }
@@ -493,6 +516,14 @@ search.addEventListener("keydown", (event) => {
     choose(shown[(shown.indexOf(selected) + step + shown.length) % shown.length]);
     selected.element.scrollIntoView({ block: "nearest" });
   }
+});
+// On phones the open panel would cover whatever takes focus next, so it closes.
+// The clipboard fallback borrows focus for its textarea and gives it back.
+panel.addEventListener("focusout", ({ relatedTarget }) => {
+  if (!panel.classList.contains("open") || !relatedTarget || panel.contains(relatedTarget)) return;
+  if (relatedTarget.matches("textarea")) return;
+  panel.classList.remove("open");
+  renderPanel();
 });
 panel.addEventListener("keydown", (event) => {
   if (event.key !== "Escape") return;
