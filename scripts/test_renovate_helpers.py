@@ -177,11 +177,10 @@ def test_renovate_configuration() -> None:
     # floors remain visible in the dependency dashboard and eligible for OSV.
     assert renovate["vulnerabilityAlerts"] == {"enabled": True}
     assert all(manager["customType"] == "regex" for manager in managers)
-    assert len(managers) == 10
+    assert len(managers) == 9
     assert [manager["managerFilePatterns"] for manager in managers] == [
         [r"/^\.github/workflows/[^/]+\.ya?ml$/"],
         [r"/^\.github/workflows/[^/]+\.ya?ml$/"],
-        [r"/^packages/repository-state\.json$/"],
         [r"/^images/.+$/", r"/^packages/.+$/", r"/^patched/.+$/"],
         [
             r"/^images/.+/[^/]*melange\.ya?ml$/",
@@ -211,13 +210,13 @@ def test_renovate_configuration() -> None:
         [r"/^\.github/workflows/agent\.yaml$/"],
     ]
     assert [manager.get("datasourceTemplate") for manager in managers] == [
-        "docker", "docker", "github-releases", None, "git-tags", "git-tags", "docker", "git-tags", "git-tags",
+        "docker", "docker", None, "git-tags", "git-tags", "docker", "git-tags", "git-tags",
         "pypi",
     ]
     # The agent harness pin is found in the workflow, and a person reviews its bumps
     # even though other workflow updates merge on their own.
     agent_text = (ROOT / ".github/workflows/agent.yaml").read_text(encoding="utf-8")
-    harness = _extract(managers[9], agent_text)
+    harness = _extract(managers[8], agent_text)
     assert [entry["depName"] for entry in harness] == ["freehand-ai"], harness
     rules = renovate["packageRules"]
     workflow_rule = next(i for i, rule in enumerate(rules) if rule.get("matchFileNames") == [".github/workflows/*.yaml"])
@@ -229,7 +228,7 @@ def test_renovate_configuration() -> None:
     # jq is pinned together with the setup-jq action, so the grouped update leaves it alone.
     assert devbox_rules[1]["matchPackageNames"] == ["jq"] and devbox_rules[1]["enabled"] is False
     # This file-scoped Linkerd companion overlaps no generic pattern.
-    linkerd_manager = managers[8]
+    linkerd_manager = managers[7]
     linkerd_text = (ROOT / "images/linkerd-proxy/apko.yaml").read_text(encoding="utf-8")
     expected = [{"depName": "linkerd/linkerd2", "currentValue": "26.11.2",
                  "extractVersion": r"^edge-(?<version>.+)$"}]
@@ -251,23 +250,17 @@ def test_renovate_configuration() -> None:
     # scripts/test_melange_source_pins.py.
 
 
-    assert renovate["packageRules"][:3] == [
+    assert renovate["packageRules"][:2] == [
         {
             "matchFileNames": [".github/workflows/*.yaml"],
             "automerge": True,
             "platformAutomerge": True,
         },
         {
-            "matchFileNames": ["packages/repository-state.json"],
-            "automerge": False,
-            "labels": ["apk-repository-state", "review-required"],
-        },
-        {
             "matchFileNames": [
                 "images/**",
                 "packages/**",
                 "patched/**",
-                "!packages/repository-state.json",
             ],
             "matchUpdateTypes": [
                 "major",
@@ -290,7 +283,7 @@ def test_renovate_configuration() -> None:
     # enabled/automerge/labels win for depType source. Their recipe lists are
     # derived from metadata.yaml stream widths in
     # scripts/test_melange_source_pins.py.
-    source_rules = renovate["packageRules"][3:6]
+    source_rules = renovate["packageRules"][2:5]
     source_base, major_streams, automerge_rule = source_rules
     assert all(rule["matchDepTypes"] == ["source"] for rule in source_rules)
     assert {key: value for key, value in source_base.items() if key != "description"} == {
@@ -324,19 +317,12 @@ def test_renovate_configuration() -> None:
     assert automerge_rule["automerge"] is True
     assert automerge_rule["matchFileNames"][0] == "images/**"
     assert all(name.startswith("!images/") for name in automerge_rule["matchFileNames"][1:])
-    # packages/** would otherwise also match packages/repository-state.json,
-    # silently disabling the apk-repo-state release manager's own
-    # automerge=false/review-required rule above (Renovate's negative-match
-    # array semantics: "!pattern" excludes it from this rule regardless of
-    # the positive packages/** match).
-    security_rule = renovate["packageRules"][2]
-    assert "!packages/repository-state.json" in security_rule["matchFileNames"]
 
     # The single security-floor manager has no depNameTemplate/datasourceTemplate:
     # every dependency identity comes from the inline `# renovate: datasource=...
     # depName=...` comment itself, so a new floor in any file under images/,
     # packages/, or patched/ is picked up without ever touching this config again.
-    floor_manager = managers[3]
+    floor_manager = managers[2]
     assert "depNameTemplate" not in floor_manager
     assert "datasourceTemplate" not in floor_manager
 
@@ -433,14 +419,14 @@ def test_renovate_configuration() -> None:
 def test_peer_digests(renovate: dict) -> None:
     """Smoke-test peer pins: only the digest moves, within the pinned tag, review-only (no automerge)."""
     managers = renovate["customManagers"]
-    peer_manager = managers[6]
+    peer_manager = managers[5]
     assert peer_manager["depTypeTemplate"] == "test-peer"
     assert peer_manager["versioningTemplate"] == "docker"
     # Comes after the images/** rule that disables every ordinary update type,
     # so it re-enables digest updates only; tag updates stay disabled.
-    assert renovate["packageRules"][6:7] == [
+    assert renovate["packageRules"][5:6] == [
         {
-            "description": renovate["packageRules"][6]["description"],
+            "description": renovate["packageRules"][5]["description"],
             "matchDepTypes": ["test-peer"],
             "matchUpdateTypes": ["digest"],
             "enabled": True,

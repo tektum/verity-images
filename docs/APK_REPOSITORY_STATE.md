@@ -21,11 +21,11 @@ download the candidate asset without modifying the release, and run the same
 command with `--archive PATH` to bind the independently computed archive and
 manifest digests.
 
-Renovate may open a PR when a newer `apk-repo-vNNNN` release appears. It is
-globally configured to create PRs without Renovate or platform automerge. A
-reviewer must complete every immutable field in both pin files, run the
-validation commands, and merge the PR. No updater may push, merge, or otherwise
-mutate repository state on `main`.
+Renovate does not update this pin: it can change only the tag, not the IDs and
+digests bound to it. The `apk-publication-drift` job fails on `main` while a
+package recipe is ahead of the pinned release. Open a PR that updates every
+immutable field in both pin files and run the validation commands. No updater
+may push, merge, or otherwise mutate repository state on `main`.
 
 ## Restore and rollback rehearsal
 
