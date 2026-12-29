@@ -94,9 +94,10 @@ git_out() {
   cat "$work/git.out"
 }
 
-# Print one field of the "parsed config" JSON that gitsign version emits.
+# Print one field of the "parsed config" JSON that gitsign version emits. Take only
+# the JSON block: a warning on stderr can land on either side of it.
 cfg() {
-  sed '1,/^parsed config:$/d' "$1" | jq -r "$2"
+  sed -n '/^{$/,/^}$/p' "$1" | jq -r "$2"
 }
 
 expect_cfg() {
