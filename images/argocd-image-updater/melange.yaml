@@ -1,7 +1,7 @@
 package:
   name: verity-argocd-image-updater
   version: "1.4.1"  # renovate: datasource=github-releases depName=argoproj-labs/argocd-image-updater
-  epoch: 0
+  epoch: 1  # rebuild to consume the Wolfi aws-cli-2 built with docutils 0.23.2 (CVE-2026-144963)
   description: Argo CD Image Updater controller built from pinned upstream source.
   copyright:
     - license: Apache-2.0
