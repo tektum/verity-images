@@ -1,6 +1,11 @@
 package:
   name: haproxy
-  version: "3.4.4"
+  # haproxy.org publishes no machine-readable release feed, and upstream git
+  # tags only the first release of each branch, so the Docker official image
+  # tags are the release list. The fetch URL below is pinned to the 3.4 branch,
+  # so the versioning bound keeps a proposal inside the published stream.
+  # yamllint disable-line rule:line-length
+  version: "3.4.11"  # renovate: datasource=docker depName=haproxy versioning=regex:^(?<major>3)\.(?<minor>4)\.(?<patch>\d+)$
   epoch: 0
   description: Reliable, high performance TCP/HTTP load balancer
   copyright:
@@ -29,7 +34,7 @@ pipeline:
   - uses: fetch
     with:
       uri: https://www.haproxy.org/download/3.4/src/haproxy-${{package.version}}.tar.gz
-      expected-sha256: b0c5053c4d46840ecdee3925736fe9a3de6472559b43c69183d70e593d9133df
+      expected-sha256: 1aa2b702e4a8a9ee59840cfc93ee267df0184b8d8405807c54795ef91972efb7
 
   - runs: |
       make -j$(nproc) \
