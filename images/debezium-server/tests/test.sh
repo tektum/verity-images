@@ -6,6 +6,8 @@ flavor=${2:-plain}
 here=$(cd "$(dirname "$0")" && pwd)
 expected_version=$(sed -n 's/^[[:space:]]*version: "\([^"]*\)".*$/\1/p' "$here/../melange.yaml")
 [ -n "$expected_version" ] || { printf 'package version not found\n' >&2; exit 1; }
+parsson_version=$(sed -n 's/^[[:space:]]*parsson-version:[[:space:]]*\([^[:space:]#]*\).*$/\1/p' "$here/../melange.yaml")
+[ -n "$parsson_version" ] || { printf 'parsson version not found\n' >&2; exit 1; }
 name=verity-debezium-server-$$
 backend=verity-debezium-postgres-$$
 network=verity-debezium-network-$$
@@ -58,6 +60,18 @@ docker run --rm --entrypoint sh "$image" -c '
   find / -xdev \( -iname "fastjson*.jar" -o -name "rocketmq-*.jar" -o -name "debezium-server-rocketmq-*.jar" \) 2>/dev/null
 ' >"$work/excluded.log" 2>&1 || true
 [ ! -s "$work/excluded.log" ] || { cat "$work/excluded.log" >&2; fail 'fastjson or RocketMQ jars are present'; }
+
+# parsson before 1.1.8 caps no JSON document while parsing it (GHSA-q86x-4w7f-8hrm),
+# so no older release may ship anywhere in the image.
+docker run --rm --entrypoint sh "$image" -c "
+  find / -xdev -name 'parsson-*.jar' 2>/dev/null
+" >"$work/parsson.log" 2>/dev/null || true
+grep -q "/parsson-$parsson_version\.jar$" "$work/parsson.log" ||
+  { cat "$work/parsson.log" >&2; fail "parsson is not $parsson_version"; }
+if grep -v "/parsson-$parsson_version\.jar$" "$work/parsson.log" | grep .; then
+  cat "$work/parsson.log" >&2
+  fail 'an older parsson jar ships'
+fi
 
 # JRE runtime only: java 21 is present, the compiler is not.
 docker run --rm --entrypoint java "$image" -version >"$work/java.log" 2>&1 || fail 'Java failed'
