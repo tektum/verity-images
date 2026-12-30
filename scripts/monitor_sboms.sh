@@ -96,14 +96,20 @@ while IFS=$'\t' read -r name version track reference digest input_digest context
   # One transient sigstore TUF or registry fetch must not discard a whole
   # shard, so verification is retried a bounded number of times. The
   # verification itself is unchanged: a signature that stays unverified after
-  # the last attempt still fails the shard.
+  # the last attempt still fails the shard. The registry can also return only
+  # some of the attestations, so a set without both platform SBOMs is retried.
   for attempt in 1 2 3; do
     if cosign verify-attestation --type spdxjson --certificate-identity-regexp "$identity_regexp" \
-      --certificate-oidc-issuer "$issuer" "$reference" >"$work/attestation.json"; then
+      --certificate-oidc-issuer "$issuer" "$reference" >"$work/attestation.json" &&
+      jq --slurp --exit-status '
+        map(.payload | @base64d | fromjson |
+            select(.predicateType == "https://spdx.dev/Document") | .predicate.name) |
+        any(endswith("-verity-platform-amd64")) and any(endswith("-verity-platform-arm64"))
+      ' "$work/attestation.json" >/dev/null; then
       break
     fi
     if ((attempt == 3)); then
-      printf '::error title=Unverified attestation::%s %s could not be verified.\n' \
+      printf '::error title=Unverified attestation::%s %s has no verified SBOM for both platforms.\n' \
         "$name" "$version" >&2
       exit 1
     fi
