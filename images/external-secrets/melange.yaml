@@ -31,14 +31,16 @@ pipeline:
     with:
       uri: https://github.com/external-secrets/external-secrets/archive/cc1ae7fe2927fbe61df9aa87bf2e5075972c79f9.tar.gz
       expected-sha256: c45b054f10c90acf2d5814296205438631c83c17a9bb32d0888703b631d266fb
-  - uses: go/remediate
-    with:
-      modroot: .
-      packages: .
+  # Floors come before remediation: an exact `go get` afterwards would downgrade
+  # whatever remediation had raised past them, and the fixes that depend on it.
   - runs: |
       GOTOOLCHAIN=local go get \
         google.golang.org/grpc@${{vars.grpc-floor}} \
         github.com/Azure/go-ntlmssp@${{vars.ntlmssp-floor}}
+  - uses: go/remediate
+    with:
+      modroot: .
+      packages: .
   - uses: go/build
     with:
       go-package: go-1.26
@@ -47,12 +49,13 @@ pipeline:
   - runs: |
       "${{targets.destdir}}/usr/bin/external-secrets" --help >/dev/null
       modules="$(go version -m "${{targets.destdir}}/usr/bin/external-secrets")"
-      test "$(printf '%s\n' "$modules" \
-        | awk '$1 == "dep" && $2 == "google.golang.org/grpc" { print $3 }')" \
-        = "${{vars.grpc-floor}}"
-      test "$(printf '%s\n' "$modules" \
-        | awk '$1 == "dep" && $2 == "github.com/Azure/go-ntlmssp" { print $3 }')" \
-        = "${{vars.ntlmssp-floor}}"
+      at_least() {
+        have="$(printf '%s\n' "$modules" | awk -v m="$1" '$1 == "dep" && $2 == m { print $3 }')"
+        [ -n "$have" ] && [ "$(printf '%s\n' "$2" "$have" | sort -V | head -n 1)" = "$2" ] ||
+          { echo "$1 is ${have:-missing}, want at least $2" >&2; exit 1; }
+      }
+      at_least google.golang.org/grpc ${{vars.grpc-floor}}
+      at_least github.com/Azure/go-ntlmssp ${{vars.ntlmssp-floor}}
       install -Dm644 LICENSE \
         "${{targets.destdir}}/usr/share/licenses/${{package.name}}/LICENSE"
 
