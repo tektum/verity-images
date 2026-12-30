@@ -216,7 +216,8 @@ pipeline:
         bcpkix-jdk18on-${{vars.bouncycastle-version}} \
         bcutil-jdk18on-${{vars.bouncycastle-version}} \
         brotli4j-${{vars.brotli4j-version}} \
-        service-${{vars.brotli4j-version}}; do
+        service-${{vars.brotli4j-version}} \
+        "native-linux-$(uname -m)-${{vars.brotli4j-version}}"; do
         test -f "$lib/$want.jar" || { echo "missing $want.jar in the exec jar" >&2; exit 1; }
       done
       # The Brotli4j decoder reads Brotli from the native artifact it was resolved with, so
@@ -254,6 +255,7 @@ test:
         ls /zipkin/BOOT-INF/lib | grep -q '^zipkin-lens-'
         test -f "/zipkin/BOOT-INF/lib/brotli4j-${{vars.brotli4j-version}}.jar"
         test -f "/zipkin/BOOT-INF/lib/service-${{vars.brotli4j-version}}.jar"
+        test -f "/zipkin/BOOT-INF/lib/native-linux-$(uname -m)-${{vars.brotli4j-version}}.jar"
 
 update:
   enabled: true
