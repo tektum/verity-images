@@ -2,7 +2,7 @@ package:
   name: trino-484
   # yamllint disable-line rule:line-length
   version: "484"  # renovate: datasource=maven depName=io.trino:trino-main versioning=regex:^(?<major>\d+)$
-  epoch: 0
+  epoch: 1  # rebuild with brotli4j 1.24.0 (GHSA-x524-jrqf-vwq6)
   description: Trino distributed SQL query engine
   copyright:
     - license: Apache-2.0
@@ -49,6 +49,14 @@ vars:
   # and the shipped plugins carry 33.7.2; the plugin's jar is replaced with this release.
   # yamllint disable-line rule:line-length
   guava: 33.7.2-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=regex:^(?<major>33)\.(?<minor>\d+)\.(?<patch>\d+)-jre$
+  # The 484 release ships brotli4j 1.23.0 in lib/. Its native jars carry a Brotli
+  # decoder with GHSA-x524-jrqf-vwq6 (CVE-2026-111497), which the bundled copy of
+  # Brotli 1.2.0 has and the operating system libbrotli cannot replace. Every
+  # artifact is replaced with this release, which syncs Brotli to 1.2.1.
+  brotli4j: 1.24.0  # renovate: datasource=maven depName=com.aayushatharva.brotli4j:brotli4j
+  brotli4j-artifacts: >-
+    brotli4j service native-linux-x86_64 native-linux-aarch64
+    native-osx-x86_64 native-osx-aarch64
 
 environment:
   contents:
@@ -79,6 +87,42 @@ pipeline:
     with:
       uri: https://repo1.maven.org/maven2/com/google/guava/guava/${{vars.guava}}/guava-${{vars.guava}}.jar
       expected-sha256: b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/brotli4j/${{vars.brotli4j}}/brotli4j-${{vars.brotli4j}}.jar
+      expected-sha256: cd0ac4425d2c8449723c93d66ec4379faf1093eb6609ede83e49947f90a772e8
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/service/${{vars.brotli4j}}/service-${{vars.brotli4j}}.jar
+      expected-sha256: 2fee8a977d617c4904f3260eca8a294927ec5364026478f82014484e96e8bfa5
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-linux-x86_64/${{vars.brotli4j}}/native-linux-x86_64-${{vars.brotli4j}}.jar
+      expected-sha256: 49e5c5bcefb2d4247d3a2859d15ae90086b4c4089e08f2a560b8ac011e61ab06
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-linux-aarch64/${{vars.brotli4j}}/native-linux-aarch64-${{vars.brotli4j}}.jar
+      expected-sha256: 25a03e939aba702375563c9248797cc9c76480b91dbd92dfe4a21fc51ce0ffdf
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-osx-x86_64/${{vars.brotli4j}}/native-osx-x86_64-${{vars.brotli4j}}.jar
+      expected-sha256: adf6e516de53d6c9836759eaf52e9b9cb2c1faca2897cdb8019219d27a72b2c1
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-osx-aarch64/${{vars.brotli4j}}/native-osx-aarch64-${{vars.brotli4j}}.jar
+      expected-sha256: e005668daaf6dfaa1d23b6960ab0256ca989e536c1925c4e6478769841f89aad
       extract: false
   - uses: fetch
     with:
@@ -136,6 +180,23 @@ pipeline:
       [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one guava jar in $keystore" >&2; exit 1; }
       rm "$1"
       mv "guava-${{vars.guava}}.jar" "$keystore/com.google.guava_guava-${{vars.guava}}.jar"
+
+      # The release bundles brotli4j 1.23.0, whose native jars carry the Brotli 1.2.0
+      # decoder affected by GHSA-x524-jrqf-vwq6; the operating system libbrotli cannot
+      # replace it because Brotli4j loads its own copy. Every artifact is replaced with
+      # the pinned release, which syncs that copy to Brotli 1.2.1.
+      for artifact in ${{vars.brotli4j-artifacts}}; do
+        set -- lib/com.aayushatharva.brotli4j_"$artifact"-*.jar
+        [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one $artifact jar in lib" >&2; exit 1; }
+        rm "$1"
+        mv "$artifact-${{vars.brotli4j}}.jar" "lib/com.aayushatharva.brotli4j_$artifact-${{vars.brotli4j}}.jar"
+      done
+      stale=$(find lib -name 'com.aayushatharva.brotli4j_*.jar' \
+        ! -name 'com.aayushatharva.brotli4j_*-${{vars.brotli4j}}.jar')
+      [ -z "$stale" ] || { echo "stale brotli4j jar shipped: $stale" >&2; exit 1; }
+      for artifact in ${{vars.brotli4j-artifacts}}; do
+        test -f "lib/com.aayushatharva.brotli4j_$artifact-${{vars.brotli4j}}.jar"
+      done
 
       dest="${{targets.destdir}}/usr/lib/trino"
       mkdir -p "$dest"
