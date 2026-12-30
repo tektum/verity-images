@@ -2,7 +2,7 @@ package:
   name: verity-aws-otel-collector
   # yamllint disable-line rule:line-length
   version: "0.51.0"  # renovate: datasource=github-releases depName=aws-observability/aws-otel-collector versioning=regex:^(?<major>0)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 2  # Go remediation
+  epoch: 3  # Go remediation
   description: AWS Distro for OpenTelemetry (ADOT) Collector
   copyright:
     - license: Apache-2.0
@@ -17,13 +17,18 @@ vars:
   source-commit: a7de7aa1873d9d4073fd2edaa822a78409c6c7ce
   # GHSA-q7gw-24fr-5p69 is fixed in otel/sdk, otel/trace, and otel/sdk/log v1.47.0,
   # GHSA-8wmf-6v46-5gfg in the otlptrace exporters v1.45.0, and GHSA-w34q-cm8f-9c5x
-  # in otlploggrpc v0.21.0. otel v1.47.0 requires otel/log v1.47.0, which the v0.20
-  # log exporters and the otelzap v0.19 bridge no longer compile against, so their
-  # matching releases are raised with it.
-  otel-floor: v1.47.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/sdk
+  # in otlploggrpc v0.21.0. GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937, and
+  # GHSA-g3pw-h497-xqr9 are fixed in the OTLP exporters v1.48.0 and v0.24.0. The log
+  # exporters and the otelzap bridge only compile against the otel/log release they
+  # were cut with, so all three floors move together.
+  otel-floor: v1.48.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/sdk
   # yamllint disable-line rule:line-length
-  otel-log-exporter-floor: v0.23.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
-  otelzap-floor: v0.21.0  # renovate: datasource=go depName=go.opentelemetry.io/contrib/bridges/otelzap
+  otel-log-exporter-floor: v0.24.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
+  otelzap-floor: v0.21.1  # renovate: datasource=go depName=go.opentelemetry.io/contrib/bridges/otelzap
+  # The OTLP exporters v1.48.0 raise grpc-gateway, which requires yaml/v4 v4.0.0. The
+  # libopenapi release Prometheus v0.315 needs does not compile against it, and newer
+  # libopenapi releases do not compile with Prometheus, so hold the release candidate.
+  yaml-v4-pin: v4.0.0-rc.6  # renovate: datasource=go depName=go.yaml.in/yaml/v4
   # Thrift is indirect (jaeger and zipkin receivers); its v0.25.0 fixes are not in the Go
   # vulnerability or OSV module feeds that go/remediate reads.
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
@@ -107,16 +112,19 @@ pipeline:
         go.opentelemetry.io/otel/sdk go.opentelemetry.io/otel/log go.opentelemetry.io/otel/sdk/log \
         go.opentelemetry.io/otel/exporters/otlp/otlptrace \
         go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc \
-        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp; do
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp \
+        go.opentelemetry.io/otel/exporters/stdout/stdoutlog; do
         raise_floor "$module" ${{vars.otel-floor}}
       done
-      for module in go.opentelemetry.io/otel/exporters/stdout/stdoutlog \
-        go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc \
+      for module in go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc \
         go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploghttp; do
         raise_floor "$module" ${{vars.otel-log-exporter-floor}}
       done
       raise_floor go.opentelemetry.io/contrib/bridges/otelzap ${{vars.otelzap-floor}}
       raise_floor github.com/apache/thrift ${{vars.thrift-floor}}
+      go mod edit -replace="go.yaml.in/yaml/v4=go.yaml.in/yaml/v4@${{vars.yaml-v4-pin}}"
       # The collector is one train: raise every contrib module, including
       # processor/resourcedetectionprocessor, in a single `go get` so MVS sees
       # the target set at once. pkg/pdatautil has no release on the v0.165 line
