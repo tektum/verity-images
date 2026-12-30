@@ -21,6 +21,11 @@ vars:
   # CVE-2026-82458 and the other thrift advisories fixed in v0.25.0 are not in
   # the Go vulnerability or OSV module feeds that go/remediate reads.
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
+  # go/remediate raises prometheus to a release whose own go.mod requires the
+  # automemlimit v1 API, but tempo v3.1.2 still calls the v0.7 API. Pin the v1
+  # release and carry the call-site port upstream made in
+  # 2c8a1965a7bc21d4ded26fb62ae3e3760ea4b38f.
+  automemlimit-floor: v1.0.2  # renovate: datasource=go depName=github.com/KimMachineGun/automemlimit
 
 environment:
   contents:
@@ -58,6 +63,20 @@ pipeline:
         # Tempo vendors its modules; go/remediate scans before it re-vendors.
         go mod vendor
       fi
+  # go/remediate climbs prometheus past v0.314.0 while repairing the otel
+  # module graph, and prometheus v0.316.0 requires automemlimit v1. Port the
+  # tempo v3.1.2 call site to it and raise the module before remediation
+  # re-vendors the older release it would otherwise keep.
+  - uses: patch
+    with:
+      patches: patches/automemlimit-v1.patch
+  - runs: |
+      go get github.com/KimMachineGun/automemlimit@${{vars.automemlimit-floor}}
+      go mod vendor
+      go list -m github.com/KimMachineGun/automemlimit
+      # Compile the ported call site against the selected release before the
+      # longer remediation and final build stages.
+      go build -mod=vendor ./cmd/tempo/app
   - uses: go/remediate
     with:
       modroot: .
