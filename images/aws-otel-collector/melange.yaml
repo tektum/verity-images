@@ -22,7 +22,7 @@ vars:
   # matching releases are raised with it.
   otel-floor: v1.47.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/sdk
   # yamllint disable-line rule:line-length
-  otel-log-exporter-floor: v0.23.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
+  otel-log-exporter-floor: v0.24.0  # renovate: datasource=go depName=go.opentelemetry.io/otel/exporters/otlp/otlplog/otlploggrpc
   otelzap-floor: v0.21.0  # renovate: datasource=go depName=go.opentelemetry.io/contrib/bridges/otelzap
   # Thrift is indirect (jaeger and zipkin receivers); its v0.25.0 fixes are not in the Go
   # vulnerability or OSV module feeds that go/remediate reads.
