@@ -536,6 +536,16 @@ ignore:
       https://github.com/erlang/otp/blob/OTP-27.3.4.21/erts/emulator/beam/packet_parser.c#L533,
       while the EEF CNA range lists 27.3.4.17 to before 28.0 as affected. Scoped to
       the Erlang runtime of patched/rabbitmq-4 at 27.3.4.21.
+  - vulnerability: GHSA-2h56-6pjq-xv8m
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-343g-5v7x-x325
     package:
       name: tar
@@ -566,6 +576,16 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-5mp5-f8vr-fwgg
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-5qxq-cgm8-6j7r
     package:
       name: tar
@@ -576,7 +596,37 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-5vw7-xqq4-x9hg
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-7c32-79xj-j3jp
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-8282-h5g3-523j
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-844h-fxvq-x544
     package:
       name: tar
       version: 7.5.21
@@ -606,6 +656,16 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-9pfw-68pj-348w
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-ffhw-4r4q-5cwv
     package:
       name: tar
@@ -616,7 +676,27 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-fv35-hr65-fh5c
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-gvrf-jx37-rjv5
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-hjrx-998g-jwmr
     package:
       name: tar
       version: 7.5.21
@@ -666,6 +746,16 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-p4w4-63wp-74wq
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-p96f-8xj2-g85p
     package:
       name: tar
@@ -677,6 +767,16 @@ ignore:
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
   - vulnerability: GHSA-ph3c-p786-j4rp
+    package:
+      name: tar
+      version: 7.5.21
+      type: npm
+    reason: >-
+      Temporary owner-approved exception, not a wrong match: npm bundles tar 7.x and
+      cannot call the tar 8 API, so no npm release takes the fix. It ships in
+      images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
+      (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-qm2x-gh7j-rqqf
     package:
       name: tar
       version: 7.5.21
