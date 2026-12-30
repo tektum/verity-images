@@ -1,0 +1,36 @@
+knative.dev/pkg release-1.24 builds its default OpenTelemetry resource with the
+schema URL of the semconv package it pins (v1.43.0), while the otel/sdk release
+that go/remediate moves to (v1.48.0, for GHSA-q7gw-24fr-5p69 and the OTLP
+exporter advisories GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937 and
+GHSA-g3pw-h497-xqr9) builds resource.Default() with semconv v1.45.0.
+resource.Merge rejects two different non-empty schema URLs, and knative panics
+on that error at start-up:
+
+  panic: conflicting Schema URL: https://opentelemetry.io/schemas/1.45.0 and
+  https://opentelemetry.io/schemas/1.43.0
+  knative.dev/pkg/observability/resource.Default default.go:66
+
+Merge the knative attributes schemaless, so the merged resource keeps the schema
+URL of the SDK that is actually built. The attribute keys and values are
+unchanged; only the schema URL of the resource knative contributes is dropped.
+--- a/vendor/knative.dev/pkg/observability/resource/default.go
++++ b/vendor/knative.dev/pkg/observability/resource/default.go
+@@ -53,12 +53,14 @@
+ 		attrs = append(attrs, semconv.K8SPodName(pn))
+ 	}
+ 
+-	// Ignore the error because it complains about semconv
+-	// schema version differences
++	// The SDK resource carries the schema URL of the OpenTelemetry SDK release
++	// that is built, while the semconv package pinned above reports the URL of
++	// an older one. resource.Merge rejects two different non-empty schema URLs
++	// and knative panics on that error at start-up, so merge these attributes
++	// without a schema URL and keep the SDK's.
+ 	resource, err := resource.Merge(
+ 		resource.Default(),
+-		resource.NewWithAttributes(
+-			semconv.SchemaURL,
++		resource.NewSchemaless(
+ 			attrs...,
+ 		),
+ 	)
