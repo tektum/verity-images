@@ -2,7 +2,7 @@ package:
   name: verity-policy-controller
   # yamllint disable-line rule:line-length
   version: "0.15.1"  # renovate: datasource=github-releases depName=sigstore/policy-controller versioning=regex:^(?<major>0)\.(?<minor>\d+)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 0
+  epoch: 1  # Knative semconv patch
   description: Sigstore policy-controller admission webhook
   copyright:
     - license: Apache-2.0
@@ -49,20 +49,29 @@ pipeline:
       expected-commit: ${{vars.source-commit}}
 
   # v0.15.1 pins knative.dev/pkg at a 2023 revision affected by
-  # GHSA-2hw4-c9m4-f2fj (GO-2026-6880, unbounded admission request bodies).
-  # Its first fixed revision (release-1.22) uses OpenTelemetry semconv v1.40.0,
-  # while the otel/sdk fix for GHSA-q7gw-24fr-5p69 (v1.47.0) builds its default
-  # resource on semconv v1.43.0, and knative's resource merge then panics at
-  # start-up with "conflicting Schema URL". release-1.24 is built against
-  # otel/sdk v1.47.0 and semconv v1.43.0, so take it before remediation.
+  # GHSA-2hw4-c9m4-f2fj (GO-2026-6880, unbounded admission request bodies), so
+  # raise it to release-1.24 before remediation. That release wraps OpenTelemetry
+  # semconv v1.43.0, while go/remediate moves otel to v1.48.0, whose default
+  # resource is built on semconv v1.45.0; knative's own resource merge then
+  # panics at start-up with "conflicting Schema URL". Move the knative wrapper
+  # to the semconv package of the otel release that is actually built, reapplied
+  # by remediation after each re-vendor.
   - runs: |
       go get knative.dev/pkg@${{vars.knative-pkg-floor}}
       go mod tidy
+
+  # Vendor so go/remediate can reapply the knative wrapper patch after every
+  # re-vendor; upstream does not commit a vendor directory.
+  - runs: |
+      go list -mod=mod -deps ./cmd/webhook >/dev/null
+      go mod vendor
+      test -d vendor/knative.dev/pkg/observability/semconv
 
   - uses: go/remediate
     with:
       modroot: .
       packages: ./cmd/webhook
+      vendor-patches: patches/knative-semconv-otel-1.45.patch
 
   # Same build as the upstream ko image (.ko.yaml build `policy-controller`:
   # ./cmd/webhook, CGO_ENABLED=0, -trimpath) with the Makefile LDFLAGS stamps

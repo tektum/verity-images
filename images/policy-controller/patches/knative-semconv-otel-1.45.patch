@@ -1,0 +1,30 @@
+The otel/sdk fix for GHSA-q7gw-24fr-5p69 (v1.47.0) and the OTLP exporter fixes
+for GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937 and GHSA-g3pw-h497-xqr9 (v1.48.0)
+move go/remediate to otel v1.48.0, whose default resource is built on semconv
+v1.45.0. The pinned knative.dev/pkg release-1.24 still imports semconv v1.43.0
+in its own semconv wrapper, so its resource merge panics at start-up with
+"conflicting Schema URL: .../1.45.0 and .../1.43.0". Move the wrapper to the
+semconv package of the otel release that is actually built: it uses only
+symbols v1.45.0 still provides.
+--- a/vendor/knative.dev/pkg/observability/semconv/semconv.go
++++ b/vendor/knative.dev/pkg/observability/semconv/semconv.go
+@@ -18,7 +18,7 @@
+ 
+ import (
+ 	"go.opentelemetry.io/otel/attribute"
+-	semconv "go.opentelemetry.io/otel/semconv/v1.43.0"
++	semconv "go.opentelemetry.io/otel/semconv/v1.45.0"
+ )
+ 
+ const (
+--- a/vendor/knative.dev/pkg/observability/semconv/httpconv/httpconv.go
++++ b/vendor/knative.dev/pkg/observability/semconv/httpconv/httpconv.go
+@@ -18,7 +18,7 @@
+ 
+ import (
+ 	"go.opentelemetry.io/otel/metric"
+-	"go.opentelemetry.io/otel/semconv/v1.43.0/httpconv"
++	"go.opentelemetry.io/otel/semconv/v1.45.0/httpconv"
+ )
+ 
+ type (
