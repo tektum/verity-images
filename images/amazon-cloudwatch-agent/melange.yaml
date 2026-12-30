@@ -16,6 +16,17 @@ vars:
   source-commit: c98cd28dcc04b8abe43deaca451422886d74ede2
   prometheus-floor: v0.312.0  # renovate: datasource=go depName=github.com/prometheus/prometheus
   thrift-floor: v0.25.0  # renovate: datasource=go depName=github.com/apache/thrift
+  # GHSA-49pp-h3pg-v763, GHSA-fjhj-hvgg-j937 and GHSA-g3pw-h497-xqr9 are fixed in
+  # the OTLP metric and trace exporters v1.48.0 and the log exporters v0.24.0.
+  # Those releases raise grpc-gateway, which requires go.yaml.in/yaml/v4 v4.0.0,
+  # while the libopenapi release Prometheus v0.315 links does not compile against
+  # it: the repair walks Prometheus to v0.316 and the amazon-contributing
+  # prometheusreceiver fork past the v0.165.1 that upstream replaces into the
+  # graph, which omnibump cannot move because it is a replace directive, so
+  # remediation stops with no module graph progress. Hold yaml/v4 at the release
+  # the image ships, as images/aws-otel-collector does, so libopenapi and
+  # Prometheus stay where upstream pins them and remediation converges.
+  yaml-v4-pin: v4.0.0-rc.6  # renovate: datasource=go depName=go.yaml.in/yaml/v4
   # go/remediate fixes GO-2026-7051 and GO-2026-7052 by raising x/net to v0.64.0,
   # whose requirement set needs x/sys v0.50.0, x/text v0.44.0, x/term v0.48.0 and
   # x/crypto v0.60.0. Omnibump raises x/net alone, leaving go.sum without those
@@ -49,6 +60,8 @@ pipeline:
   # amazon-contributing prometheusreceiver fork compiles against, so remediation
   # cannot repair it; the 3.12 line has both. Thrift is an indirect dependency
   # that govulncheck finds unreachable but Grype matches at module granularity.
+  # The yaml/v4 pin keeps the raised OTLP exporters buildable with the Prometheus
+  # and libopenapi releases upstream replaces into the module graph.
   - runs: |
       raise_floor() {
         current="$(GOTOOLCHAIN=local go list -m -f '{{.Version}}' "$1")"
@@ -66,6 +79,7 @@ pipeline:
       raise_floor github.com/prometheus/prometheus ${{vars.prometheus-floor}}
       raise_floor github.com/apache/thrift ${{vars.thrift-floor}}
       raise_floor golang.org/x/net ${{vars.x-net-floor}}
+      go mod edit -replace="go.yaml.in/yaml/v4=go.yaml.in/yaml/v4@${{vars.yaml-v4-pin}}"
   - uses: go/remediate
     with:
       modroot: .
