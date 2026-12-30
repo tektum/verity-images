@@ -93,10 +93,18 @@ until curl --fail --silent --max-time 10 "$base/api/v1/namespaces/verity" >"$wor
   sleep 1
 done
 grep -q 'NAMESPACE_STATE_REGISTERED' "$work/ns.json" || fail 'namespace is not registered'
-status=$(curl --silent --output "$work/start.json" --write-out '%{http_code}' --max-time 20 \
-  -X POST -H 'content-type: application/json' \
-  -d '{"workflowType":{"name":"VerityWorkflow"},"taskQueue":{"name":"verity-tq"},"requestId":"verity-1"}' \
-  "$base/api/v1/namespaces/verity/workflows/verity-wf-1")
+# The frontend answers before the history service has joined the ring, and returns 503
+# until then. Only that status is retried; requestId makes a repeated start idempotent.
+i=0
+while :; do
+  status=$(curl --silent --output "$work/start.json" --write-out '%{http_code}' --max-time 20 \
+    -X POST -H 'content-type: application/json' \
+    -d '{"workflowType":{"name":"VerityWorkflow"},"taskQueue":{"name":"verity-tq"},"requestId":"verity-1"}' \
+    "$base/api/v1/namespaces/verity/workflows/verity-wf-1")
+  i=$((i + 1))
+  [ "$status" = 503 ] && [ "$i" -lt 30 ] || break
+  sleep 1
+done
 [ "$status" = 200 ] || { cat "$work/start.json" >&2; fail "workflow start returned $status"; }
 grep -q 'WORKFLOW_EXECUTION_STATUS_RUNNING' "$work/start.json" || fail 'started workflow is not running'
 
