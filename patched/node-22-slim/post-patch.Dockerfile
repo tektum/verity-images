@@ -4,7 +4,7 @@ FROM ${BASE}
 ARG NPM_VERSION=12.0.2 # renovate: datasource=npm depName=npm
 ARG IP_ADDRESS_VERSION=10.7.4 # renovate: datasource=npm depName=ip-address
 ARG UNDICI_VERSION=6.29.1 # renovate: datasource=npm depName=undici
-ARG BRACE_EXPANSION_VERSION=5.0.12 # renovate: datasource=npm depName=brace-expansion
+ARG BRACE_EXPANSION_VERSION=5.1.6 # renovate: datasource=npm depName=brace-expansion
 ARG POSTCSS_SELECTOR_PARSER_VERSION=7.1.8 # renovate: datasource=npm depName=postcss-selector-parser
 ARG SEMVER_VERSION=7.8.6 # renovate: datasource=npm depName=semver
 ARG HTTP_CACHE_SEMANTICS_VERSION=4.3.0 # renovate: datasource=npm depName=http-cache-semantics
@@ -14,9 +14,9 @@ ARG HTTP_CACHE_SEMANTICS_VERSION=4.3.0 # renovate: datasource=npm depName=http-c
 # to tar 8, so a tar bump here must update those entries too.
 ARG TAR_VERSION=7.5.21 # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
 ARG GLOB_VERSION=14.0.6 # renovate: datasource=npm depName=glob
-ARG MINIMATCH_VERSION=11.0.10 # renovate: datasource=npm depName=minimatch
+ARG MINIMATCH_VERSION=11.0.25 # renovate: datasource=npm depName=minimatch
 ARG PATH_SCURRY_VERSION=3.0.0 # renovate: datasource=npm depName=path-scurry
-ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.0 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
+ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.13 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
 # glob 14 and minimatch 11 are outside the ranges npm and its bundled
 # dependents declare, so `npm ls -g --all` would report them invalid. After the
