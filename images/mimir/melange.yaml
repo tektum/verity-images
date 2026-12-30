@@ -64,6 +64,14 @@ pipeline:
       # Mimir's Prometheus fork builds against. Force the candidate the fork is
       # cut with so the graph stays consistent after remediation.
       go mod edit -replace="go.yaml.in/yaml/v4=go.yaml.in/yaml/v4@${{vars.yaml-v4-pin}}"
+      # Mimir vendors its modules, so vendor/modules.txt has to record the
+      # replacement before remediation runs: go/remediate scans with govulncheck
+      # in vendor mode, and -mod=vendor rejects a go.mod replace the vendor tree
+      # does not mark. Resync the tree the way upstream's `make mod-check` does.
+      # The pin is the version Mimir already selects, so only the replacement
+      # marker changes; fail here, not inside remediation, if that stops holding.
+      go mod vendor
+      grep -F 'go.yaml.in/yaml/v4 => go.yaml.in/yaml/v4' vendor/modules.txt
   - uses: go/remediate
     with:
       modroot: .
