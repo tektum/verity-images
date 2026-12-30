@@ -49,6 +49,24 @@ vars:
   # and the shipped plugins carry 33.7.2; the plugin's jar is replaced with this release.
   # yamllint disable-line rule:line-length
   guava: 33.7.2-jre  # renovate: datasource=maven depName=com.google.guava:guava versioning=regex:^(?<major>33)\.(?<minor>\d+)\.(?<patch>\d+)-jre$
+  # The release bundles brotli4j 1.23.0, whose native-* jars carry a Brotli decoder
+  # affected by GHSA-x524-jrqf-vwq6 (CVE-2026-111497), fixed in 1.24.0; the six jars
+  # in lib/ are replaced with this release. The native libraries are the only change,
+  # the Java API is unchanged, and only the running architecture's library is loaded.
+  # yamllint disable-line rule:line-length
+  brotli4j: 1.24.0  # renovate: datasource=maven depName=com.aayushatharva.brotli4j:brotli4j versioning=maven
+  # yamllint disable-line rule:line-length
+  brotli4j-sha256: cd0ac4425d2c8449723c93d66ec4379faf1093eb6609ede83e49947f90a772e8
+  # yamllint disable-line rule:line-length
+  brotli4j-service-sha256: 2fee8a977d617c4904f3260eca8a294927ec5364026478f82014484e96e8bfa5
+  # yamllint disable-line rule:line-length
+  brotli4j-native-linux-x86_64-sha256: 49e5c5bcefb2d4247d3a2859d15ae90086b4c4089e08f2a560b8ac011e61ab06
+  # yamllint disable-line rule:line-length
+  brotli4j-native-linux-aarch64-sha256: 25a03e939aba702375563c9248797cc9c76480b91dbd92dfe4a21fc51ce0ffdf
+  # yamllint disable-line rule:line-length
+  brotli4j-native-osx-x86_64-sha256: adf6e516de53d6c9836759eaf52e9b9cb2c1faca2897cdb8019219d27a72b2c1
+  # yamllint disable-line rule:line-length
+  brotli4j-native-osx-aarch64-sha256: e005668daaf6dfaa1d23b6960ab0256ca989e536c1925c4e6478769841f89aad
 
 environment:
   contents:
@@ -79,6 +97,42 @@ pipeline:
     with:
       uri: https://repo1.maven.org/maven2/com/google/guava/guava/${{vars.guava}}/guava-${{vars.guava}}.jar
       expected-sha256: b530942257fb935f8b2cfaa5f8eb5bd59c555fd8e8d01b8ce98912e077ea606c
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/brotli4j/${{vars.brotli4j}}/brotli4j-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/service/${{vars.brotli4j}}/service-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-service-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-linux-x86_64/${{vars.brotli4j}}/native-linux-x86_64-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-native-linux-x86_64-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-linux-aarch64/${{vars.brotli4j}}/native-linux-aarch64-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-native-linux-aarch64-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-osx-x86_64/${{vars.brotli4j}}/native-osx-x86_64-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-native-osx-x86_64-sha256}}
+      extract: false
+  - uses: fetch
+    with:
+      # yamllint disable-line rule:line-length
+      uri: https://repo1.maven.org/maven2/com/aayushatharva/brotli4j/native-osx-aarch64/${{vars.brotli4j}}/native-osx-aarch64-${{vars.brotli4j}}.jar
+      expected-sha256: ${{vars.brotli4j-native-osx-aarch64-sha256}}
       extract: false
   - uses: fetch
     with:
@@ -136,6 +190,52 @@ pipeline:
       [ "$#" -eq 1 ] && [ -f "$1" ] || { echo "expected one guava jar in $keystore" >&2; exit 1; }
       rm "$1"
       mv "guava-${{vars.guava}}.jar" "$keystore/com.google.guava_guava-${{vars.guava}}.jar"
+
+      # The 484 archive bundles brotli4j 1.23.0, whose native Brotli decoder has
+      # the out-of-bounds write of GHSA-x524-jrqf-vwq6 (CVE-2026-111497); 1.24.0
+      # replaces the vendored Brotli. Only the native libraries differ between the
+      # two releases and the Java API is unchanged, and Java loads just the running
+      # architecture's library, so the whole bundled set moves to the floor below.
+      # A release that already bundles the floor or newer keeps its own jars.
+      brotli_floor=${{vars.brotli4j}}
+      # True when dotted version $1 is lower than $2.
+      lower() {
+        a=$1 b=$2
+        while [ -n "$a" ]; do
+          x=${a%%.*} y=${b%%.*}
+          [ "$x" -lt "$y" ] && return 0
+          [ "$x" -gt "$y" ] && return 1
+          case "$a" in *.*) a=${a#*.} ;; *) a= ;; esac
+          case "$b" in *.*) b=${b#*.} ;; *) b= ;; esac
+        done
+        return 1
+      }
+      bundled=
+      for jar in lib/com.aayushatharva.brotli4j_*.jar; do
+        [ -f "$jar" ] || { echo "the release bundles no brotli4j jar" >&2; exit 1; }
+        found=${jar##*-}
+        [ -z "$bundled" ] || [ "$bundled" = "${found%.jar}" ] ||
+          { echo "the release bundles several brotli4j versions" >&2; exit 1; }
+        bundled=${found%.jar}
+      done
+      if lower "$bundled" "$brotli_floor"; then
+        for artifact in brotli4j service native-linux-x86_64 native-linux-aarch64 \
+          native-osx-x86_64 native-osx-aarch64; do
+          jar="lib/com.aayushatharva.brotli4j_$artifact-$bundled.jar"
+          [ -f "$jar" ] || { echo "the release is missing $jar" >&2; exit 1; }
+          [ -f "$artifact-$brotli_floor.jar" ] ||
+            { echo "nothing fetched to replace $jar" >&2; exit 1; }
+          rm "$jar"
+          mv "$artifact-$brotli_floor.jar" "${jar%-$bundled.jar}-$brotli_floor.jar"
+        done
+      elif [ "$bundled" != "$brotli_floor" ]; then
+        echo "the release bundles brotli4j $bundled, newer than the $brotli_floor floor" >&2
+      fi
+      for jar in lib/com.aayushatharva.brotli4j_*.jar; do
+        found=${jar##*-}
+        lower "${found%.jar}" "$brotli_floor" &&
+          { echo "bundled brotli4j is below the floor: $jar" >&2; exit 1; }
+      done
 
       dest="${{targets.destdir}}/usr/lib/trino"
       mkdir -p "$dest"
@@ -205,6 +305,7 @@ test:
       packages:
         - apk-tools
         - openjdk-25-default-jvm
+        - unzip
   pipeline:
     - runs: |
         test -x /usr/lib/trino/bin/launcher
@@ -215,6 +316,30 @@ test:
         apk info --license "${{package.name}}" | grep -Fx Apache-2.0
         grep -F 'Apache License' "/usr/share/licenses/${{package.name}}/LICENSE"
         trino --version | grep -F "${{package.version}}"
+        # GHSA-x524-jrqf-vwq6 is fixed only from brotli4j 1.24.0: the image ships
+        # one brotli4j release, at or above that floor, with its native decoders.
+        bundled=
+        for jar in /usr/lib/trino/lib/com.aayushatharva.brotli4j_*.jar; do
+          found=${jar##*-}
+          found=${found%.jar}
+          [ -z "$bundled" ] || [ "$bundled" = "$found" ] ||
+            { echo "image ships several brotli4j releases" >&2; exit 1; }
+          bundled=$found
+        done
+        [ -n "$bundled" ] || { echo "image ships no brotli4j jar" >&2; exit 1; }
+        a=$bundled b=${{vars.brotli4j}}
+        while [ "$a" != "$b" ] && [ -n "$a" ]; do
+          x=${a%%.*} y=${b%%.*}
+          if [ "$x" -gt "$y" ]; then break; fi
+          [ "$x" -eq "$y" ] ||
+            { echo "image ships brotli4j $bundled, below the ${{vars.brotli4j}} floor" >&2; exit 1; }
+          case "$a" in *.*) a=${a#*.} ;; *) a= ;; esac
+          case "$b" in *.*) b=${b#*.} ;; *) b= ;; esac
+        done
+        for jar in /usr/lib/trino/lib/com.aayushatharva.brotli4j_native-linux-*.jar; do
+          unzip -l "$jar" | grep -E ' lib/linux-[a-z0-9_]+/libbrotli\.so$' >/dev/null ||
+            { echo "native jar $jar carries no Linux Brotli decoder" >&2; exit 1; }
+        done
 
 update:
   enabled: true
