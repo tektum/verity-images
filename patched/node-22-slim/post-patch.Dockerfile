@@ -13,15 +13,15 @@ ARG HTTP_CACHE_SEMANTICS_VERSION=4.3.0 # renovate: datasource=npm depName=http-c
 # The advisories 7.5.21 does carry are ignored in .grype.yaml until npm moves
 # to tar 8, so a tar bump here must update those entries too.
 ARG TAR_VERSION=7.5.21 # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
-ARG GLOB_VERSION=14.0.6 # renovate: datasource=npm depName=glob
-ARG MINIMATCH_VERSION=11.0.25 # renovate: datasource=npm depName=minimatch
-ARG PATH_SCURRY_VERSION=3.0.0 # renovate: datasource=npm depName=path-scurry
+ARG GLOB_VERSION=15.0.14 # renovate: datasource=npm depName=glob
+ARG MINIMATCH_VERSION=11.0.26 # renovate: datasource=npm depName=minimatch
+ARG PATH_SCURRY_VERSION=4.1.5 # renovate: datasource=npm depName=path-scurry
 ARG NONRECURSIVE_GLOB_MATCH_VERSION=1.1.13 # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
-# glob 14 and minimatch 11 are outside the ranges npm and its bundled
+# glob 15 and minimatch 11 are outside the ranges npm and its bundled
 # dependents declare, so `npm ls -g --all` would report them invalid. After the
 # overlay, raise each such range to the overlaid version. The rewritten
-# consumers are pinned in `expected` and were checked for APIs that glob 14 and
+# consumers are pinned in `expected` and were checked for APIs that glob 15 and
 # minimatch 11 removed; the build fails if an npm bump changes that set.
 RUN set -eux; \
     tmp="$(mktemp -d)"; \
