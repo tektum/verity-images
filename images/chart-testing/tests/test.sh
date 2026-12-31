@@ -42,9 +42,10 @@ done
 
 # Wolfi's kubectl 1.37 stream stops before the revision that clears its
 # OpenTelemetry Go exporters, so the runtime kubectl must come from the 1.38
-# stream. Read the stamped version the same way images/kubectl does.
-kubectl_version=$(docker run --rm --network none "$image" version --client --output=yaml \
-  | awk '$1 == "gitVersion:" { print $2 }')
+# stream. The image entrypoint is ct, so run kubectl directly the way
+# images/kubectl does and read the stamped gitVersion.
+kubectl_version=$(docker run --rm --network none --entrypoint /usr/bin/kubectl "$image" \
+  version --client --output=yaml | awk '$1 == "gitVersion:" { print $2 }')
 case "$kubectl_version" in
   v1.38.*) ;;
   *) fail "runtime kubectl is ${kubectl_version:-unknown}, want the v1.38 stream" ;;
