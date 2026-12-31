@@ -836,3 +836,19 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-7r39-x8rp-x2hf
+    package:
+      name: debug
+      version: 0.2.1
+      type: gem
+    reason: >-
+      Wrong match: images/jruby/9.4 and images/jruby/10.1 ship the retired tracer gem
+      debug 0.2.1, whose released contents are the single file lib/debug.rb
+      (https://rubygems.org/downloads/debug-0.2.1.gem) with no remote debugger, greeting
+      or connection cookie. The advisory fixes only the rdbg greeting in
+      lib/debug/server.rb, changed by
+      https://github.com/ruby/debug/commit/868870de106aff824932d81a7af342a27d379413,
+      whose message says the bypass dates from v1.6.0, and the reviewer's range in
+      https://github.com/advisories/GHSA-wg5r-4h8f-3w25 starts at 1.6.0. The range here
+      has no lower bound, so Grype matches 0.2.1; every debug 1.6.0 or later is left
+      unscoped, including the bundled 1.9.2 and 1.11.1 of images/ruby.

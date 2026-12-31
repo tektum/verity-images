@@ -43,6 +43,11 @@ for gem in fluentd oj rexml async async-http yajl-ruby; do
   printf '%s\n' "$gems" | grep -E "^$gem " >/dev/null || fail "gem not installed: $gem"
 done
 
+# Only the pinned, fixed debug gem may be installed: ruby-4.0 bundles an older
+# one whose remote debugger does not check the connection cookie.
+debuggems=$(printf '%s\n' "$gems" | grep -E '^debug ' || true)
+test "$debuggems" = 'debug (1.11.2)' || fail "unexpected debug gem: $debuggems"
+
 # The default configuration of the image is valid.
 docker run --rm "$image" fluentd --dry-run >/dev/null 2>&1 || fail "default configuration failed --dry-run"
 
