@@ -98,6 +98,7 @@ while IFS=$'\t' read -r name version track reference digest input_digest context
   # verification itself is unchanged: a signature that stays unverified after
   # the last attempt still fails the shard. The registry can also return only
   # some of the attestations, so a set without both platform SBOMs is retried.
+  # Such answers have outlasted 12 seconds, so wait as long as attest_sboms.sh.
   for attempt in 1 2 3; do
     if cosign verify-attestation --type spdxjson --certificate-identity-regexp "$identity_regexp" \
       --certificate-oidc-issuer "$issuer" "$reference" >"$work/attestation.json" &&
@@ -113,7 +114,7 @@ while IFS=$'\t' read -r name version track reference digest input_digest context
         "$name" "$version" >&2
       exit 1
     fi
-    sleep 5
+    sleep $((attempt * 15))
   done
   platforms=()
   for arch in amd64 arm64; do
