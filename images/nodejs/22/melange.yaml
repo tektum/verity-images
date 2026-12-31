@@ -1,7 +1,7 @@
 package:
   name: verity-nodejs-22
   version: "22.24.0"  # renovate: datasource=github-releases depName=nodejs/node
-  epoch: 1
+  epoch: 2
   description: Node.js 22 built from the official source release, with npm and corepack.
   copyright:
     - license: MIT
@@ -34,11 +34,11 @@ vars:
   # to tar 8, so a tar bump here must update those entries too.
   # yamllint disable-line rule:line-length
   tar-version: "7.5.21"  # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
-  # glob 14 needs minimatch 11 and path-scurry 3; minimatch 11 needs
+  # glob 15 needs minimatch 11 and path-scurry 4; minimatch 11 needs
   # @isaacs/nonrecursive-glob-match. npm still bundles glob 13 and minimatch 10.
-  glob-version: "14.0.6"  # renovate: datasource=npm depName=glob
-  minimatch-version: "11.0.25"  # renovate: datasource=npm depName=minimatch
-  path-scurry-version: "3.0.0"  # renovate: datasource=npm depName=path-scurry
+  glob-version: "15.0.14"  # renovate: datasource=npm depName=glob
+  minimatch-version: "11.0.26"  # renovate: datasource=npm depName=minimatch
+  path-scurry-version: "4.1.5"  # renovate: datasource=npm depName=path-scurry
   nonrecursive-glob-match-version: "1.1.13"  # renovate: datasource=npm depName=@isaacs/nonrecursive-glob-match
 
 environment:
@@ -136,19 +136,19 @@ pipeline:
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/glob/-/glob-${{vars.glob-version}}.tgz
-      expected-sha256: 25783530017d408140b709492053f419379b272ecd6ec36b09e23b65bc2e7467
+      expected-sha256: 4c3cd28bc82f07d6e7fa52f7e0a6f191abd54c95451f92d49199ea6159625b9b
       extract: false
 
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/minimatch/-/minimatch-${{vars.minimatch-version}}.tgz
-      expected-sha256: 147faa03dad9e35867eb987b4ec83cb9ffb0d8e838593dae717597c95485add3
+      expected-sha256: f48708ef3fce4a62dc5167b098f787a517cf5a17feeb7d46945eae800dae0e20
       extract: false
 
   - uses: fetch
     with:
       uri: https://registry.npmjs.org/path-scurry/-/path-scurry-${{vars.path-scurry-version}}.tgz
-      expected-sha256: 28d5862f70595973f00d63bb219083d6ed7a28488685a73a1c3340ba55688675
+      expected-sha256: d704672d63f96970ed2f58bf36c599c0f9bff7b2b2dcd764e050da481956cbaf
       extract: false
 
   - uses: fetch
@@ -216,10 +216,10 @@ pipeline:
         tar -xzf "${1##*/}-$2.tgz" --strip-components=1 -C "$npm_dir/node_modules/$1"
         [ "$(./out/Release/node -p "require('$npm_dir/node_modules/$1/package.json').version")" = "$2" ]
       done
-      # glob 14 and minimatch 11 are outside the ranges npm and its bundled
+      # glob 15 and minimatch 11 are outside the ranges npm and its bundled
       # dependents declare, so `npm ls -g --all` would report them invalid.
       # Raise each such range to the overlaid version. The rewritten consumers
-      # are pinned below and were checked for APIs that glob 14 and minimatch 11
+      # are pinned below and were checked for APIs that glob 15 and minimatch 11
       # removed; the build fails if an npm bump changes that set.
       ./out/Release/node -e '
       const fs = require("fs");
