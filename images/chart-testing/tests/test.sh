@@ -40,6 +40,14 @@ for tool in helm git yamllint yamale kubectl; do
     || fail "$tool is missing from PATH"
 done
 
+# The image installs the kubectl-1.38-default package, so ct's kubectl must stay
+# on that stream; a stale default package would otherwise pass silently.
+kubectl_version=$(docker run --rm --network none --entrypoint kubectl "$image" \
+  version --client --output=yaml | awk '$1 == "gitVersion:" { print $2 }')
+printf '%s\n' "$kubectl_version" | grep -Eq '^v1[.]38[.][0-9]+$' \
+  || fail "kubectl is $kubectl_version, want v1.38.x"
+printf 'KUBECTL %s\n' "$kubectl_version"
+
 if ct "$work" --no-such-flag >/dev/null 2>&1; then
   fail 'unknown flag was accepted'
 fi

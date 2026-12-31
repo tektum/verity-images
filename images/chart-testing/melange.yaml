@@ -14,7 +14,7 @@ package:
       - ca-certificates-bundle
       - git
       - helm-4
-      - kubectl-1.37-default
+      - kubectl-1.38-default
       - openssh-client
       - py3.13-yamale-bin
       - wolfi-baselayout
@@ -102,6 +102,7 @@ test:
         yamllint --version
         yamale --help >/dev/null
         kubectl version --client >/dev/null
+        kubectl version --client --output=yaml | grep -E '^  gitVersion: v1[.]38[.]'
         apk info --who-owns /usr/bin/ct \
           | grep -F "${{package.name}}-${{package.full-version}}"
         apk info --license "${{package.name}}" | grep -Fx Apache-2.0
