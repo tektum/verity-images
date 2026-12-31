@@ -40,6 +40,16 @@ for tool in helm git yamllint yamale kubectl; do
     || fail "$tool is missing from PATH"
 done
 
+# Wolfi's kubectl 1.37 stream stops before the revision that clears its
+# OpenTelemetry Go exporters, so the runtime kubectl must come from the 1.38
+# stream. Read the stamped version the same way images/kubectl does.
+kubectl_version=$(docker run --rm --network none "$image" version --client --output=yaml \
+  | awk '$1 == "gitVersion:" { print $2 }')
+case "$kubectl_version" in
+  v1.38.*) ;;
+  *) fail "runtime kubectl is ${kubectl_version:-unknown}, want the v1.38 stream" ;;
+esac
+
 if ct "$work" --no-such-flag >/dev/null 2>&1; then
   fail 'unknown flag was accepted'
 fi

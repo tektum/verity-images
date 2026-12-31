@@ -2,7 +2,7 @@ package:
   name: verity-chart-testing
   # yamllint disable-line rule:line-length
   version: "3.15.0"  # renovate: datasource=github-releases depName=helm/chart-testing versioning=regex:^(?<major>3)\.(?<minor>15)\.(?<patch>\d+)$ extractVersion=^v(?<version>.+)$
-  epoch: 0
+  epoch: 1  # kubectl 1.38 runtime stream
   description: Lint and test Helm charts with chart-testing (ct)
   copyright:
     - license: Apache-2.0
@@ -14,7 +14,12 @@ package:
       - ca-certificates-bundle
       - git
       - helm-4
-      - kubectl-1.37-default
+      # Wolfi's kubectl 1.37 stream stops at 1.37.4-r2, whose binary still
+      # carries the OpenTelemetry Go exporters that Wolfi's security data
+      # marks fixed in 1.37.4-r4, a revision the index does not publish for
+      # either architecture. Take the next stream instead: the package name
+      # pins the minor line and the newest published 1.38 build resolves.
+      - kubectl-1.38-default
       - openssh-client
       - py3.13-yamale-bin
       - wolfi-baselayout
