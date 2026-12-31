@@ -43,6 +43,13 @@ for gem in fluentd oj rexml async async-http yajl-ruby; do
   printf '%s\n' "$gems" | grep -E "^$gem " >/dev/null || fail "gem not installed: $gem"
 done
 
+# The debug gem Ruby bundles must check the remote debugger cookie on every
+# greeting (GHSA-7r39-x8rp-x2hf, GHSA-wg5r-4h8f-3w25), fixed in 1.11.2.
+docker run --rm --entrypoint ruby "$image" -e '
+  have = Gem::Specification.select { |spec| spec.name == "debug" }.map(&:version)
+  abort "debug gems: #{have.join(", ")}" if have.empty? || have.min < Gem::Version.new("1.11.2")
+' || fail "debug gem is missing or older than 1.11.2"
+
 # The default configuration of the image is valid.
 docker run --rm "$image" fluentd --dry-run >/dev/null 2>&1 || fail "default configuration failed --dry-run"
 

@@ -9,7 +9,7 @@ package:
     runtime:
       - busybox
       - ca-certificates-bundle
-      - ruby-4.0
+      - ruby-4.1
   resources:
     cpu: "2"
     memory: 4Gi
@@ -24,8 +24,8 @@ environment:
       - build-base
       - busybox
       - ca-certificates-bundle
-      - ruby-4.0
-      - ruby-4.0-dev
+      - ruby-4.1
+      - ruby-4.1-dev
 
 pipeline:
   # fluentd's gemspec calls `git ls-files`, so the gem is built from the tagged
@@ -90,7 +90,7 @@ pipeline:
         tzinfo 2.0.6  # renovate: datasource=rubygems depName=tzinfo
         tzinfo-data 1.2026.6  # renovate: datasource=rubygems depName=tzinfo-data
         webrick 1.9.2  # renovate: datasource=rubygems depName=webrick
-        yajl-ruby 1.4.3  # renovate: datasource=rubygems depName=yajl-ruby
+        yajl-ruby 1.4.5  # renovate: datasource=rubygems depName=yajl-ruby
         zstd-ruby 1.5.7.1  # renovate: datasource=rubygems depName=zstd-ruby
       EOF
 
