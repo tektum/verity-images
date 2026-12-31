@@ -43,10 +43,15 @@ for gem in fluentd oj rexml async async-http yajl-ruby; do
   printf '%s\n' "$gems" | grep -E "^$gem " >/dev/null || fail "gem not installed: $gem"
 done
 
-# Only the pinned, fixed debug gem may be installed: ruby-4.0 bundles an older
-# one whose remote debugger does not check the connection cookie.
-debuggems=$(printf '%s\n' "$gems" | grep -E '^debug ' || true)
-test "$debuggems" = 'debug (1.11.2)' || fail "unexpected debug gem: $debuggems"
+# The bundled debug gem must check the remote debugger connection cookie
+# (GHSA-7r39-x8rp-x2hf, GHSA-wg5r-4h8f-3w25): 1.11.2 is the first release that
+# does. ruby-4.0 bundles 1.11.1, so a regression to that runtime fails here.
+docker run --rm --entrypoint ruby "$image" -e '
+  require "rubygems"
+  have = Gem::Specification.find_all_by_name("debug").map(&:version)
+  abort "no debug gem installed" if have.empty?
+  abort "debug #{have.map(&:to_s).join(", ")} is older than 1.11.2" if have.any? { |v| v < Gem::Version.new("1.11.2") }
+' || fail "debug gem is missing or older than the fixed 1.11.2"
 
 # The default configuration of the image is valid.
 docker run --rm "$image" fluentd --dry-run >/dev/null 2>&1 || fail "default configuration failed --dry-run"
