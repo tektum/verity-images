@@ -836,3 +836,15 @@ ignore:
       cannot call the tar 8 API, so no npm release takes the fix. It ships in
       images/nodejs/22 and patched/node-22-slim only. Remove it when npm moves to tar 8
       (https://github.com/tektum/verity-images/issues/4599).
+  - vulnerability: GHSA-7r39-x8rp-x2hf
+    package:
+      name: debug
+      version: 0.2.1
+      type: gem
+    reason: >-
+      Wrong match: images/jruby/9.4 and images/jruby/10.1 ship debug 0.2.1, the retired
+      tracer gem, whose only code is lib/debug.rb
+      (https://rubygems.org/gems/debug/versions/0.2.1). It has no remote debugger, socket
+      or connection cookie. The advisory fixes lib/debug/server.rb, which that release
+      does not have (https://github.com/ruby/debug/commit/868870de106aff824932d81a7af342a27d379413).
+      Later versions stay reported.
