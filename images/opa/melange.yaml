@@ -1,10 +1,12 @@
 package:
   name: opa
-  version: "1.22.3"  # renovate: datasource=github-releases depName=open-policy-agent/opa
-  # Wolfi publishes opa-1.22.3-r0 as the fixed release for GO-2026-5932, so the
-  # local build must carry that upstream version; go/remediate stays for
+  version: "1.23.3"  # renovate: datasource=github-releases depName=open-policy-agent/opa
+  # Wolfi's security data marks opa-1.23.3-r1 fixed for CVE-2026-162186,
+  # CVE-2026-162188 and CVE-2026-162195, so the local build carries that upstream
+  # version at the same revision; epoch 1 reaches r1 because the package shares
+  # Wolfi's name and the scanner reads Wolfi's secfixes. go/remediate stays for
   # golang.org/x/crypto.
-  epoch: 0
+  epoch: 1
   description: Open Policy Agent, a general-purpose policy engine
   copyright:
     - license: Apache-2.0
@@ -18,6 +20,13 @@ package:
   test-resources:
     cpu: "1"
     memory: 1Gi
+
+vars:
+  # GHSA-49pp-h3pg-v763 (< 1.48.0), GHSA-fjhj-hvgg-j937 (< 1.48.0) and
+  # GHSA-g3pw-h497-xqr9 (<= 1.47.0) are fixed in the OTel v1.48.0 line, which
+  # upstream opa v1.23.3 does not ship yet (its go.mod still requires v1.47.0).
+  # Wolfi raises the same modules in os/opa.yaml for its 1.23.3-r1 build.
+  otel-floor: v1.48.0  # renovate: datasource=go depName=go.opentelemetry.io/otel
 
 environment:
   contents:
@@ -40,7 +49,50 @@ pipeline:
     with:
       repository: https://github.com/open-policy-agent/opa
       tag: v${{package.version}}
-      expected-commit: 32b01b6b3268531be9fb1c37be2c7788f6afc08e
+      expected-commit: 709b0ad609bf523d997db014361069a2e2ba56c2
+
+  # Raise the OTel line before remediation scans the graph so the exporters, the
+  # sdk and the core modules move together, as Wolfi's os/opa.yaml bump does.
+  - runs: |
+      export GOFLAGS=-mod=mod
+      floor=${{vars.otel-floor}}
+      targets=""
+      for module in \
+        go.opentelemetry.io/otel \
+        go.opentelemetry.io/otel/trace \
+        go.opentelemetry.io/otel/sdk \
+        go.opentelemetry.io/otel/sdk/metric \
+        go.opentelemetry.io/otel/metric \
+        go.opentelemetry.io/otel/log \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp; do
+        targets="$targets $module@$floor"
+      done
+      # shellcheck disable=SC2086
+      go get $targets
+      for module in \
+        go.opentelemetry.io/otel \
+        go.opentelemetry.io/otel/trace \
+        go.opentelemetry.io/otel/sdk \
+        go.opentelemetry.io/otel/sdk/metric \
+        go.opentelemetry.io/otel/metric \
+        go.opentelemetry.io/otel/log \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracegrpc \
+        go.opentelemetry.io/otel/exporters/otlp/otlptrace/otlptracehttp \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetricgrpc \
+        go.opentelemetry.io/otel/exporters/otlp/otlpmetric/otlpmetrichttp; do
+        test "$(go list -m -f '{{.Version}}' "$module")" = "$floor" || {
+          echo "$module did not reach $floor" >&2
+          exit 1
+        }
+      done
+      # Record checksums for the packages the raised modules newly import, so the
+      # final -mod=readonly build finds every entry in go.sum.
+      go list -deps . >/dev/null
 
   - uses: go/remediate
     with:
@@ -54,7 +106,7 @@ pipeline:
       go-package: go-1.27
       ldflags: |
         -X github.com/open-policy-agent/opa/v1/version.Version=${{package.version}}
-        -X github.com/open-policy-agent/opa/v1/version.Vcs=32b01b6b3268531be9fb1c37be2c7788f6afc08e
+        -X github.com/open-policy-agent/opa/v1/version.Vcs=709b0ad609bf523d997db014361069a2e2ba56c2
 
   - runs: |
       install -Dm644 LICENSE \
