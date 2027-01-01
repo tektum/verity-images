@@ -194,6 +194,8 @@ create_pull_request() {
       --title "$message" --body-file "$body" ||
       [[ "$(open_pull_requests "$branch")" == 1 ]]; then
       queue_automerge "$branch" "$head"
+      printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
+      proposed=$((proposed + 1))
       return
     fi
     [[ "$attempt" -eq 3 ]] || sleep "${PR_CREATE_RETRY_SECONDS:-10}"
@@ -273,8 +275,6 @@ for image in "${images[@]}"; do
         # The branch already carries this proposal but lost its pull request, so the
         # pull request is recreated without a redundant commit or ref update.
         create_pull_request "$branch" "$context" "$summary" "$message" "$head_sha"
-        printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
-        proposed=$((proposed + 1))
         continue
       fi
       if ! not_scanned "$head_sha"; then
@@ -302,9 +302,9 @@ for image in "${images[@]}"; do
     create_pull_request "$branch" "$context" "$summary" "$message" "$commit_sha"
   else
     queue_automerge "$branch" "$commit_sha"
+    printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
+    proposed=$((proposed + 1))
   fi
-  printf -- '- %s on %s\n' "$context" "$branch" >> "$proposals"
-  proposed=$((proposed + 1))
 done
 
 printf 'proposed %d image lock refresh(es)\n' "$proposed"

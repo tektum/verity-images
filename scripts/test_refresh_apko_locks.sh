@@ -269,6 +269,8 @@ both_changed
 printf 'x\nx\nx\n' >"$STATE/pr-create.failures"
 refuses 1
 grep -Fq '::error title=Lock refresh failed::images/alpha: could not open a pull request' "$work/output.txt"
+grep -Fxq 'proposed 1 image lock refresh(es)' "$work/output.txt"
+[[ $(grep -c '^- ' "$GITHUB_STEP_SUMMARY") -eq 1 ]]
 [[ $(grep -c 'pr create .*images-alpha' "$GH_LOG") -eq 3 ]]
 [[ $(grep -c 'pr create .*images-beta' "$GH_LOG") -eq 1 ]]
 # The error can hide a pull request that was opened: it is queued, not created twice.
