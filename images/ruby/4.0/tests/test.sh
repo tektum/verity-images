@@ -9,8 +9,15 @@ case "$flavor" in
   *) printf 'unknown flavor: %s\n' "$flavor" >&2; exit 1 ;;
 esac
 
+# Wolfi ruby-4.0 4.0.10-r4 bundles debug 1.11.2; the r3 build bundled 1.11.1, which
+# GHSA-7r39-x8rp-x2hf and GHSA-wg5r-4h8f-3w25 describe. A lock that slips back to
+# r3 fails here instead of only in the scan gate.
 docker run --rm "$image" -ropenssl -rrubygems -rbundler -e '
   abort unless RUBY_VERSION.split(".").first(2) == %w[4 0]
+  floor = Gem::Version.new("1.11.2")
+  Gem::Specification.find_all_by_name("debug").each do |spec|
+    abort "bundled debug #{spec.version}" if spec.version < floor
+  end
   abort if Gem::VERSION.empty? || Bundler::VERSION.empty?
   abort unless ENV.values_at("GEM_HOME", "BUNDLE_APP_CONFIG", "BUNDLE_SILENCE_ROOT_WARNING", "PATH") == ["/usr/local/bundle", "/usr/local/bundle", "1", "/usr/local/bundle/bin:/usr/bin:/bin"]
   abort unless Gem.dir == "/usr/local/bundle"
