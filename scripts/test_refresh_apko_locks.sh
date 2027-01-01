@@ -127,6 +127,11 @@ case "$*" in
     sed -i "s/^$3\tclosed/$3\topen/" "$STATE/issues.tsv"
     ;;
   "pr create "*)
+    if [[ -s "$STATE/pr-create.failures" ]]; then
+      sed -i 1d "$STATE/pr-create.failures"
+      printf 'pull request create failed: GraphQL: Something went wrong\n' >&2
+      exit 1
+    fi
     while [[ $# -gt 0 ]]; do
       if [[ "$1" == --body-file ]]; then
         cat "$2" >>"$STATE/pr-bodies.md"
@@ -246,6 +251,33 @@ reset
 printf '{\n  "alpha": "refreshed"\n}\n' >"$work/repo/images/alpha/apko.yaml.next"
 AUTOMERGE_WORKFLOW=apko-lock-automerge.yaml PR_OPEN=7 refresh >"$work/output.txt"
 grep -Fq 'workflow run apko-lock-automerge.yaml --repo owner/repo --ref main -f pr-number=7 -f head-sha=new-commit' "$GH_LOG"
+
+# A server error while opening a pull request is retried, and an image that still has none fails
+# the run without costing the images after it their refresh.
+both_changed() {
+  reset
+  printf '{\n  "alpha": "refreshed"\n}\n' >"$work/repo/images/alpha/apko.yaml.next"
+  printf '{\n  "beta": "refreshed"\n}\n' >"$work/repo/images/beta/apko.yaml.next"
+}
+export PR_CREATE_RETRY_SECONDS=0
+both_changed
+printf 'x\nx\n' >"$STATE/pr-create.failures"
+refresh >"$work/output.txt" 2>&1
+[[ $(grep -c 'pr create .*images-alpha' "$GH_LOG") -eq 3 ]]
+[[ $(grep -c 'pr create .*images-beta' "$GH_LOG") -eq 1 ]]
+both_changed
+printf 'x\nx\nx\n' >"$STATE/pr-create.failures"
+refuses 1
+grep -Fq '::error title=Lock refresh failed::images/alpha: could not open a pull request' "$work/output.txt"
+[[ $(grep -c 'pr create .*images-alpha' "$GH_LOG") -eq 3 ]]
+[[ $(grep -c 'pr create .*images-beta' "$GH_LOG") -eq 1 ]]
+# The error can hide a pull request that was opened: it is queued, not created twice.
+reset
+printf '{\n  "alpha": "refreshed"\n}\n' >"$work/repo/images/alpha/apko.yaml.next"
+printf 'x\n' >"$STATE/pr-create.failures"
+AUTOMERGE_WORKFLOW=apko-lock-automerge.yaml PR_OPEN=1 refresh >"$work/output.txt" 2>&1
+[[ $(grep -c 'pr create' "$GH_LOG") -eq 1 ]]
+grep -Fq 'workflow run apko-lock-automerge.yaml' "$GH_LOG"
 
 # Every changed flavor of one image lands in that image's single branch, and an existing
 # branch with an open pull request is force-updated instead of duplicated.

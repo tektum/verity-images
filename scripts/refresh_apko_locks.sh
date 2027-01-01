@@ -186,9 +186,21 @@ create_pull_request() {
       printf '\nProposed by %s\n' "$run_url"
     fi
   } > "$body"
-  gh pr create --repo "$repository" --base "$base_branch" --head "$branch" \
-    --title "$message" --body-file "$body"
-  queue_automerge "$branch" "$head"
+  # GitHub sometimes answers with a server error, with or without opening the pull request. One
+  # image must not end the batch: the next refresh recreates a pull request its branch lost.
+  local attempt
+  for attempt in 1 2 3; do
+    if gh pr create --repo "$repository" --base "$base_branch" --head "$branch" \
+      --title "$message" --body-file "$body" ||
+      [[ "$(open_pull_requests "$branch")" == 1 ]]; then
+      queue_automerge "$branch" "$head"
+      return
+    fi
+    [[ "$attempt" -eq 3 ]] || sleep "${PR_CREATE_RETRY_SECONDS:-10}"
+  done
+  printf '::error title=Lock refresh failed::%s: could not open a pull request for branch "%s".\n' \
+    "$context" "$branch"
+  failures=1
 }
 
 mapfile -t images < <(jq -c '.images[]' "$targets")
