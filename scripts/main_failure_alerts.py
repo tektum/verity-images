@@ -391,7 +391,8 @@ def main() -> None:
     outcomes = []
     aborted_images: set[str] = set()
     for run in main_runs(pages, repository):
-        jobs = read_pages(f"repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=100")
+        # GitHub needs 10 s, its own request limit, to list 73 jobs at once and then answers 502.
+        jobs = read_pages(f"repos/{repository}/actions/runs/{run['id']}/jobs?filter=latest&per_page=30")
         flat = [job for page in jobs for job in page["jobs"]]
         results = run_outcomes(run, flat)
         aborted_images |= aborted_image_jobs(run, flat)
