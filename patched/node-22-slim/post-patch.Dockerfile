@@ -12,7 +12,7 @@ ARG HTTP_CACHE_SEMANTICS_VERSION=4.3.0 # renovate: datasource=npm depName=http-c
 # which is outside npm's tar ^7 range; 7.5.21 is the newest 7.x without it.
 # The advisories 7.5.21 does carry are ignored in .grype.yaml until npm moves
 # to tar 8, so a tar bump here must update those entries too.
-ARG TAR_VERSION=7.5.21 # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
+ARG TAR_VERSION=7.5.24 # renovate: datasource=npm depName=tar versioning=regex:^(?<major>7)\.(?<minor>\d+)\.(?<patch>\d+)$
 ARG GLOB_VERSION=15.0.14 # renovate: datasource=npm depName=glob
 ARG MINIMATCH_VERSION=11.0.26 # renovate: datasource=npm depName=minimatch
 ARG PATH_SCURRY_VERSION=4.1.5 # renovate: datasource=npm depName=path-scurry
