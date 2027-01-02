@@ -19,8 +19,8 @@ package:
 # that Dockerfile.proxy names at that linkerd2 edge release.
 vars:
   # yamllint disable-line rule:line-length
-  linkerd2-version: "26.11.2"  # renovate: datasource=github-tags depName=linkerd/linkerd2 extractVersion=^edge-(?<version>.+)$
-  linkerd2-commit: 76f5e82dff7c0ead5390db7dd00266db9f6f93e1
+  linkerd2-version: "26.11.3"  # renovate: datasource=github-tags depName=linkerd/linkerd2 extractVersion=^edge-(?<version>.+)$
+  linkerd2-commit: ea2cdc1388b9132e9c991dfa873082ec19304a6e
   # yamllint disable-line rule:line-length
   proxy-init-version: "2.4.11"  # renovate: datasource=github-tags depName=linkerd/linkerd2-proxy-init extractVersion=^proxy-init/v(?<version>.+)$
   proxy-init-commit: 9725ceca1cf8cdd869631f9206e8e3547613f4d2
